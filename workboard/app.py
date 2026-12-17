@@ -1,4 +1,4 @@
-"""Y-Axis Agent Work Board - demo build (no real submits, ever).
+"""Y-Axis Agent Work Board - demo build. It fills forms for review; it never submits (submit_run is guarded off).
 Two personas (consultant / client), real jobs from the user's outreach sheet,
 per-client answer profiles with sources, LLM intake interview, unknown-answer cards,
 real browser fill that stops before submit, proof screenshots marked demo.
@@ -353,7 +353,7 @@ Reply ONLY JSON: {{"message": "...", "extracted": {{"field_key": "value"}}, "don
 
 # ---------------- browser fill v2 + guarded real submit ----------------
 COOKIE_JS = """() => {
-  const texts = ['Accept all', 'Accept All', 'Accept', 'I agree', 'Got it', 'OK', 'Allow all', 'Reject all'];
+  const texts = ['Reject all', 'Reject All', 'Only necessary', 'Necessary only', 'Decline', 'Got it', 'OK'];
   for (const b of document.querySelectorAll('button, a')) {
     const t = (b.innerText || '').trim();
     if (texts.includes(t) && b.offsetParent !== null) { b.click(); return t; }
@@ -541,7 +541,7 @@ def fill_run(run_id, job, client, note_cb):
     pvals = {k: v["v"] for k, v in prof.items()}
     pvals["full_name"] = f"{pvals.get('first_name','')} {pvals.get('last_name','')}".strip()
     with sync_playwright() as pw:
-        browser = pw.chromium.launch(headless=True, args=["--no-sandbox", "--disable-blink-features=AutomationControlled"])
+        browser = pw.chromium.launch(headless=True, args=["--no-sandbox"])
         page = browser.new_context(viewport={"width": 1100, "height": 800}, user_agent=UA, locale="en-IN", record_video_dir=VIDS).new_page()
         _live["pg"] = page
         try:
@@ -738,6 +738,11 @@ def submit_run(run_id, job, client, note_cb):
             except Exception:
                 pass
     result = {"submitted": False, "proof": None, "err": None, "confirmation": None}
+    # Automatic submitting is switched off. Nothing in this app calls submit_run any more;
+    # this guard stops it even if something does.
+    if os.environ.get("WORKBOARD_ALLOW_REAL_SUBMIT") != "1":
+        result["err"] = "guard: automatic submitting is switched off in this build"
+        return result
     if client.get("sample") or client["id"] != "c1":
         result["err"] = "guard: only the real client 1 can be submitted"
         return result
@@ -745,7 +750,7 @@ def submit_run(run_id, job, client, note_cb):
     pvals = {k: v["v"] for k, v in prof.items()}
     pvals["full_name"] = f"{pvals.get('first_name','')} {pvals.get('last_name','')}".strip()
     with sync_playwright() as pw:
-        browser = pw.chromium.launch(headless=True, args=["--no-sandbox", "--disable-blink-features=AutomationControlled"])
+        browser = pw.chromium.launch(headless=True, args=["--no-sandbox"])
         page = browser.new_context(viewport={"width": 1100, "height": 800}, user_agent=UA, locale="en-IN").new_page()
         _live["pg"] = page
         try:
@@ -956,24 +961,10 @@ def apply_worker(job_id, client_ids):
                         "note": f"{len(res['unknowns'])} questions + {len(res['declarations'])} declarations need answers before submit"})
                     save()
                     continue
-                if cid != "c1":
-                    STATE["applications"][key].update({"state": "review", "filled": res["filled"], "proof": res["proof"],
-                                                       "note": "Filled (sample people are never submitted)"})
-                    save()
-                    continue
-            # clean fill for the real client: submit for real (approved 10:58; guards inside submit_run)
-            sres = submit_run(f"{run_id}-{cid}", job, client, note)
-            with LOCK:
-                if sres["submitted"]:
-                    STATE["applications"][key].update({"state": "done", "note": f"SUBMITTED for real. Confirmation: {sres['confirmation']}",
-                                                       "proof": sres["proof"]})
-                    STATE.setdefault("submits", []).append({"job": job_id, "client": cid, "ts": time.strftime("%b %d %H:%M"),
-                                                            "confirmation": sres["confirmation"], "proof": sres["proof"]})
-                else:
-                    STATE["applications"][key].update({"state": "needs_consultant",
-                                                       "note": "Submit not completed: " + (sres["err"] or ""),
-                                                       "filled": res["filled"], "unknowns": res["unknowns"],
-                                                       "proof": sres["proof"] or res["proof"]})
+                # Never submit automatically. Every clean fill stops in "review"; a consultant
+                # submits by hand on the employer's own site after checking the filled answers.
+                STATE["applications"][key].update({"state": "review", "filled": res["filled"], "proof": res["proof"],
+                                                   "note": "Filled, not submitted: a consultant checks and submits by hand"})
                 save()
     RUNS[run_id]["status"] = "done"
 
@@ -1136,7 +1127,7 @@ def jobscan_once(job, refresh=False):
         notes.append(f"{kind}: {msg}")
 
     with sync_playwright() as pw:
-        browser = pw.chromium.launch(headless=True, args=["--no-sandbox", "--disable-blink-features=AutomationControlled"])
+        browser = pw.chromium.launch(headless=True, args=["--no-sandbox"])
         page = browser.new_context(viewport={"width": 1100, "height": 800}, user_agent=UA, locale="en-IN").new_page()
         try:
             state = open_form(page, job, note_cb)
@@ -1208,7 +1199,7 @@ def preflight_scan(job, client):
         notes.append(f"{kind}: {msg}")
 
     with sync_playwright() as pw:
-        browser = pw.chromium.launch(headless=True, args=["--no-sandbox", "--disable-blink-features=AutomationControlled"])
+        browser = pw.chromium.launch(headless=True, args=["--no-sandbox"])
         page = browser.new_context(viewport={"width": 1100, "height": 800}, user_agent=UA, locale="en-IN").new_page()
         try:
             state = open_form(page, job, note_cb)
