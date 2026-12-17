@@ -89,6 +89,8 @@ var CONFIRM = /(application (has been |was )?(received|submitted|sent|complete)|
     if (boxCache.boxes && boxCache.href === location.href && Date.now() - boxCache.at < 3000) return boxCache.boxes;
     var boxes = deepAll(APPLY_BOX).filter(function (d) {
       if (inChat(d)) return false;
+      /* a closed <dialog> still holds its fields; only an open one is the window in front of the person */
+      if (d.tagName === "DIALOG" && !d.open) return false;
       return !!d.querySelector("input,select,textarea");
     });
     boxCache = { href: location.href, at: Date.now(), boxes: boxes };
@@ -225,6 +227,13 @@ var CONFIRM = /(application (has been |was )?(received|submitted|sent|complete)|
         var me = deepOne('button.global-nav__primary-link-me-menu-trigger, .global-nav__me button, a.global-nav__primary-link[href*="/in/"]');
         if (me) out.name = String(me.getAttribute("aria-label") || me.innerText || "").replace(/^.*?(?:photo of|open)\s*/i, "").replace(/\s+/g, " ").trim();
       }
+      /* the current nav (hashed class names) labels its "Me" control "<Name> Me" */
+      if (!out.name) {
+        var meL = deepAll('[componentkey^="meMenu"] [aria-label], [componentkey^="meMenu"][aria-label], header [aria-label$=" Me"], nav [aria-label$=" Me"]')
+          .map(function (e) { return String(e.getAttribute("aria-label") || "").replace(/\s+/g, " ").trim(); })
+          .filter(function (s) { return /^\S.{1,58}\sMe$/.test(s); })[0];
+        if (meL) out.name = meL.replace(/\s+Me$/, "").trim();
+      }
       /* prefer a readable /in/<name>/ link over the opaque /in/<member-id>/ form the nav often carries */
       var links = deepAll('a[href*="/in/"]');
       for (var li2 = 0; li2 < links.length; li2++) {
@@ -283,7 +292,8 @@ var CONFIRM = /(application (has been |was )?(received|submitted|sent|complete)|
     if (liCtCache.v && liCtCache.href === location.href && Date.now() - liCtCache.t < 5000) return liCtCache.v;
     var out = { emails: [], phones: [] };
     try {
-      var dlg = deepOne('.jobs-easy-apply-modal, [data-test-modal-id="easy-apply-modal"], [role="dialog"]');
+      /* LinkedIn's Easy Apply is now a native <dialog open> with no role attribute */
+      var dlg = applyBoxes()[0] || deepOne('.jobs-easy-apply-modal, [data-test-modal-id="easy-apply-modal"], dialog[open], [role="dialog"]');
       /* only inside the apply window: the job description on the page behind it is full of numbers */
       var t = String((dlg || {}).innerText || "").slice(0, 20000);
       out.emails = (t.match(/[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}/g) || []).slice(0, 3);
@@ -489,6 +499,32 @@ var CONFIRM = /(application (has been |was )?(received|submitted|sent|complete)|
       if (lif.role && !m.jobTitle) m.jobTitle = lif.role;
       if (lif.company && !m.company) m.company = lif.company;
       if (lif.place && !m.location) m.location = lif.place;
+      /* the current LinkedIn (hashed class names, /jobs/search-results/): the top card reads, line by line,
+         company / title / "Place · 2 weeks ago · ...". Find it from the job's own Apply button, outside any apply window. */
+      if (!m.jobTitle || !m.company || !m.location) {
+        try {
+          var boxesNow = applyBoxes();
+          var applyBtn = deepAll("button, a").filter(function (b) {
+            if (boxesNow.some(function (bx) { return containsDeep(bx, b); })) return false;
+            var bt = String(b.innerText || "").replace(/\s+/g, " ").trim().toLowerCase();
+            var al = String(b.getAttribute("aria-label") || "").toLowerCase();
+            return bt === "easy apply" || bt === "apply" || /apply to this job|apply on company website/.test(al);
+          })[0];
+          var node = applyBtn, hops = 0, lines = null, at = -1;
+          while (node && node.parentElement && hops < 12) {
+            node = node.parentElement; hops++;
+            lines = String(node.innerText || "").split("\n").map(function (x) { return x.replace(/\s+/g, " ").trim(); }).filter(Boolean);
+            at = -1;
+            for (var li3 = 1; li3 < lines.length; li3++) { if (lines[li3].indexOf(" · ") > 0) { at = li3; break; } }
+            if (at >= 1) break;
+          }
+          if (at >= 1) {
+            if (!m.jobTitle) m.jobTitle = lines[at - 1].slice(0, 120);
+            if (!m.company && at >= 2 && !/^linkedin$/i.test(lines[at - 2])) m.company = lines[at - 2].slice(0, 120);
+            if (!m.location) m.location = lines[at].split(" · ")[0].trim().slice(0, 120);
+          }
+        } catch (e) {}
+      }
       /* the page title on a job page reads "Job title | Company | LinkedIn" */
       if (/\/jobs\/view\//.test(location.pathname)) {
         var tparts = document.title.replace(/^\(\d+\)\s*/, "").split(/\s+\|\s+/).map(function (x) { return x.trim(); }).filter(function (x) { return x && !/^linkedin$/i.test(x); });
@@ -499,7 +535,8 @@ var CONFIRM = /(application (has been |was )?(received|submitted|sent|complete)|
         var ht = txt1(h), ma = ht.match(/^Apply to\s+(.{2,100})$/i) || ht.match(/application was sent to\s+(.{2,100})$/i);
         if (ma && !m.company) m.company = ma[1].replace(/[.!]+$/, "").trim();
       });
-      var lid = location.pathname.match(/\/jobs\/view\/(\d+)/);
+      /* /jobs/view/4446724293/ and the slug form /jobs/view/senior-data-analyst-at-exl-4446724293/ */
+      var lid = location.pathname.match(/\/jobs\/view\/(?:[^\/]*?-)?(\d{6,})(?:\/|$)/);
       if (lid && !m.jobId) m.jobId = lid[1];
       if (m.company === "LinkedIn") delete m.company;
     }
@@ -1392,7 +1429,9 @@ function siteName() {
     /* real submit buttons inside a form are covered by the submit event; script-driven buttons
        (type=button, divs with role=button - Keka, Workday, LinkedIn Easy Apply) are not */
     if (el.closest("form") && (el.getAttribute("type") || (el.tagName === "BUTTON" ? "submit" : "")).toLowerCase() === "submit") return;
-    if (/submit|send application|apply now|finish/i.test((el.innerText || el.value || "").trim()) && visibleControls() > 3) intent("button click", el.innerText || el.value || "");
+    /* LinkedIn's Review step shows few or no fields, so a submit inside the open apply window counts on its own */
+    var inApplyBox = IS_LI && applyBoxes().some(function (bx) { return containsDeep(bx, el); });
+    if (/submit|send application|apply now|finish/i.test((el.innerText || el.value || "").trim()) && (visibleControls() > 3 || inApplyBox)) intent("button click", el.innerText || el.value || "");
   }, true);
 
   /* 4. the confirmation. Page load, or a single-page app that changes in place.

@@ -35,7 +35,8 @@ function makeChrome() {
       captureVisibleTab() { return Promise.resolve('data:image/png;base64,AAA'); }
     },
     windows: { onFocusChanged: { addListener() {} } },
-    commands: { onCommand: { addListener() {} } }
+    commands: { onCommand: { addListener() {} } },
+    alarms: { create() {}, clear() { return Promise.resolve(true); }, onAlarm: { addListener() {} } }
   };
 }
 function load(file) {
@@ -235,8 +236,8 @@ async function more() {
       return null;
     };
     const deepAll = (sel) => (sel.indexOf('a[href*="/in/"]') === 0 ? [fakeA] : []);
-    const f = new Function('IS_LI', 'location', 'document', 'deepOne', 'deepAll', 'txt1', 'Date', liSrc + '; return signals;');
-    return f(IS_LI, location, document, deepOne, deepAll, (el) => (el.innerText || ''), Date);
+    const f = new Function('IS_LI', 'location', 'document', 'deepOne', 'deepAll', 'txt1', 'Date', 'applyBoxes', liSrc + '; return signals;');
+    return f(IS_LI, location, document, deepOne, deepAll, (el) => (el.innerText || ''), Date, () => []);
   }
   const sigLI = linkedin(true, fakeDlg.innerText)({ fields: [{ label: 'First name', name: 'first', type: 'text', value: 'Asha' }, { label: 'Last name', name: 'last', type: 'text', value: 'Rao' }], files: ['Asha_Rao_CV.pdf'] });
   ok('LinkedIn: the profile name is a signal', (sigLI.names || []).includes('Asha Rao'), JSON.stringify(sigLI.names));
@@ -272,12 +273,16 @@ async function more3() {
   const chat = mkEl('DIV', ['msg-overlay', 'msg-convo-wrapper'], body);
   const chatInputs = []; for (let i = 0; i < 6; i++) chatInputs.push(mkInput(chat));
   const dlg = mkEl('DIALOG', [], body);
+  dlg.open = true;   // an open <dialog>: a closed one is ignored (0.24.27.1)
   const applyInputs = []; for (let i = 0; i < 3; i++) applyInputs.push(mkInput(dlg));
   const env = build([chat, dlg], chatInputs.concat(applyInputs), true, '/jobs/view/4501471037/', '?applicantTrackingSystemName=LinkedIn');
   const got = env.controls();
   ok('LinkedIn: the apply dialog wins over the messaging overlay', got.length === 3, 'got ' + got.length);
   ok('LinkedIn: not one field comes from the chat widget', got.every(e => !e.closest('.msg-overlay')), JSON.stringify(got.map(e => !!e.closest('.msg-overlay'))));
   ok('LinkedIn: the apply window counts as an apply context', env.applyContext() === true);
+  const shut = mkEl('DIALOG', [], body); mkInput(shut); shut.open = false;
+  const envShut = build([shut], [], true, '/jobs/view/4501471037/', '');
+  ok('LinkedIn: a closed <dialog> with fields is not an apply window (0.24.27.1)', envShut.applyBoxes().length === 0, 'got ' + envShut.applyBoxes().length);
   const envNone = build([], chatInputs, true, '/jobs/view/4501471037/', '');
   ok('LinkedIn with no apply window: no controls at all', envNone.controls().length === 0);
   const envPlain = build([], chatInputs.concat(applyInputs), false, '/careers/apply/9/', '');
@@ -481,7 +486,7 @@ async function more3() {
   const man = JSON.parse(fs.readFileSync(DIR + 'manifest.json', 'utf8'));
   const mainCs = (man.content_scripts || []).find((c) => c.world === 'MAIN');
   ok('manifest: net.js runs in the page world before the page scripts', !!mainCs && (mainCs.js || []).indexOf('net.js') !== -1 && mainCs.run_at === 'document_start');
-  ok('manifest: version is 0.24.9', man.version === '0.24.9', man.version);
+  ok('manifest: version is 0.24.27.1', man.version === '0.24.27.1', man.version);
   ok('content.js: listens for the network report', /__yaxNet/.test(cs3));
   ok('content.js: records which signal confirmed the application', /confirmedBy\s*=/.test(cs3));
 
