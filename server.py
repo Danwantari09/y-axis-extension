@@ -3079,7 +3079,7 @@ class Handler(SimpleHTTPRequestHandler):
             # session token, so serving them exposes nothing on its own.
             if path in ("/dashboard.html", "/cv.html", "/favicon.ico"):
                 return False
-            if path in ("/jobs.html", "/job.html", "/capture.html", "/receipts.html", "/application.html"):
+            if path in ("/jobs.html", "/job.html", "/capture.html", "/receipts.html", "/application.html", "/report.html"):
                 # the four pages he approved are still the only pages, but a page about a person's own record is
                 # not served to nobody: a browser without a session is sent to sign in and brought straight back
                 if cap_portal.who_for_files(self, sys.modules[__name__]):
@@ -3294,6 +3294,11 @@ class Handler(SimpleHTTPRequestHandler):
             self._deny()
             return
         _p = (self.path or "").split("?")[0].rstrip("/")
+        if _p.startswith("/s/"):
+            # a client's read-only proof link: public by design, answered here in full, before the hosted allowlist
+            import share_link
+            share_link.serve(self, sys.modules[__name__], _p[3:])
+            return
         if _p in self.PAGE_ALIASES:
             q = ("?" + self.path.split("?", 1)[1]) if "?" in self.path else ""
             self.send_response(302)

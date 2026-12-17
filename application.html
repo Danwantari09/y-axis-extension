@@ -245,7 +245,18 @@ function render(j,cap,dash){
   var h='<div class="mast"><div class="eyebrow"><span>Application record</span>'+(j.real?'':'<span class="scope sample">SAMPLE</span>')+(cap.receiptNo||j.receiptNo?'<span>'+esc(cap.receiptNo||j.receiptNo)+"</span>":"")+'</div>'+
     "<h1>"+(role?esc(role):'<span style="color:var(--ink3)">Application filed, role not captured</span>')+"</h1>"+
     '<p class="co">'+(company?"at <b>"+esc(company)+"</b>":"<b>Company not read from the page</b>")+"</p>"+
-    '<div class="facts">'+facts.join("")+'<span class="state '+esc(stc)+'">'+esc(st)+"</span></div></div>";
+    '<div class="facts">'+facts.join("")+'<span class="state '+esc(stc)+'">'+esc(st)+"</span></div>"+stepsStrip()+"</div>";
+  /* where it stands, as steps with their dates: each step is reached only by an event on the record (the filing,
+     or an employer reply your consultant logged), never assumed */
+  function stepsStrip(){
+    var at=function(re){var x=(ev||[]).filter(function(e){return re.test(e.kind||"")});return x.length?x[x.length-1].at:"";};
+    var rej=at(/^rejected$/),steps=[["Applied",j.date],["Shortlisted",at(/^shortlisted$/)],["Interview",at(/^interview$/)],[rej?"Not selected":"Offer",rej||at(/^offer$/)]];
+    var last=-1;steps.forEach(function(s,i){if(s[1])last=i;});
+    return '<div class="steps" style="display:flex;gap:6px;margin:14px 0 0;flex-wrap:wrap">'+steps.map(function(s,i){
+      var on=!!s[1],bad=rej&&i===3;     /* only a step that happened is shaded: a skipped one stays plain */
+      return '<div style="flex:1 1 110px;padding:8px 10px;border-radius:10px;border:1px solid '+(on?(bad?"#e6b8b0":"#b8dcc6"):"var(--line2)")+';background:'+(on?(bad?"#fbefec":"#eef7f1"):"transparent")+'">'+
+        '<div class="small" style="font-weight:600;color:'+(on?"var(--ink)":"var(--ink3)")+'">'+esc(s[0])+'</div><div class="small muted">'+(s[1]?esc(fmt(s[1])||""):(i===last+1&&!rej?"waiting":"—"))+'</div></div>';}).join("")+'</div>';
+  }
   h+='<div class="glance">'+
     '<div class="gl"><span>Applied</span><b>'+(fmt(j.date)||"not recorded")+"</b><i>"+(j.date?clock(j.date):"the capture carries no time")+"</i></div>"+
     '<div class="gl"><span>Filed by</span>'+(who?"<b>"+esc(who)+"</b><i>the Y-Axis consultant who submitted it</i>":'<b style="color:var(--ink3);font-weight:600">Not recorded</b><i>the capture did not say who was signed in when it was filed</i>')+"</div>"+
@@ -403,6 +414,9 @@ function render(j,cap,dash){
     (cap.links&&cap.links.posting?'<a class="btn ghost" href="'+esc(safeUrl(cap.links.posting))+'" target="_blank" rel="noopener">Open the posting</a>':"")+
     (rs.stored?'<a class="btn ghost" href="'+esc(safeUrl(dlResume))+'">Download the resume sent</a>':"")+
     '<a class="btn ghost" href="/dashboard.html">Back to my applications</a></div>'+
+    '<div id="share" style="margin-top:14px;padding-top:12px;border-top:1px solid var(--line2)"><b>Share this proof</b>'+
+    '<p class="small muted" style="margin:4px 0 8px">A read-only link for someone else to see this application: the role, employer, date, receipt and screenshot. Never your answers or resume. It stops working after 7 days, and you can withdraw it any time.</p>'+
+    '<button class="btn ghost" id="mkshare">Create a share link</button><div id="sharelist" style="margin-top:8px"></div></div>'+
     '<p class="small muted" style="margin:12px 0 0">Nothing on this page is typed in by hand: it is the record the extension filed at submit, plus what your consultant logged after it.</p></section>';
   side+='<section class="card jump"><h2>On this page</h2>'+(fit.pct!=null?'<a href="#match">Why this scored what it scored</a>':'')+'<a href="#job">The job</a><a href="#resume">The resume that went out</a><a href="#proof">The proof</a><a href="#receipt">The receipt</a><a href="#timeline">What has happened</a><a href="#next">What happens next</a></section>';
   /* Previous / Next through the cards that were visible on the list this page was opened from, in that order,
@@ -419,6 +433,22 @@ function render(j,cap,dash){
   }}
   root.innerHTML=navH+h+'<div class="cols"><div>'+main+'</div><aside class="side">'+side+"</aside></div>"+navH;
   [["dlpdf"],["dlpdf2"]].forEach(function(x){var b=document.getElementById(x[0]);if(b)b.onclick=function(){downloadPdf(b);};});
+  /* share links: list the live ones, create, copy, withdraw */
+  (function(){
+    var capId=here,hdr=function(){var t=tok();return Object.assign({"Content-Type":"application/json"},t?{Authorization:"Bearer "+t}:{});};
+    var list=document.getElementById("sharelist"),mk=document.getElementById("mkshare");if(!list||!mk)return;
+    function paint(){fetch("/api/p/share?captureId="+encodeURIComponent(capId),{headers:hdr()}).then(function(r){return r.json()}).then(function(d){
+      var L=(d&&d.links)||[];
+      list.innerHTML=L.map(function(x){return '<div class="small" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:4px 0"><input readonly value="'+esc(x.url)+'" style="flex:1 1 260px;min-width:200px;margin:0;font-size:12px">'+
+        '<button class="btn ghost" data-copy="'+esc(x.url)+'" style="padding:4px 10px">Copy</button><button class="btn ghost" data-revoke="'+esc(x.id)+'" style="padding:4px 10px">Withdraw</button>'+
+        '<span class="muted">until '+esc(new Date(x.exp*1000).toLocaleDateString("en-IN",{day:"numeric",month:"short"}))+' · opened '+(x.views||0)+'×</span></div>';}).join("");});}
+    mk.onclick=function(){mk.disabled=true;fetch("/api/p/share",{method:"POST",headers:hdr(),body:JSON.stringify({captureId:capId})}).then(function(r){return r.json()}).then(function(d){mk.disabled=false;if(d.error){alert(d.error);return;}
+      try{navigator.clipboard.writeText(d.url);}catch(e){}paint();});};
+    list.onclick=function(ev){var c=ev.target.getAttribute("data-copy"),rv=ev.target.getAttribute("data-revoke");
+      if(c){try{navigator.clipboard.writeText(c);ev.target.textContent="Copied";}catch(e){}}
+      if(rv){fetch("/api/p/share/revoke",{method:"POST",headers:hdr(),body:JSON.stringify({id:rv})}).then(function(){paint();});}};
+    paint();
+  })();
   /* the resume on file today, when the copy that went out was never kept: opened in a tab, from the same
      signed-in session, and labelled on the page as not the file that was sent */
   Array.prototype.forEach.call(document.querySelectorAll(".openbase,#openbase"),function(ob){

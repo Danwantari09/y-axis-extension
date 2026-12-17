@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Monthly report · Y-Axis</title>
+<link rel="icon" href="assets/yaxis-logo.png">
+<link rel="stylesheet" href="assets/mulish.css"><link rel="stylesheet" href="assets/geist.css">
+<style>
+:root{--ink:#212529;--ink2:#6a6a64;--ink3:#9a9a93;--line:#e8e8e4;--line2:#f0f0ec;--brand:#E53F25;--ok:#1c7a4d;
+  --sans:"Mulish","Muli",system-ui,sans-serif;--mono:"Geist Mono",ui-monospace,Consolas,monospace}
+*{box-sizing:border-box}body{margin:0;background:#f8f9fa;color:var(--ink);font:14px/1.5 var(--sans)}
+.w{max-width:980px;margin:0 auto;padding:22px 22px 60px}
+.bar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:0 0 16px}
+.bar a{color:var(--ink2);text-decoration:none}select,button{font:inherit;padding:7px 12px;border:1px solid var(--line);border-radius:8px;background:#fff;cursor:pointer}
+button.p{background:var(--ink);color:#fff;border-color:var(--ink)}
+.sheet{background:#fff;border:1px solid var(--line);border-radius:12px;padding:26px 28px}
+.hd{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;border-bottom:2px solid var(--ink);padding-bottom:12px;margin-bottom:16px}
+.hd img{height:28px}.eb{font:11px var(--mono);letter-spacing:.08em;color:var(--ink3);text-transform:uppercase}
+h1{font-size:24px;margin:4px 0 0}.tiles{display:flex;gap:10px;flex-wrap:wrap;margin:0 0 18px}
+.t{flex:1 1 120px;border:1px solid var(--line);border-radius:10px;padding:10px 12px}.t b{display:block;font-size:22px}.t span{font-size:12px;color:var(--ink2)}
+table{width:100%;border-collapse:collapse;font-size:13px}th{text-align:left;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--ink3);border-bottom:1px solid var(--line);padding:6px 8px 6px 0}
+td{border-bottom:1px solid var(--line2);padding:8px 8px 8px 0;vertical-align:top}td.m{font-family:var(--mono);font-size:12px;white-space:nowrap}
+.foot{margin-top:16px;font-size:12px;color:var(--ink2)}.empty{color:var(--ink2);padding:20px 0}
+@media print{body{background:#fff}.bar{display:none}.w{padding:0}.sheet{border:0;padding:0}a{color:inherit;text-decoration:none}}
+</style></head><body><div class="w">
+<div class="bar"><a href="/dashboard.html">&larr; Back to the dashboard</a><span style="flex:1"></span>
+  <select id="month" aria-label="Month"></select><button class="p" id="print">Print / save as PDF</button></div>
+<div class="sheet" id="sheet"><p class="empty">Loading...</p></div>
+</div>
+<script>
+/* One month of applications on one page, for the client to keep or send on: what was filed, where, the receipt
+   behind each and where each stands. Built from the same record as the dashboard; printing it is the PDF. */
+function tok(){try{return localStorage.getItem("jssTok")||sessionStorage.getItem("jssTok")||"";}catch(e){return "";}}
+function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]});}
+function ym(d){var x=new Date(new Date(d).toLocaleString("en-US",{timeZone:"Asia/Kolkata"}));return x.getFullYear()+"-"+("0"+(x.getMonth()+1)).slice(-2);}
+function label(m){var p=m.split("-");return new Date(+p[0],+p[1]-1,1).toLocaleDateString("en-IN",{month:"long",year:"numeric"});}
+function day(d){return new Date(d).toLocaleDateString("en-IN",{day:"numeric",month:"short",timeZone:"Asia/Kolkata"});}
+var DATA=null,sel=document.getElementById("month");
+document.getElementById("print").onclick=function(){window.print();};
+fetch("/api/p/me/dashboard",{headers:tok()?{Authorization:"Bearer "+tok()}:{},cache:"no-store"}).then(function(r){
+  if(r.status===401){location.href="/dashboard.html";throw new Error("sign in");}return r.json();}).then(function(d){
+  DATA=d;var jobs=d.jobs||[],months={};jobs.forEach(function(j){if(j.date)months[ym(j.date)]=1;});
+  var now=ym(new Date().toISOString());months[now]=1;
+  var want=new URLSearchParams(location.search).get("month")||now;
+  sel.innerHTML=Object.keys(months).sort().reverse().map(function(m){return '<option value="'+m+'"'+(m===want?" selected":"")+'>'+esc(label(m))+'</option>';}).join("");
+  sel.onchange=function(){history.replaceState(null,"","?month="+sel.value);draw(sel.value);};
+  draw(sel.value);
+}).catch(function(e){if(e.message!=="sign in")document.getElementById("sheet").innerHTML='<p class="empty">'+esc(e.message)+'</p>';});
+function draw(m){
+  var d=DATA,jobs=(d.jobs||[]).filter(function(j){return j.date&&ym(j.date)===m;}).sort(function(a,b){return Date.parse(a.date)-Date.parse(b.date);});
+  var by={};jobs.forEach(function(j){var s=String(j.stage||"Applied");by[s]=(by[s]||0)+1;});
+  var cos={};jobs.forEach(function(j){if(j.company)cos[String(j.company).toLowerCase()]=1;});
+  var shots=jobs.filter(function(j){return j.proof&&j.proof.screenshot||j.screenshot}).length,rc=jobs.filter(function(j){return j.receiptNo}).length;
+  var h='<div class="hd"><div><div class="eb">Y-Axis · monthly application report</div><h1>'+esc(label(m))+'</h1>'+
+    '<div style="color:var(--ink2);margin-top:2px">'+esc((d.client||{}).name||"")+((d.client||{}).targetRole?' · '+esc(d.client.targetRole):'')+'</div></div><img src="assets/yaxis-logo.png" alt="Y-Axis"></div>';
+  h+='<div class="tiles"><div class="t"><b>'+jobs.length+'</b><span>applications filed</span></div><div class="t"><b>'+Object.keys(cos).length+'</b><span>employers</span></div>'+
+    '<div class="t"><b>'+rc+'</b><span>with a receipt number</span></div>'+
+    Object.keys(by).sort().map(function(s){return '<div class="t"><b>'+by[s]+'</b><span>'+esc(s)+'</span></div>';}).join("")+'</div>';
+  if(!jobs.length)h+='<p class="empty">No application was filed in '+esc(label(m))+'.</p>';
+  else h+='<table><thead><tr><th>Date</th><th>Role</th><th>Employer</th><th>Status</th><th>Receipt</th></tr></thead><tbody>'+
+    jobs.map(function(j){return '<tr><td class="m">'+esc(day(j.date))+'</td><td><a href="/application.html?id='+encodeURIComponent(j.id)+'">'+esc(j.titleKnown&&j.title?j.title:"Role not captured")+'</a></td><td>'+esc(j.company||"")+'</td><td>'+esc(j.stage||"Applied")+'</td><td class="m">'+esc(j.receiptNo||"")+'</td></tr>';}).join("")+'</tbody></table>';
+  h+='<div class="foot">Each row is an application your Y-Axis consultant submitted for you, filed with its receipt and the screen the employer\'s site showed at the moment of submitting. Open any row on the dashboard to see that proof. Report made '+esc(new Date().toLocaleDateString("en-IN",{day:"numeric",month:"long",year:"numeric",timeZone:"Asia/Kolkata"}))+'.</div>';
+  document.getElementById("sheet").innerHTML=h;
+}
+</script></body></html>

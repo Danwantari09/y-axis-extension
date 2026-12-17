@@ -439,6 +439,22 @@ function explainNumbers(jobs){
   lines.push("<b>What happens next.</b> Your consultant decides what to apply to and can tell you why a particular role was chosen. If a score looks wrong to you, ask about that job and you will get the posting, the resume that went out and the receipt behind it.");
   return '<div style="border-top:1px solid var(--line2);margin:14px 0 0;padding-top:12px" class="small">'+lines.map(function(x){return '<p style="margin:0 0 8px">'+x+'</p>'}).join("")+'</div>';
 }
+/* This week, first thing on the overview: what was filed since Monday (India time) and what employers said,
+   each line opening its own record. The same week a client's Monday Telegram summary covers. */
+function weekBlock(jobs){
+  var now=new Date(),ist=new Date(now.getTime()+(330+now.getTimezoneOffset())*60000),dow=(ist.getDay()+6)%7;
+  var mon=new Date(ist.getFullYear(),ist.getMonth(),ist.getDate()-dow).getTime()-(330+now.getTimezoneOffset())*60000;
+  var fresh=jobs.filter(function(j){return (Date.parse(j.date||"")||0)>=mon});
+  var news=[];jobs.forEach(function(j){(j.events||[]).forEach(function(ev){if(/^(shortlisted|interview|offer|rejected)$/.test(ev.kind||"")&&(Date.parse(ev.at||"")||0)>=mon)news.push({j:j,e:ev})})});
+  var line=function(j,right){var role=j.titleKnown&&j.title?j.title:"Application";return '<a href="/application.html?id='+encodeURIComponent(j.id)+'" style="display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-top:1px solid var(--line2);color:inherit;text-decoration:none"><span><b>'+esc(role)+'</b> <span class="muted">at '+esc(cleanCompany(j)||"company not read")+'</span></span><span class="small muted">'+right+'</span></a>';};
+  var h='<div class="box pad" style="margin-bottom:16px"><h2 style="margin-top:0">This week</h2>'+
+    '<p style="margin:0 0 8px"><b>'+fresh.length+'</b> application'+(fresh.length===1?'':'s')+' filed since Monday'+(news.length?' · <b>'+news.length+'</b> employer update'+(news.length===1?'':'s'):'')+'.</p>';
+  news.slice(0,6).forEach(function(x){h+=line(x.j,esc(x.e.label||x.e.kind)+' · '+fmt(x.e.at))});
+  fresh.slice(0,8).forEach(function(j){h+=line(j,(j.receiptNo?esc(j.receiptNo)+' · ':'')+fmt(j.date))});
+  if(fresh.length>8)h+='<p class="small muted" style="margin:8px 0 0"><a href="#" onclick="ST.effortRange=\'week\';ST.tab=\'jobs\';render();return false">See all '+fresh.length+'</a></p>';
+  if(!fresh.length&&!news.length)h+='<p class="small muted" style="margin:0">Nothing filed yet this week. Every application your consultant submits appears here with its proof.</p>';
+  return h+'</div>';
+}
 function effortBlock(jobs){
   var e=effortStats(jobs);
   function tile(n,label,sub,range){
@@ -481,7 +497,7 @@ if(ST.effortRange==="week"||ST.effortRange==="month"){var _since=Date.now()-(ST.
   rangeLabel=(ST.effortRange==="week"?"the last 7 days":"the last 30 days");
   sel=shown.filter(function(j){return j.id===ST.job})[0]||shown[0];}
 else if(ST.effortRange==="all"){shown=realJobs(jobs).filter(function(j){return j.titleKnown});rangeLabel="all of them";}
-if(ST.tab==="overview"){b=effortBlock(jobs)+'<div class="box stats"><div class="stat"><span>Applications</span><b>'+s.total+'</b></div><div class="stat"><span>Applied, awaiting reply</span><b>'+(by["Applied"]||0)+'</b></div><div class="stat"><span>Interview or offer</span><b>'+((by["Interview"]||0)+(by["Offer"]||0))+'</b></div><div class="stat"><span>Rejected</span><b>'+(by["Rejected"]||0)+'</b></div></div>'
+if(ST.tab==="overview"){b=weekBlock(jobs)+effortBlock(jobs)+'<div class="box stats"><div class="stat"><span>Applications</span><b>'+s.total+'</b></div><div class="stat"><span>Applied, awaiting reply</span><b>'+(by["Applied"]||0)+'</b></div><div class="stat"><span>Interview or offer</span><b>'+((by["Interview"]||0)+(by["Offer"]||0))+'</b></div><div class="stat"><span>Rejected</span><b>'+(by["Rejected"]||0)+'</b></div></div>'
 +'<div class="row2"><div class="box pad"><h2>Progress</h2>'+funnel(by)+'</div><div class="box pad"><h2>Where your applications stand</h2>'+stackbar(by)+'</div></div>'
 +'<div class="row2"><div class="box pad"><h2>Activity</h2>'+heat(s.byDay)+'</div><div class="box pad"><h2>Applications per week</h2>'+weeks(s.byWeek)+'</div></div>'
 +'<h2 style="margin:26px 0 12px">What Y-Axis did across your applications</h2><div class="box stats" style="margin-bottom:16px"><div class="stat"><span>With a filed receipt</span><b>'+s.withReceipt+'<small>/'+s.total+'</small></b></div><div class="stat"><span>With a screenshot</span><b>'+s.withShot+'<small>/'+s.total+'</small></b></div><div class="stat"><span>Average resume match</span><b>'+(s.matchAvg!=null?s.matchAvg+'%':'&ndash;')+'</b></div><div class="stat"><span>Resume files used</span><b>'+s.resumeVersions+'</b></div></div>'
@@ -585,7 +601,7 @@ function jfBar(jobs){
     '<select id="jf-stage" style="width:auto;flex:0 1 auto;margin:0">'+opt("","All statuses",f.stage)+Object.keys(stages).map(function(s){return opt(s,s+" ("+stages[s]+")",f.stage)}).join("")+'</select>'+
     '<select id="jf-days" style="width:auto;flex:0 1 auto;margin:0">'+opt("","Any time",f.days)+opt("7","Last 7 days",f.days)+opt("30","Last 30 days",f.days)+opt("90","Last 90 days",f.days)+'</select>'+
     '<select id="jf-sort" style="width:auto;flex:0 1 auto;margin:0">'+opt("new","Newest first",f.sort)+opt("old","Oldest first",f.sort)+opt("co","Company A-Z",f.sort)+'</select>'+
-    '<span id="jf-n" class="small muted"></span></div>';
+    '<span id="jf-n" class="small muted"></span><a class="small" href="/report.html" style="margin-left:auto">Monthly report</a></div>';
 }
 function applyJF(){
   var wrap=document.querySelector(".ccards");if(!wrap)return;
@@ -642,7 +658,7 @@ function jobTable(jobs){if(!jobs.length)return'<div class="box empty">No applica
 
 
 function notifView(){var t=ST.tg;if(!t){api("/api/p/me/telegram").then(function(x){ST.tg=x;render()});return'<div class="box empty">Loading...</div>'}
-var M=[["each","Every update","A message for each new application and each employer update logged by your consultant."],["half","Half-day summary","One summary at 09:00 and one at 21:00 (India time)."],["daily","Daily summary","One summary at 09:00 (India time)."],["off","Off","No Telegram messages."]];
+var M=[["each","Every update","A message for each new application and each employer update logged by your consultant."],["half","Half-day summary","One summary at 09:00 and one at 21:00 (India time)."],["daily","Daily summary","One summary at 09:00 (India time)."],["weekly","Weekly summary","One summary every Monday at 09:00 (India time), covering the week before."],["off","Off","No Telegram messages."]];
 var h='<div class="box pad" style="max-width:640px"><h2>Telegram notifications</h2>';
 if(!t.enabled)return h+'<p class="small muted">Telegram is not switched on for this server yet. The owner has to add the bot token first.</p></div>';
 if(!t.linked){h+='<p class="small muted" style="margin-top:0">Link your Telegram once. Press the button, open the link, and press Start in Telegram. The code is valid for 15 minutes.</p><button class="btn" id="tgl">Link Telegram</button><div id="tgc" class="small" style="margin-top:14px"></div>'}

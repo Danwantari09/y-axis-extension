@@ -2312,7 +2312,7 @@ def handle(h, method, srv):
             # answer at once, and let the page ask again. A 502 on the one button a client presses for their proof is
             # the worst failure this product has; "about twenty seconds" is not.
             try:
-                import threading
+                pass  # threading is imported at the top; a local import here made it local to all of handle()
                 threading.Thread(target=_pdf_warm, args=(srv, cap, payload), daemon=True).start()
             except Exception:
                 pass
@@ -2325,6 +2325,36 @@ def handle(h, method, srv):
         h.send_header("Content-Length", str(len(pdf)))
         h.end_headers()
         h.wfile.write(pdf)
+        return True
+    if p in ("/api/p/share", "/api/p/share/revoke"):
+        """A 7-day read-only link to one application's proof. A client shares and withdraws only their own; staff
+        may do either for any application."""
+        import share_link
+        w = _who(h, srv)
+        if not w:
+            h._json({"error": "sign in required"}, 401)
+            return True
+        staff = str(w.get("role") or "") in ("consultant", "staff", "admin")
+        mine = None if staff else str(w.get("sub") or "")
+        if p == "/api/p/share/revoke" and method == "POST":
+            ok = share_link.revoke(srv, str(_body(h).get("id") or ""), client_id=mine)
+            h._json({"ok": ok} if ok else {"error": "no such link"}, 200 if ok else 404)
+            return True
+        q = parse_qs(urlparse(h.path).query)
+        cap_id = str((_body(h).get("captureId") if method == "POST" else (q.get("captureId") or [""])[0]) or "")
+        cap = next((c for c in srv.jread("captures.json", []) if c.get("id") == cap_id), None)
+        if not cap or (mine is not None and cap.get("clientId") != mine):
+            h._json({"error": "no such application"}, 404)
+            return True
+        if method == "POST":
+            if cap.get("unconfirmed"):
+                h._json({"error": "this application is not confirmed yet, so it cannot be shared as proof"}, 400)
+                return True
+            rec = share_link.create(srv, cap, w.get("sub"))
+            h._json({"ok": True, "id": rec["id"], "url": share_link.url_for(srv, rec["id"], h), "exp": rec["exp"]})
+            return True
+        rows = share_link.active_for(srv, cap_id)
+        h._json({"links": [{"id": r["id"], "url": share_link.url_for(srv, r["id"], h), "exp": r["exp"], "views": r.get("views", 0)} for r in rows]})
         return True
     if p == "/api/p/capture" and method == "GET":
         """One capture in full, for its own page: the proof, the receipt, the job, the answers that were
@@ -2382,7 +2412,7 @@ def handle(h, method, srv):
         # the record is open, so the document is about to be asked for: render it now, off the request
         if not ready:
             try:
-                import threading
+                pass  # threading is imported at the top; a local import here made it local to all of handle()
                 threading.Thread(target=_pdf_warm, args=(srv, cap, _payload), daemon=True).start()
             except Exception:
                 pass

@@ -265,6 +265,42 @@ class HostedServerTests(unittest.TestCase):
         st, j, _ = self.s.req("GET", "/api/health", token=self.admin)
         self.assertIn("storage", j)
 
+    def test_share_link_shows_proof_without_answers(self):
+        pid, un, pw = self._client("Share Person")
+        other, oun, opw = self._client("Other Share Person")
+        cid = self._capture(pid, secrets.token_hex(4), [{"label": "Phone", "value": "+91 90000 00077", "type": "tel"}])
+        _, j, _ = self._login_client(un, pw)
+        _, oj, _ = self._login_client(oun, opw)
+        st, r, _ = self.s.req("POST", "/api/p/share", {"captureId": cid}, token=oj["token"])
+        self.assertEqual(st, 404, "another client cannot share it")
+        st, r, _ = self.s.req("POST", "/api/p/share", {"captureId": cid}, token=j["token"])
+        self.assertEqual(st, 200, r)
+        path = "/s/" + r["url"].rsplit("/s/", 1)[1]
+        st, page, _ = self.s.req("GET", path, headers={"Accept": "text/html"})
+        self.assertEqual(st, 200)
+        text = page.get("_text", "") if isinstance(page, dict) else ""
+        st2 = urllib.request.urlopen(self.s.base + path, timeout=10).read().decode()
+        self.assertIn("Data Analyst", st2)
+        self.assertNotIn("90000 00077", st2, "form answers are never on a shared page")
+        st, _, _ = self.s.req("POST", "/api/p/share/revoke", {"id": r["id"]}, token=oj["token"])
+        self.assertEqual(st, 404, "another client cannot withdraw it")
+        st, _, _ = self.s.req("POST", "/api/p/share/revoke", {"id": r["id"]}, token=j["token"])
+        self.assertEqual(st, 200)
+        st, _, _ = self.s.req("GET", path)
+        self.assertEqual(st, 404, "a withdrawn link is gone")
+        st, _, _ = self.s.req("GET", "/s/" + "x" * 32)
+        self.assertEqual(st, 404)
+
+    def test_staff_can_log_an_employer_reply(self):
+        pid, _, _ = self._client("Outcome Person")
+        cid = self._capture(pid, secrets.token_hex(4), [{"label": "Email", "value": "o@example.com", "type": "email"}])
+        st, r, _ = self.s.req("POST", "/api/p/staff/outcome", {"captureId": cid, "outcome": "interview"}, token=self.admin)
+        self.assertEqual(st, 200, r)
+
+    def test_report_page_needs_sign_in(self):
+        st, _, _ = self.s.req("GET", "/report.html")
+        self.assertIn(st, (302, 401))
+
     def test_a_skip_can_be_undone(self):
         pid, un, pw = self._client("Skip Undo Person")
         cid = self._capture(pid, secrets.token_hex(4), [{"label": "Email", "value": "s@example.com", "type": "email"}])

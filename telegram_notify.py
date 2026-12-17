@@ -9,7 +9,7 @@ Token: TELEGRAM_BOT_TOKEN (env or .env). Webhook: POST /api/telegram/webhook, pr
 import hashlib, hmac, html as _html, json, os, re, secrets, threading, time, urllib.request, urllib.error
 import datetime
 
-MODES = ("off", "each", "half", "daily")
+MODES = ("off", "each", "half", "daily", "weekly")
 IST = datetime.timezone(datetime.timedelta(hours=5, minutes=30))
 CODE_TTL = 15 * 60
 LINKS_FILE = "tglinks.json"
@@ -104,6 +104,7 @@ def register_webhook(srv):
         {"command": "status", "description": "Your current update setting"},
         {"command": "halfday", "description": "Summary at 9:00 and 21:00"},
         {"command": "daily", "description": "One summary at 9:00"},
+        {"command": "weekly", "description": "One summary every Monday at 9:00"},
         {"command": "off", "description": "Stop updates"},
         {"command": "help", "description": "What I can do"}]})
     return call(srv, "setWebhook", {"url": base + "/api/telegram/webhook", "secret_token": webhook_secret(srv), "allowed_updates": ["message", "callback_query"]})
@@ -154,7 +155,7 @@ def unlink(srv, cid):
         srv.jwrite("profiles.json", ps)
 
 
-MODE_TEXT = {"off": "off", "each": "every update", "half": "a summary at 9:00 and 21:00 (India time)", "daily": "one summary at 9:00 (India time)"}
+MODE_TEXT = {"off": "off", "each": "every update", "half": "a summary at 9:00 and 21:00 (India time)", "daily": "one summary at 9:00 (India time)", "weekly": "one summary every Monday at 9:00 (India time)"}
 GREET = re.compile(r"^\s*(hi+|hello+|hey+|hola|namaste|yo|good\s*(morning|afternoon|evening|night)|gm|start|snapshot|summary|dashboard)\W*$", re.I)
 THANKS = re.compile(r"^\s*(thanks?|thank you|thx|ty|ok(ay)?|cool|great|nice|got it|bye|good ?bye|cheers)\W*$", re.I)
 HELPW = re.compile(r"^\s*(help|menu|\?|what can you do|commands|options)\W*$", re.I)
@@ -259,7 +260,7 @@ HELP_TEXT = ("I show what is in your own Y-Axis record. I never guess.\n\n"
              "Interview coming up? Tell me, e.g. \"I got an interview at Redbus as APM\", or send /prep Redbus | APM. "
              "To help others, /share Redbus | APM | question one ; question two\n\n"
              "Commands: /snapshot, /prep, /share, /updates, /status, /halfday, /daily, /off, /help")
-MODE_BUTTONS = [[("Every update", "mode:each")], [("Twice a day (9:00 and 21:00)", "mode:half")], [("Once a day (9:00)", "mode:daily")], [("Off", "mode:off")]]
+MODE_BUTTONS = [[("Every update", "mode:each")], [("Twice a day (9:00 and 21:00)", "mode:half")], [("Once a day (9:00)", "mode:daily")], [("Once a week (Monday 9:00)", "mode:weekly")], [("Off", "mode:off")]]
 
 
 def _mode_prompt(srv, chat_id, cid):
@@ -272,6 +273,7 @@ def _set_mode_msg(srv, chat_id, cid, mode):
         send(srv, chat_id, {"each": "Done. I will message you for every new application and every employer update.",
                             "half": "Done. You will get a summary at 9:00 and 21:00 (India time).",
                             "daily": "Done. You will get one summary at 9:00 (India time).",
+                            "weekly": "Done. You will get one summary every Monday at 9:00 (India time), covering the week before.",
                             "off": "Done. No more automatic messages. You can still ask me anything, and /updates turns them back on."}[mode])
 
 
@@ -403,6 +405,8 @@ def dispatch(srv, chat_id, cid, text):
         return _set_mode_msg(srv, chat_id, cid, "half")
     if cmd == "/daily":
         return _set_mode_msg(srv, chat_id, cid, "daily")
+    if cmd == "/weekly":
+        return _set_mode_msg(srv, chat_id, cid, "weekly")
     if cmd in ("/each", "/on", "/everyupdate"):
         return _set_mode_msg(srv, chat_id, cid, "each")
     if cmd == "/status":
@@ -677,9 +681,16 @@ def notify_outcome(srv, cap_id):
 
 def _slot_now(mode, now=None):
     """The most recent summary slot at or before now (IST), as an ISO string. None for modes without slots."""
-    if mode not in ("half", "daily"):
+    if mode not in ("half", "daily", "weekly"):
         return ""
     now = (now or datetime.datetime.now(IST)).astimezone(IST)
+    if mode == "weekly":
+        # the most recent Monday 09:00 at or before now
+        d = now.date() - datetime.timedelta(days=now.weekday())
+        slot = datetime.datetime(d.year, d.month, d.day, 9, 0, tzinfo=IST)
+        if slot > now:
+            slot -= datetime.timedelta(days=7)
+        return slot.isoformat()
     hours = (9, 21) if mode == "half" else (9,)
     cands = []
     for d in (0, 1):
@@ -717,6 +728,10 @@ def build_summary(srv, cid, since_iso):
     else:
         lines.append("Employer updates: none logged since the last summary")
     lines.append("All applications on file: %d (%s)" % (len(jobs), ", ".join("%s %d" % (esc(k), v) for k, v in sorted(by.items())) or "none yet"))
+    base = str(getattr(srv, "PUBLIC_URL", "") or "").rstrip("/")
+    if base.startswith("https://"):
+        # every line above has its screenshot and receipt behind it: one link to the record that shows them
+        lines.append('<a href="%s/dashboard.html">Open your record</a> for the proof behind each one.' % esc(base))
     return "\n".join(lines), len(new) + len(evs)
 
 
@@ -729,7 +744,7 @@ def run_summaries(srv):
         due = []
         for cid, p in srv.profiles().items():
             t = p.get("telegram") or {}
-            if not t.get("chatId") or t.get("mode") not in ("half", "daily"):
+            if not t.get("chatId") or t.get("mode") not in ("half", "daily", "weekly"):
                 continue
             slot = _slot_now(t["mode"])
             if slot and slot > (t.get("lastSlot") or ""):
