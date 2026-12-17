@@ -72,8 +72,8 @@ function load(file) {
   // the form is clearly for c2
   await chrome.storage.session.set({ 'sig:7': { emails: ['vikram@example.com'], phones: [], names: [], files: [] } });
   const e1 = await ctx.effectiveClient(7);
-  ok('pick c1 + form names c2 -> asks instead of filing (unsure)', e1.source === 'unsure', JSON.stringify(e1));
-  ok('the question offers both clients', (e1.candidates || []).length === 2, JSON.stringify(e1.candidates));
+  ok('pick c1 + form names c2 -> files under c2, the client on the form', e1.source === 'auto' && e1.id === 'c2', JSON.stringify(e1));
+  ok('the override is recorded', e1.overrodePick === 'c1' && /c1|picked/.test(e1.why || ''), JSON.stringify(e1));
 
   // the form matches the pick
   await chrome.storage.session.set({ 'sig:7': { emails: ['asha@example.com'], phones: [], names: [], files: [] } });
@@ -273,7 +273,7 @@ async function more3() {
   const chat = mkEl('DIV', ['msg-overlay', 'msg-convo-wrapper'], body);
   const chatInputs = []; for (let i = 0; i < 6; i++) chatInputs.push(mkInput(chat));
   const dlg = mkEl('DIALOG', [], body);
-  dlg.open = true;   // an open <dialog>: a closed one is ignored (0.24.27.1)
+  dlg.open = true;   // an open <dialog>: a closed one is ignored (0.24.27.2)
   const applyInputs = []; for (let i = 0; i < 3; i++) applyInputs.push(mkInput(dlg));
   const env = build([chat, dlg], chatInputs.concat(applyInputs), true, '/jobs/view/4501471037/', '?applicantTrackingSystemName=LinkedIn');
   const got = env.controls();
@@ -282,7 +282,7 @@ async function more3() {
   ok('LinkedIn: the apply window counts as an apply context', env.applyContext() === true);
   const shut = mkEl('DIALOG', [], body); mkInput(shut); shut.open = false;
   const envShut = build([shut], [], true, '/jobs/view/4501471037/', '');
-  ok('LinkedIn: a closed <dialog> with fields is not an apply window (0.24.27.1)', envShut.applyBoxes().length === 0, 'got ' + envShut.applyBoxes().length);
+  ok('LinkedIn: a closed <dialog> with fields is not an apply window (0.24.27.2)', envShut.applyBoxes().length === 0, 'got ' + envShut.applyBoxes().length);
   const envNone = build([], chatInputs, true, '/jobs/view/4501471037/', '');
   ok('LinkedIn with no apply window: no controls at all', envNone.controls().length === 0);
   const envPlain = build([], chatInputs.concat(applyInputs), false, '/careers/apply/9/', '');
@@ -486,7 +486,7 @@ async function more3() {
   const man = JSON.parse(fs.readFileSync(DIR + 'manifest.json', 'utf8'));
   const mainCs = (man.content_scripts || []).find((c) => c.world === 'MAIN');
   ok('manifest: net.js runs in the page world before the page scripts', !!mainCs && (mainCs.js || []).indexOf('net.js') !== -1 && mainCs.run_at === 'document_start');
-  ok('manifest: version is 0.24.27.1', man.version === '0.24.27.1', man.version);
+  ok('manifest: version is 0.24.27.2', man.version === '0.24.27.2', man.version);
   ok('content.js: listens for the network report', /__yaxNet/.test(cs3));
   ok('content.js: records which signal confirmed the application', /confirmedBy\s*=/.test(cs3));
 

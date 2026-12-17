@@ -1715,6 +1715,12 @@ def save_capture(p):
            "by": str(p.get("by") or "")[:40],
            "manualHow": (str(p.get("manualHow") or "")[:80] if p.get("kind") == "manual" else ""),
            "sf": clean_sf(((p.get("meta") or {}).get("sf") if isinstance(p.get("meta"), dict) else None) or p.get("sf"))}
+    # filed under the client named by the form's email/phone although the consultant had another client picked:
+    # kept on the record so the change of client is visible, never silent
+    at = p.get("attribution")
+    if isinstance(at, dict) and at.get("overrodePick"):
+        rec["attribution"] = {"by": "form details", "overrodePick": str(at.get("overrodePick"))[:40],
+                              "why": str(at.get("why") or "")[:200]}
     # the site's own answer to its apply request comes first: the job id in it is what names the role when
     # the page itself gave none. Method, host, path, status and ids only, never a body.
     if isinstance(p.get("net"), dict):

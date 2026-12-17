@@ -36,7 +36,7 @@ class Server:
     def __init__(self):
         self.dir = tempfile.mkdtemp(prefix="yaxis-test-")
         shutil.copytree(ROOT, os.path.join(self.dir, "app"),
-                        ignore=shutil.ignore_patterns(".git", "data", "__pycache__", "workboard", "test-proof", "*.zip"))
+                        ignore=shutil.ignore_patterns(".git", ".env", ".env.*", "data", "__pycache__", "workboard", "test-proof", "*.zip"))
         self.app = os.path.join(self.dir, "app")
         self.port = free_port()
         self.base = "http://127.0.0.1:%d" % self.port
@@ -255,6 +255,27 @@ class HostedServerTests(unittest.TestCase):
             self.assertEqual(st, 200, r)
             self.assertEqual((r.get("resume") or {}).get("path"), "", bad)
             self.assertFalse((r.get("resume") or {}).get("stored"), bad)
+
+    def test_a_skip_can_be_undone(self):
+        pid, un, pw = self._client("Skip Undo Person")
+        cid = self._capture(pid, secrets.token_hex(4), [{"label": "Email", "value": "s@example.com", "type": "email"}])
+        tok = self._consultant()
+        st, r, _ = self.s.req("POST", "/api/p/capture-resume", {"captureId": cid, "mode": "skip"}, token=tok)
+        self.assertEqual(st, 200, r)
+        st, m, _ = self.s.req("GET", "/api/p/resume-memory?host=careers.acme-test.org&client=" + pid, token=tok)
+        self.assertTrue((m.get("remembered") or {}).get("skipped"), m)
+        # someone else's client cannot be undone by a client sign-in; staff must name a real client
+        st, _, _ = self.s.req("POST", "/api/p/resume-memory/forget", {"clientId": "u-nobody", "host": "careers.acme-test.org"}, token=tok)
+        self.assertEqual(st, 400)
+        st, f, _ = self.s.req("POST", "/api/p/resume-memory/forget", {"clientId": pid, "url": "https://careers.acme-test.org/x"}, token=tok)
+        self.assertEqual(st, 200, f)
+        self.assertTrue(f.get("forgotten"), f)
+        self.assertEqual(f.get("reopened"), 1, f)
+        st, m, _ = self.s.req("GET", "/api/p/resume-memory?host=careers.acme-test.org&client=" + pid, token=tok)
+        self.assertIsNone(m.get("remembered"), m)
+        st, c, _ = self.s.req("GET", "/api/p/capture?id=" + cid, token=tok)
+        self.assertEqual(st, 200, c)
+        self.assertFalse(c.get("resumeAnswered"), c)
 
 
 class UnitTests(unittest.TestCase):

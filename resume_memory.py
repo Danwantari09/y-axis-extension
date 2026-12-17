@@ -108,3 +108,38 @@ def apply_to_capture(srv, rec):
 
 def replace(srv, client_id, host, resume):
     return put(srv, client_id, host, resume, "set by hand for " + host)
+
+
+def forget(srv, client_id, host, by=""):
+    """Undo a decision for this client and site - most often a Skip pressed by mistake. The remembered entry is
+    removed, and every capture of this client on this site that was filed "without a resume" because of that skip
+    gets its question back, so the person can answer it properly. Returns how many captures were reopened."""
+    host = host_of(host)
+    if not client_id or not host:
+        return {"forgotten": False, "reopened": 0}
+    with srv.LOCK:
+        all_ = srv.jread(FILE, {}) or {}
+        prev = all_.pop(key(client_id, host), None)
+        srv.jwrite(FILE, all_)
+        caps = srv.jread("captures.json", []) or []
+        n = 0
+        for c in caps:
+            if c.get("clientId") != client_id:
+                continue
+            if host_of(c.get("url") or (c.get("job") or {}).get("url") or "") != host:
+                continue
+            skipped_here = c.get("resumeSkipped") or (c.get("resumeFromMemory") == host and not (c.get("resume") or {}).get("sha256"))
+            if not skipped_here:
+                continue
+            c.pop("resumeSkipped", None)
+            c.pop("resumeFromMemory", None)
+            c["resume"] = {}
+            c["resumeSource"] = ""
+            c["resumeGap"] = {"host": host, "site": label_for(host),
+                              "ask": "The skip for " + label_for(host) + " was undone. Use the base resume on file, upload the one used here, or skip again."}
+            c.setdefault("history", []).append({"at": time.strftime("%Y-%m-%dT%H:%M:%S%z"), "by": by or "",
+                                                "what": "resume question reopened for " + host})
+            n += 1
+        if n:
+            srv.jwrite("captures.json", caps)
+    return {"forgotten": bool(prev), "reopened": n, "host": host}

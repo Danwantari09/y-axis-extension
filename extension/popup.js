@@ -95,6 +95,35 @@ async function resumeAsk() {
   ["auto", "diag", "onpage"].forEach(function (id) { var e = document.getElementById(id); if (e) e.style.display = "none"; });
   box.dataset.capture = last.id;
 }
+/* What this client answered for the open site's resume question (skip, base, a file), with a way to undo it:
+   a Skip pressed by mistake must not stay for good. Undo clears it here and on the server, and the page asks again. */
+async function resumeSite() {
+  const box = document.getElementById("resumesite");
+  box.style.display = "none";
+  let tab = null, host = "";
+  try { [tab] = await chrome.tabs.query({ active: true, currentWindow: true }); host = new URL(tab.url).hostname; } catch (e) { return; }
+  if (!host || !/^https?:/.test(tab.url)) return;
+  const key = "resumeChoice:" + host;
+  const local = ((await chrome.storage.local.get([key])) || {})[key] || null;
+  const srv = await chrome.runtime.sendMessage({ type: "resumeMemory", host: host, tabId: tab.id }).catch(() => null);
+  const mem = srv && srv.remembered;
+  let what = "";
+  if ((mem && mem.skipped) || (local && local.choice === "skip")) what = "skipped (no resume is sent here)";
+  else if (mem && (mem.name || mem.sha256)) what = "remembered: " + val(mem.name, "a resume on file");
+  else if (local && local.choice === "base") what = "the base resume";
+  if (!what) return;
+  document.getElementById("rs-msg").textContent = "Resume on " + host + ": " + what + ".";
+  box.style.display = "block";
+  document.getElementById("rs-undo").onclick = async function (e) {
+    e.preventDefault();
+    const r = await chrome.runtime.sendMessage({ type: "forgetResume", host: host, tabId: tab.id }).catch(() => null);
+    document.getElementById("rs-msg").textContent = (r && r.ok)
+      ? "Undone. This site will ask about the resume again" + (r.reopened ? " (" + r.reopened + " earlier application" + (r.reopened === 1 ? "" : "s") + " reopened)." : ".")
+      : "Could not undo: " + val(r && r.error, "the server did not answer");
+    document.getElementById("rs-undo").style.display = (r && r.ok) ? "none" : "";
+  };
+}
+resumeSite();
 async function resumeChoice(mode, resume) {
   const box = document.getElementById("resumeask");
   const r = await chrome.runtime.sendMessage({ type: "captureResume", captureId: box.dataset.capture, mode: mode, resume: resume || null }).catch(() => null);

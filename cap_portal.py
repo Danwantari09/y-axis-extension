@@ -2068,6 +2068,29 @@ def handle(h, method, srv):
                  "answersWithInstruction": sum(pairs.values()), "capturesAffected": len(affected),
                  "distinctLabels": len(pairs), "top": top})
         return True
+    if p == "/api/p/resume-memory/forget" and method == "POST":
+        """Undo this client's resume decision for one site (a Skip pressed by mistake, or the wrong file). Staff and
+        the extension may do it for any existing client; a client only for themselves."""
+        import resume_memory
+        w = _who(h, srv)
+        if not w:
+            h._json({"error": "sign in required"}, 401)
+            return True
+        b = _body(h)
+        if str(w.get("role") or "") in ("consultant", "staff", "admin"):
+            cid = str(b.get("clientId") or "")[:40]
+            if cid not in (srv.profiles() or {}):
+                h._json({"error": "unknown client"}, 400)
+                return True
+        else:
+            cid = str(w.get("sub") or "")
+        host = resume_memory.host_of(b.get("host") or b.get("url") or "")
+        if not host:
+            h._json({"error": "which site?"}, 400)
+            return True
+        out = resume_memory.forget(srv, cid, host, by=str(w.get("sub") or ""))
+        h._json(dict(out, ok=True, clientId=cid))
+        return True
     if p == "/api/p/resume-memory" and method == "GET":
         """What was already decided for this client on this site, so the extension can stay quiet instead of asking a
         question that was answered once. Read-only: the answers are recorded by capture-resume."""
@@ -3116,9 +3139,9 @@ def handle(h, method, srv):
                         if isinstance(r, dict) and r.get("captureId") in capids]
             import resume_memory
             rmem = srv.jread(resume_memory.FILE, {}) or {}
-            # resume memory is {clientId: {host: {...}}}: count the sites this client has a remembered resume for
-            mine = rmem.get(cid) if isinstance(rmem, dict) else None
-            resumes = list(mine.values()) if isinstance(mine, dict) else []
+            # resume memory is keyed "client|host", each entry carrying its clientId
+            resumes = [v for v in (rmem.values() if isinstance(rmem, dict) else rmem)
+                       if isinstance(v, dict) and v.get("clientId") == cid]
             review = 0
             for c in caps:
                 try:

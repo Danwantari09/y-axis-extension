@@ -61,6 +61,7 @@ fetch("/api/p/capture?id=" + encodeURIComponent(id), { cache: "no-store", header
   .then(function (r) { if (r.status === 401) throw new Error("Sign in on the dashboard first, then open this page again."); if (r.status === 403) throw new Error("That capture belongs to another client."); return r.json(); })
   .then(function (d) {
     var c = d.capture || {}, m = c.meta || {}, j = c.job || {}, r = d.resume || {};
+    window._cap = c;
     var whoEl=document.getElementById("who"); if(whoEl)whoEl.textContent = d.clientName || c.clientId || "";
     var missShot = "<p class='miss'><b>The screenshot is missing on the server</b>This record says one was saved, but the file is not being served. The receipt is the proof of what was submitted.</p>";
     var shot = d.shotUrl ? "<img class='proof' src='" + esc(d.shotUrl) + "' alt='the proof filed with this application' onerror=\"this.outerHTML='<p class=\\'miss\\'>The picture filed with this application is held on record. Ask your consultant for a copy.</p>'\">" : "<p class='miss'>No screenshot was filed with this capture" + (c.shotWhy ? ": " + esc(c.shotWhy) : "") + ".</p>";
@@ -83,7 +84,8 @@ fetch("/api/p/capture?id=" + encodeURIComponent(id), { cache: "no-store", header
       // the question was already answered for this client on this site (base, uploaded or skipped): say so, and
       // do not ask again - the line under the buttons promises exactly that
       resume = d.resumeAnswered
-        ? "<p>This page did not give us the resume. The question was already answered for this client on this site: <b>" + esc(d.resumeAnswered) + "</b>.</p><p class='meta'>It is not asked again. Choose a different answer on the client's page if this one was wrong.</p>"
+        ? "<p>This page did not give us the resume. The question was already answered for this client on this site: <b>" + esc(d.resumeAnswered) + "</b>.</p><p class='meta'>It is not asked again on this site. Pressed Skip by mistake, or chose the wrong file? " +
+          "<button class='quiet' id='askagain'>Ask again for this site</button></p>"
         : "<p class='miss'>This page did not give us the resume.</p><div style='margin:6px 0 10px'>" +
         (d.baseResumeOnFile ? "<button class='btn primary' id='usebase'>Use the base resume on file</button>" : "<p class='miss'>There is no base resume on this client's record either.</p>") +
         "<label class='btn secondary' for='resup'>Upload the one used here</label><input id='resup' type='file' accept='.pdf,.doc,.docx' style='display:none'>" +
@@ -187,6 +189,15 @@ document.addEventListener("click", function (ev) {
   var id2 = ev.target.id;
   if (id2 === "usebase") sendResume({ captureId: id, mode: "base" });
   if (id2 === "skipres") sendResume({ captureId: id, mode: "skip" });
+  if (id2 === "askagain") {
+    // undo this client's answer for this site: the question comes back here and in the extension
+    var cc = window._cap || {};
+    fetch("/api/p/resume-memory/forget", { method: "POST", headers: Object.assign({ "Content-Type": "application/json" }, t ? { Authorization: "Bearer " + t } : {}),
+      body: JSON.stringify({ clientId: cc.clientId || "", url: cc.url || (cc.job || {}).url || "" }) })
+      .then(function (r) { return r.json(); })
+      .then(function (j) { if (j.ok) location.reload(); else alert(j.error || "could not undo that"); })
+      .catch(function (e) { alert(String(e.message || e)); });
+  }
 });
 document.addEventListener("change", function (ev) {
   if (ev.target.id !== "resup" || !ev.target.files || !ev.target.files[0]) return;

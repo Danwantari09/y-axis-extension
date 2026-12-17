@@ -190,17 +190,19 @@ async function effectiveClient(tabId) {
   /* consultant: the client picked in the popup ("Working on client") wins, no matching. Matching is the fallback. */
   if (ac && ac.consultant && a.manual && (!Object.keys(profs).length || profs[a.manual])) {
     const pickName = (profs[a.manual] || {}).name || "the selected client";
-    /* The pick used to win over everything, silently. If the form itself names a different client and
-       says nothing at all for the picked one, that is the one case worth stopping for: filing it under
-       the pick would put one client's application on another client's portal. Ask instead of filing. */
+    /* Consultants apply from the client's own job-site account, so the email/phone on the form are that
+       client's. When the form names a different client by contact details and says nothing for the picked
+       one, the form wins: the capture is filed under the client on the form, with a note that the pick
+       was overridden, instead of landing on the wrong client's dashboard. */
     const pickScore = ((a.match.all || []).find((s) => s.id === a.manual) || {}).score || 0;
     const topScore = ((a.match.all || [])[0] || {}).score || 0;
     /* only a contact-detail match counts as evidence against the pick (email or phone = 5, a name or a
        resume file name alone = 1-4): a stray "referred by" name field must not interrupt every capture */
     if (a.match.status === "auto" && a.match.clientId !== a.manual && pickScore === 0 && topScore >= 5) {
-      await elog("warn", "picked client disagrees with the form", (a.match.name || a.match.clientId) + " on the form, " + pickName + " picked");
-      return { id: "", source: "unsure", name: "", consultant: true,
-               candidates: [{ id: a.match.clientId, name: a.match.name }, { id: a.manual, name: pickName }] };
+      await elog("warn", "form details overrode the picked client", (a.match.name || a.match.clientId) + " on the form, " + pickName + " picked");
+      return { id: a.match.clientId, source: "auto", name: a.match.name, consultant: true,
+               why: "the form's email/phone belong to " + (a.match.name || a.match.clientId) + " (" + pickName + " was picked)",
+               overrodePick: a.manual, candidates: a.match.candidates };
     }
     return { id: a.manual, source: "picked", name: pickName, consultant: true, candidates: a.match.candidates };
   }
@@ -422,6 +424,8 @@ async function capture(tab, trigger, page, opts) {
   }
   if (eff.source === "unsure") {
     ui(tid, "confirm", "I can't tell which client this application is for. Tap a name to file it right:", eff.candidates || []);
+  } else if (eff.overrodePick) {
+    await elog("info", "filed under the client on the form", eff.why || "");
   } else if (eff.source === "none") {
     ui(tid, "error", "Could not identify the client from the form. Filing under unassigned - pick the client in the extension to fix it.");
   }
@@ -538,6 +542,7 @@ async function capture(tab, trigger, page, opts) {
   });
   const body = {
     clientId: cid, kind: "confirmation", trigger, url: page.url, title: page.title || tab.title, time: page.time || new Date().toISOString(),
+    attribution: (eff && eff.overrodePick) ? { by: "form details", overrodePick: eff.overrodePick, why: eff.why || "" } : undefined,
     fields, resumeFile, resume, resumeBuiltOnSite: !!(page.resumeBuiltOnSite || snapE.builtOnSite), pageText: String(page.pageText || "").slice(0, 6000), job: job ? { url: job.url, title: job.title, pageText: job.pageText } : null, screenshot: shot,
     fullScreenshot: fullShot && fullShot !== shot ? fullShot : "", meta: metaEv,
     shotStrategy,
@@ -854,9 +859,24 @@ chrome.runtime.onMessage.addListener((m, sender, reply) => {
       reply({ ok: true });
       return;
     }
+    if (m.type === "forgetResume") {
+      /* undo this client's resume answer for one site (popup "Ask again"): server first, then this browser */
+      try {
+        const cid = (await effectiveClient(tab ? tab.id : (m.tabId || 0))).id || "";
+        if (!cid) { reply({ ok: false, error: "pick the client first" }); return; }
+        const r = await api("/api/p/resume-memory/forget", { method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ clientId: cid, host: m.host || "" }) });
+        const d = await r.json().catch(() => ({}));
+        if (!r.ok || !d.ok) { reply({ ok: false, error: d.error || ("server said " + r.status) }); return; }
+        await L.remove("resumeChoice:" + (m.host || ""));
+        await elog("info", "resume answer undone", (m.host || "") + " for " + cid);
+        reply({ ok: true, reopened: d.reopened || 0 });
+      } catch (e) { reply({ ok: false, error: String((e && e.message) || e) }); }
+      return;
+    }
     if (m.type === "resumeMemory") {
       try {
-        const cid = (await effectiveClient(tab ? tab.id : 0)).id || "unassigned";
+        const cid = (await effectiveClient(tab ? tab.id : (m.tabId || 0))).id || "unassigned";
         const r = await api("/api/p/resume-memory?host=" + encodeURIComponent(m.host || "") + "&client=" + encodeURIComponent(cid), { method: "GET" });
         const d = await r.json().catch(() => ({}));
         reply({ ok: r.ok, remembered: (d && d.remembered) || null });
