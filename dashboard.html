@@ -489,6 +489,7 @@ if(ST.tab==="overview"){b=effortBlock(jobs)+'<div class="box stats"><div class="
 +'<h2 style="margin:26px 0 12px">Latest</h2>'+(jobs.length?clientCards(jobs.slice(0,4)):'<div class="box empty">No applications on file yet.</div>')+'<p class="small muted" style="margin-top:14px">Interview, rejection and offer appear only when your consultant logs them from the employer&rsquo;s message. Until then an application shows as Applied.</p>'}
 if(ST.tab==="jobs")b=(rangeLabel?'<div class="box pad" style="margin-bottom:12px"><span class="small">Showing <b>'+shown.length+'</b> real application'+(shown.length===1?'':'s')+' '+(rangeLabel==='all of them'?'in all':('from '+rangeLabel))+' with the role named, each with its proof and receipt behind it.</span> &middot; <a href="#" class="small" onclick="ST.effortRange=null;render();return false">show all '+jobs.length+'</a></div>':'')
   +(shown.length?clientCards(shown)+'<p class="cnote">Each card opens the full record: the job as it was posted, why it matched, the resume that went out, the proof and the receipt.</p>':'<div class="box empty"><b style="display:block;color:var(--ink);margin-bottom:6px">Nothing in that period</b>No application was filed in the range you picked. <a href="#" onclick="ST.effortRange=null;render();return false">Show all applications</a>.</div>');
+if(ST.tab==="jobs")setTimeout(applyJF,0);
 if(ST.tab==="proofs")b=proofCards(jobs);
 if(ST.tab==="ask")b=askView(s);if(ST.tab==="setup")b=setupView();if(ST.tab==="notify")b=notifView();if(ST.tab==="gmail")b=gmailView();if(ST.tab==="prep")b=prepView();if(ST.tab==="account")b=accountView();
 r.innerHTML=shell([["overview","Overview"],["jobs","My applications"],["proofs","Proofs"],["ask","Ask"],["notify","Notifications"],["prep","Interview prep"],["gmail","Gmail"],["account","Account"]],{jobs:s.total,proofs:s.withReceipt},esc(d.client.name),{overview:"Overview",jobs:"My applications",proofs:"Proofs",ask:"Ask",notify:"Notifications",gmail:"Gmail",prep:"Interview prep",setup:"Extension",account:"Account"}[ST.tab],(d.client.targetRole?esc(d.client.targetRole)+' · ':'')+s.real+(s.real===1?' application':' applications')+(s.sample?' · '+s.sample+' sample':''),b);if(ST.tab==="ask")wireAsk();if(ST.tab==="setup")wireSetup();if(ST.tab==="notify")wireNotif();if(ST.tab==="gmail")wireGmail();if(ST.tab==="prep")wirePrep();if(ST.tab==="account")wireAccount()}
@@ -561,7 +562,7 @@ function clientCard(j){
   /* a 0 is not "you fit nothing", it is "the posting named no skill the checker recognises". A bare
      circle reads as a verdict, so an unscored match is said in words on the card as it is on the record. */
   var ring=p==null?"":(p===0?'<div class="cring ns" title="the posting named no skill the checker recognises, so there was nothing to compare">not scored</div>':'<div class="cring '+(p>=70?"hi":p>=40?"mid":"")+'">'+p+'%</div>');
-  return '<a class="ccard" href="/application.html?id='+encodeURIComponent(j.id)+'">'+
+  return '<a class="ccard" data-id="'+esc(j.id)+'" data-stage="'+esc(String(j.stage||"Applied"))+'" data-date="'+esc(j.date||"")+'" data-q="'+esc((role+" "+co+" "+place+" "+(j.receiptNo||"")).toLowerCase())+'" href="/application.html?id='+encodeURIComponent(j.id)+'">'+
     '<div class="ch"><div class="cr"><b>'+(role?esc(role):'<span style="color:var(--ink3)">Application filed, role not captured</span>')+'</b>'+
     '<span>'+(co?esc(co):"company not read from the page")+'</span></div>'+ring+'</div>'+
     '<div class="cf">'+facts+'</div>'+
@@ -569,8 +570,49 @@ function clientCard(j){
 }
 function clientCards(jobs){
   if(!jobs.length)return '<div class="box empty"><b style="display:block;color:var(--ink);margin-bottom:6px">No applications on file yet</b>Nothing has been filed for you so far. When your consultant submits an application, it appears here with its proof.</div>';
-  return '<div class="ccards">'+jobs.map(clientCard).join("")+'</div>';
+  return jfBar(jobs)+'<div class="ccards">'+jobs.map(clientCard).join("")+'</div><div id="jf-none" class="box empty" style="display:none">No application matches these filters. <a href="#" id="jf-clear">Clear the filters</a>.</div>';
 }
+/* Filters for the application cards: search, status, period and order. They hide and reorder the cards in place,
+   so typing never re-renders the page, and the cards left visible are the ones Previous / Next walk through
+   on the application page. */
+function jfState(){return ST.jf||(ST.jf={q:"",stage:"",days:"",sort:"new"});}
+function jfBar(jobs){
+  if(jobs.length<2)return "";
+  var stages={};jobs.forEach(function(j){var s=String(j.stage||"Applied");stages[s]=(stages[s]||0)+1;});
+  var f=jfState(),opt=function(v,l,cur){return '<option value="'+esc(v)+'"'+(v===cur?" selected":"")+'>'+esc(l)+'</option>';};
+  return '<div class="jfbar" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 12px">'+
+    '<input id="jf-q" type="search" placeholder="Search role, company, place, receipt" value="'+esc(f.q)+'" style="flex:1 1 220px;min-width:180px;width:auto;margin:0">'+
+    '<select id="jf-stage" style="width:auto;flex:0 1 auto;margin:0">'+opt("","All statuses",f.stage)+Object.keys(stages).map(function(s){return opt(s,s+" ("+stages[s]+")",f.stage)}).join("")+'</select>'+
+    '<select id="jf-days" style="width:auto;flex:0 1 auto;margin:0">'+opt("","Any time",f.days)+opt("7","Last 7 days",f.days)+opt("30","Last 30 days",f.days)+opt("90","Last 90 days",f.days)+'</select>'+
+    '<select id="jf-sort" style="width:auto;flex:0 1 auto;margin:0">'+opt("new","Newest first",f.sort)+opt("old","Oldest first",f.sort)+opt("co","Company A-Z",f.sort)+'</select>'+
+    '<span id="jf-n" class="small muted"></span></div>';
+}
+function applyJF(){
+  var wrap=document.querySelector(".ccards");if(!wrap)return;
+  var f=jfState(),q=String(f.q||"").toLowerCase().trim(),since=f.days?Date.now()-Number(f.days)*864e5:0;
+  var cards=Array.prototype.slice.call(wrap.querySelectorAll("a.ccard"));
+  cards.sort(function(a,b){
+    if(f.sort==="co")return (a.querySelector(".cr span")||{}).textContent.localeCompare((b.querySelector(".cr span")||{}).textContent);
+    var da=Date.parse(a.dataset.date)||0,db=Date.parse(b.dataset.date)||0;return f.sort==="old"?da-db:db-da;});
+  var n=0;
+  cards.forEach(function(c){wrap.appendChild(c);
+    var ok=(!q||c.dataset.q.indexOf(q)>=0)&&(!f.stage||c.dataset.stage===f.stage)&&(!since||(Date.parse(c.dataset.date)||0)>=since);
+    c.style.display=ok?"":"none";if(ok)n++;});
+  var nn=document.getElementById("jf-n");if(nn)nn.textContent=n+" of "+cards.length;
+  var none=document.getElementById("jf-none");if(none)none.style.display=n?"none":"";
+}
+document.addEventListener("input",function(ev){if(ev.target&&ev.target.id==="jf-q"){jfState().q=ev.target.value;applyJF();}});
+document.addEventListener("change",function(ev){var id=ev.target&&ev.target.id;
+  if(id==="jf-stage"){jfState().stage=ev.target.value;applyJF();}
+  if(id==="jf-days"){jfState().days=ev.target.value;applyJF();}
+  if(id==="jf-sort"){jfState().sort=ev.target.value;applyJF();}});
+document.addEventListener("click",function(ev){
+  if(ev.target&&ev.target.id==="jf-clear"){ev.preventDefault();ST.jf={q:"",stage:"",days:"",sort:"new"};render();return;}
+  /* opening a card remembers the cards visible in that list, in that order, for Previous / Next */
+  var a=ev.target&&ev.target.closest&&ev.target.closest("a.ccard,a.pcard");if(!a)return;
+  var list=a.parentNode,ids=Array.prototype.slice.call(list.querySelectorAll("a.ccard,a.pcard")).filter(function(x){return x.style.display!=="none"}).map(function(x){return x.dataset.id});
+  try{sessionStorage.setItem("jssNav",JSON.stringify({ids:ids,from:a.classList.contains("pcard")?"Proofs":"My applications"}));}catch(e){}
+},true);
 
 function proofCard(j){
   var role=j.titleKnown&&j.title?j.title:"";
@@ -582,7 +624,7 @@ function proofCard(j){
   facts+='<i'+(j.receiptNo?'':' class="d"')+'>'+(j.receiptNo?esc(j.receiptNo):"no receipt issued")+'</i>';
   facts+='<i>'+fmt(j.date)+'</i>';
   if(!shot)facts+='<i class="d">screenshot missing</i>';
-  return '<a class="pcard" href="/application.html?id='+encodeURIComponent(j.id)+'">'+thumb+
+  return '<a class="pcard" data-id="'+esc(j.id)+'" href="/application.html?id='+encodeURIComponent(j.id)+'">'+thumb+
     '<div class="pbody"><div class="pr">'+(role?esc(role):'<span style="color:var(--ink3)">Application filed, role not captured</span>')+'</div>'+
     '<div class="pc">'+(co?esc(co):"company not read from the page")+'</div>'+
     '<div class="pmeta">'+facts+'</div>'+

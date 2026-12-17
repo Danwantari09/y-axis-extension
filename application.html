@@ -217,6 +217,7 @@ function followUpText(t){
 }
 function render(j,cap,dash){
   var e=j.effort||{},sf=j.sf||{},fit=cap.fit||{},rs=cap.resumeSent||{},rf=cap.resumeFiles||{},ev=j.events||[];
+  var baseNm=(j.resume&&j.resume.kind==="profile-resume"&&j.resume.name)||((rf.base||{}).name)||"";
   var role=j.titleKnown&&j.title?j.title:"";
   var company=(j.company&&j.company!=="company not read"&&!(j.title&&String(j.company).trim().toLowerCase()===String(j.title).trim().toLowerCase())&&!(j.location&&String(j.company).trim().toLowerCase()===String(j.location).trim().toLowerCase())&&!((sf.city||"").trim()&&String(j.company).trim().toLowerCase()===String(sf.city).trim().toLowerCase())&&!companyLooksLikeRole(j.company,!!(j.titleKnown&&j.title))&&!/^[a-z0-9-]+(\.[a-z0-9-]+)+$/i.test(String(j.company||""))&&!/^www\./i.test(String(j.company||"")))?j.company:"";
   var cid=(dash.client||{}).id||"";
@@ -249,7 +250,12 @@ function render(j,cap,dash){
     '<div class="gl"><span>Applied</span><b>'+(fmt(j.date)||"not recorded")+"</b><i>"+(j.date?clock(j.date):"the capture carries no time")+"</i></div>"+
     '<div class="gl"><span>Filed by</span>'+(who?"<b>"+esc(who)+"</b><i>the Y-Axis consultant who submitted it</i>":'<b style="color:var(--ink3);font-weight:600">Not recorded</b><i>the capture did not say who was signed in when it was filed</i>')+"</div>"+
     (dur(cap.durationSeconds)?'<div class="gl"><span>Time taken</span><b>'+esc(dur(cap.durationSeconds))+"</b><i>first field touched to submit</i></div>":"")+
-    '<div class="gl"><span>Resume sent</span>'+(rs.name?'<b style="font-size:13.5px;word-break:break-word">'+esc(rs.name)+"</b><i>"+(rs.version!=null?"version "+esc(String(rs.version))+" · ":"")+(rs.stored?"copy kept":"fingerprint only")+"</i>":'<b style="color:var(--ink3);font-weight:600">'+(j.resume&&j.resume.kind==="built-on-site"?"Built on the site":"None recorded")+"</b><i>"+(j.resume&&j.resume.why?esc(j.resume.why):"the form did not upload a file")+"</i>")+"</div>"+
+    /* one line: the file that went, or the base resume on the profile, with a link to open it. Nothing else. */
+    '<div class="gl"><span>Resume sent</span>'+(rs.name
+      ?'<b style="font-size:13.5px;word-break:break-word">'+esc(rs.name)+"</b>"+(rs.stored?'<i><a href="'+esc(safeUrl(dlResume))+'">Open</a></i>':"")
+      :(j.resume&&j.resume.kind==="built-on-site")?'<b style="font-size:13.5px">Built on the site</b>'
+      :baseNm?'<b style="font-size:13.5px;word-break:break-word">'+esc(baseNm)+'</b><i>base resume · <a href="#" class="openbase">Open</a></i>'
+      :'<b style="color:var(--ink3);font-weight:600">None</b>')+"</div>"+
     "</div>";
   var missing=(j.missing||[]).filter(function(x){
     var t=String(x||"").toLowerCase();
@@ -305,10 +311,11 @@ function render(j,cap,dash){
     main+='<h3>Built on the site</h3><p class="lead">'+esc(j.resume.why||"This form had no resume upload: the site built the resume from the answers typed into its own fields.")+"</p>";
     ((j.resume.fields||[]).slice(0,8)).forEach(function(f){if(f.value)main+=row(f.label||"Answer",esc(String(f.value).slice(0,300)));});
   }else if(j.resume&&j.resume.name){
-    main+='<h3>'+esc(j.resume.name)+"</h3><p class=\"lead\">"+esc(j.resume.why||"A copy of this file was not kept.")+(j.resume.download?' <a class="btn ghost" href="#" id="openbase" style="padding:5px 10px;font-size:12.5px;margin-left:6px">Download the resume on file</a>':"")+"</p>";
+    main+='<h3>'+esc(j.resume.name)+'</h3><p class="lead">Your base resume'+(j.resume.download?' <a class="btn ghost openbase" href="#" style="padding:5px 10px;font-size:12.5px;margin-left:6px">Open</a>':"")+"</p>";
+  }else if(baseNm){
+    main+='<h3>'+esc(baseNm)+'</h3><p class="lead">Your base resume <a class="btn ghost openbase" href="#" style="padding:5px 10px;font-size:12.5px;margin-left:6px">Open</a></p>';
   }else{
-    var bn=(rf.base||{}).name||"";
-    main+='<h3 style="color:var(--ink3)">No resume file was recorded with this application</h3><p class="lead">'+"The form that was submitted had no upload, and no file name is on the record for it. The answers in the receipt below are what the employer received."+(bn?' The resume on file today is <b>'+esc(bn)+'</b>. <a class="btn ghost" href="#" id="openbase" style="padding:5px 10px;font-size:12.5px;margin-left:6px">Download the resume on file</a>':"")+"</p>";
+    main+='<h3 style="color:var(--ink3)">No resume on file</h3>';
   }
   var t=j.tailored;
   if(t&&t.ready&&(t.changes||[]).length){
@@ -343,7 +350,7 @@ function render(j,cap,dash){
   /* a receipt lists what is on the record: a row with nothing in it is left out rather than printed as "not recorded" */
   if(dur(cap.durationSeconds))main+='<div class="rrow"><div class="k">Time taken</div><div class="v">'+esc(dur(cap.durationSeconds))+"</div></div>";
   main+='<div class="rrow"><div class="k">Site</div><div class="v">'+esc(e.site||"—")+"</div></div>";
-  main+='<div class="rrow"><div class="k">Resume</div>'+(rs.name?'<div class="v">'+esc(rs.name)+(rs.sha256?'<br><span class="mono" style="font-size:10.5px">'+esc(rs.sha256)+"</span>":"")+"</div>":'<div class="v miss">no file attached</div>')+"</div>";
+  main+='<div class="rrow"><div class="k">Resume</div>'+(rs.name?'<div class="v">'+esc(rs.name)+(rs.sha256?'<br><span class="mono" style="font-size:10.5px">'+esc(rs.sha256)+"</span>":"")+"</div>":(baseNm?'<div class="v">'+esc(baseNm)+' <span class="muted">(base resume)</span></div>':'<div class="v miss">none</div>'))+"</div>";
   if(fit.pct!=null)main+='<div class="rrow"><div class="k">Match</div>'+(
     fit.pct===0?'<div class="v">0% of the named skills. The posting named none of the skills the checker recognises, so there was nothing to compare: this is a fact about the page, not about you.</div>':
     '<div class="v">'+fit.pct+"% of the posting's named skills appear in the resume that was sent</div>")+"</div>";
@@ -398,13 +405,25 @@ function render(j,cap,dash){
     '<a class="btn ghost" href="/dashboard.html">Back to my applications</a></div>'+
     '<p class="small muted" style="margin:12px 0 0">Nothing on this page is typed in by hand: it is the record the extension filed at submit, plus what your consultant logged after it.</p></section>';
   side+='<section class="card jump"><h2>On this page</h2>'+(fit.pct!=null?'<a href="#match">Why this scored what it scored</a>':'')+'<a href="#job">The job</a><a href="#resume">The resume that went out</a><a href="#proof">The proof</a><a href="#receipt">The receipt</a><a href="#timeline">What has happened</a><a href="#next">What happens next</a></section>';
-  root.innerHTML=h+'<div class="cols"><div>'+main+'</div><aside class="side">'+side+"</aside></div>";
+  /* Previous / Next through the cards that were visible on the list this page was opened from, in that order,
+     after its filters: the client walks their applications without going back to the list each time */
+  var navH="",nav=null,here=new URLSearchParams(location.search).get("id")||j.id;
+  try{nav=JSON.parse(sessionStorage.getItem("jssNav")||"null");}catch(e2){}
+  if(nav&&nav.ids&&nav.ids.length>1){var k=nav.ids.indexOf(here);if(k>=0){
+    var pv=nav.ids[k-1],nx=nav.ids[k+1],lnk=function(id,l){return id?'<a class="btn ghost" href="/application.html?id='+encodeURIComponent(id)+'">'+l+'</a>':'<span class="btn ghost" style="opacity:.35;pointer-events:none">'+l+'</span>';};
+    navH='<div class="appnav" style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 14px">'+lnk(pv,"&larr; Previous")+
+      '<span class="small muted">'+(k+1)+' of '+nav.ids.length+(nav.from?' · '+esc(nav.from):'')+'</span>'+lnk(nx,"Next &rarr;")+'</div>';
+    document.onkeydown=function(ev){if(ev.target&&/input|textarea|select/i.test(ev.target.tagName))return;
+      if(ev.key==="ArrowLeft"&&pv)location.href="/application.html?id="+encodeURIComponent(pv);
+      if(ev.key==="ArrowRight"&&nx)location.href="/application.html?id="+encodeURIComponent(nx);};
+  }}
+  root.innerHTML=navH+h+'<div class="cols"><div>'+main+'</div><aside class="side">'+side+"</aside></div>"+navH;
   [["dlpdf"],["dlpdf2"]].forEach(function(x){var b=document.getElementById(x[0]);if(b)b.onclick=function(){downloadPdf(b);};});
   /* the resume on file today, when the copy that went out was never kept: opened in a tab, from the same
      signed-in session, and labelled on the page as not the file that was sent */
-  var ob=document.getElementById("openbase");
-  if(ob)ob.onclick=function(ev){ev.preventDefault();var t=tok();var lbl=ob.textContent;ob.textContent="Preparing…";
-    fetch("/api/p/me/base-resume/file",{headers:t?{Authorization:"Bearer "+t}:{}}).then(function(r){if(!r.ok)throw new Error("the file on the server could not be opened");return r.blob();}).then(function(b){var u=URL.createObjectURL(b);var a=document.createElement("a");a.href=u;a.download=(document.querySelector("#resume h3")||{}).textContent||"resume.pdf";a.rel="noopener";document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(u);if(a.parentNode)a.parentNode.removeChild(a)},60000);ob.textContent=lbl;}).catch(function(e){ob.textContent=lbl;alert(e.message);});};
+  Array.prototype.forEach.call(document.querySelectorAll(".openbase,#openbase"),function(ob){
+  ob.onclick=function(ev){ev.preventDefault();var t=tok();var lbl=ob.textContent;ob.textContent="Opening…";
+    fetch("/api/p/me/base-resume/file",{headers:t?{Authorization:"Bearer "+t}:{}}).then(function(r){if(!r.ok)throw new Error("the file on the server could not be opened");return r.blob();}).then(function(b){var u=URL.createObjectURL(b);var a=document.createElement("a");a.href=u;a.download=baseNm||"resume.pdf";a.rel="noopener";document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(u);if(a.parentNode)a.parentNode.removeChild(a)},60000);ob.textContent=lbl;}).catch(function(e){ob.textContent=lbl;alert(e.message);});};});
   /* the document is rendered once and kept: the first ask starts the render and answers at once, so the button
      waits and asks again rather than holding a request the host would cut off */
   function downloadPdf(btn,tries){var t=tok();tries=tries||0;btn.disabled=true;var old=btn.textContent;btn.textContent="Preparing…";fetch("/api/p/capture.pdf?id="+encodeURIComponent(cap.receiptFromCapture||j.id),{headers:t?{Authorization:"Bearer "+t}:{}}).then(function(r){
