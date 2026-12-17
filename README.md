@@ -29,3 +29,11 @@ Receipts are written in template mode (plain keyword rules, honestly labelled) u
 Telegram: "I got an interview at Redbus as APM", /prep Redbus | APM, /share Company | Role | q1 ; q2. Dashboard: Interview prep tab.
 Sources are labelled: client-shared (consent, anonymised), public review pages (Google Search grounding, each line with its link; no scraping), and AI-written general practice.
 Staff can load SAMPLE demo questions from Needs review.
+
+## Tests
+Server and unit tests (start a throwaway hosted server on a free local port, from a temp copy):
+
+    python -m unittest discover -s tests -v
+
+Extension: `cd extension` then `node test.js`.
+

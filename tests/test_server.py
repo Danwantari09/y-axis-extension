@@ -1,0 +1,283 @@
+"""Smoke and regression tests for the fixes on fix/critical-issues.
+
+Run from the repository root:   python -m unittest discover -s tests -v
+
+The server tests start server.py in hosted mode (HOSTED=1, no DATABASE_URL, so documents are files) on a free
+local port, from a throwaway copy of the repository, so nothing is written into this checkout. Every login,
+password and key is generated here at random; nothing real is used.
+"""
+import hashlib
+import json
+import os
+import secrets
+import shutil
+import socket
+import subprocess
+import sys
+import tempfile
+import time
+import unittest
+import urllib.error
+import urllib.request
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, ROOT)
+
+
+def free_port():
+    s = socket.socket()
+    s.bind(("127.0.0.1", 0))
+    port = s.getsockname()[1]
+    s.close()
+    return port
+
+
+class Server:
+    def __init__(self):
+        self.dir = tempfile.mkdtemp(prefix="yaxis-test-")
+        shutil.copytree(ROOT, os.path.join(self.dir, "app"),
+                        ignore=shutil.ignore_patterns(".git", "data", "__pycache__", "workboard", "test-proof", "*.zip"))
+        self.app = os.path.join(self.dir, "app")
+        self.port = free_port()
+        self.base = "http://127.0.0.1:%d" % self.port
+        self.staff_user = "admin-" + secrets.token_hex(3)
+        self.staff_pw = secrets.token_urlsafe(18)
+        self.secret = secrets.token_hex(32)
+        env = dict(os.environ, HOSTED="1", PORT=str(self.port), BIND_HOST="127.0.0.1", PUBLIC_URL=self.base,
+                   STAFF_USER=self.staff_user, STAFF_PASSWORD=self.staff_pw, SECRET_KEY=self.secret,
+                   CRON_SECRET=secrets.token_hex(16), DATABASE_URL="", GEMINI_API_KEY="", GROQ_API_KEY="",
+                   XAI_API_KEY="", TELEGRAM_BOT_TOKEN="", YAX_CHROME=os.path.join(self.dir, "no-chrome"))
+        self.log = open(os.path.join(self.dir, "server.log"), "wb")
+        self.proc = subprocess.Popen([sys.executable, "-u", "server.py"], cwd=self.app, env=env,
+                                     stdout=self.log, stderr=subprocess.STDOUT)
+        deadline = time.time() + 30
+        while time.time() < deadline:
+            try:
+                urllib.request.urlopen(self.base + "/api/health", timeout=2).read()
+                return
+            except Exception:
+                if self.proc.poll() is not None:
+                    break
+                time.sleep(0.3)
+        self.stop()
+        raise RuntimeError("server did not start; see " + os.path.join(self.dir, "server.log"))
+
+    def stop(self):
+        if self.proc.poll() is None:
+            self.proc.terminate()
+            try:
+                self.proc.wait(10)
+            except subprocess.TimeoutExpired:
+                self.proc.kill()
+        self.log.close()
+
+    def req(self, method, path, body=None, token=None, headers=None, raw=None):
+        data = raw if raw is not None else (json.dumps(body).encode() if body is not None else None)
+        h = {"Content-Type": "application/json", "Accept": "application/json"}
+        if token:
+            h["Authorization"] = "Bearer " + token
+        h.update(headers or {})
+        r = urllib.request.Request(self.base + path, data=data, method=method, headers=h)
+        try:
+            with urllib.request.urlopen(r, timeout=30) as resp:
+                txt = resp.read().decode("utf-8", "replace")
+                return resp.status, _json(txt), dict(resp.headers)
+        except urllib.error.HTTPError as e:
+            try:
+                txt = e.read().decode("utf-8", "replace")
+            except OSError:
+                txt = ""        # a refused upload closes the connection before the body is read
+            return e.code, _json(txt), dict(e.headers)
+
+
+def _json(txt):
+    try:
+        return json.loads(txt)
+    except ValueError:
+        return {"_text": txt[:200]}
+
+
+class HostedServerTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.s = Server()
+        st, j, _ = cls.s.req("POST", "/api/p/login", {"kind": "staff", "username": cls.s.staff_user, "password": cls.s.staff_pw})
+        assert st == 200, (st, j)
+        cls.admin = j["token"]
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.s.stop()
+        shutil.rmtree(cls.s.dir, ignore_errors=True)
+
+    # ---- files that must never be served ----
+    def test_private_files_are_not_served(self):
+        for path in ("/.env", "/.env.example", "/server.py", "/cap_portal.py", "/data/profiles.json",
+                     "/data/secret.key", "/workboard/app.py", "/docs/production-build-gaps.md"):
+            st, _, _ = self.s.req("GET", path)
+            self.assertEqual(st, 404, path)
+
+    # ---- body size limits ----
+    def test_public_login_refuses_a_large_body(self):
+        st, _, _ = self.s.req("POST", "/api/p/login", raw=b"{" + b" " * (70 * 1024) + b"}")
+        self.assertEqual(st, 413)
+
+    def test_any_post_refuses_a_body_over_the_limit(self):
+        # the header alone is enough: the server must refuse before reading anything
+        sock = socket.create_connection(("127.0.0.1", self.s.port), timeout=10)
+        try:
+            sock.sendall(("POST /api/ext/clients HTTP/1.1\r\nHost: x\r\nContent-Type: application/json\r\n"
+                          "Content-Length: %d\r\n\r\n{}" % (26 * 1024 * 1024)).encode())
+            first = sock.recv(64).decode("latin-1")
+        finally:
+            sock.close()
+        self.assertIn(" 413 ", first)
+
+    # ---- CORS ----
+    def test_cors_only_for_the_extension(self):
+        _, _, h = self.s.req("GET", "/api/health", headers={"Origin": "https://evil.example"})
+        self.assertNotIn("Access-Control-Allow-Origin", h)
+        _, _, h = self.s.req("GET", "/api/health", headers={"Origin": "chrome-extension://abcdef"})
+        self.assertEqual(h.get("Access-Control-Allow-Origin"), "chrome-extension://abcdef")
+
+    # ---- clients, roles ----
+    def _client(self, name):
+        un = "c" + secrets.token_hex(3)
+        pw = secrets.token_urlsafe(12)
+        st, j, _ = self.s.req("POST", "/api/p/staff/clients", {"name": name, "email": un + "@example.com", "username": un,
+                                                                "password": pw, "recordConsent": True}, token=self.admin)
+        self.assertEqual(st, 200, j)
+        pid = j.get("id") or j.get("clientId") or next(k for k, v in self._profiles().items() if v.get("username") == un)
+        return pid, un, pw
+
+    def _profiles(self):
+        with open(os.path.join(self.s.app, "data", "profiles.json"), encoding="utf-8") as f:
+            return json.load(f)
+
+    def _login_client(self, un, pw):
+        return self.s.req("POST", "/api/p/login", {"kind": "client", "username": un, "password": pw})
+
+    def test_client_cannot_reach_staff_routes(self):
+        _, un, pw = self._client("Role Check Person")
+        st, j, _ = self._login_client(un, pw)
+        self.assertEqual(st, 200, j)
+        st, _, _ = self.s.req("GET", "/api/p/staff/clients", token=j["token"])
+        self.assertEqual(st, 403)
+
+    def _staff(self, role="staff"):
+        un = "s" + secrets.token_hex(3)
+        pw = secrets.token_urlsafe(16)
+        st, j, _ = self.s.req("POST", "/api/p/staff/accounts", {"name": "Staff Person", "username": un, "password": pw, "role": role},
+                              token=self.admin)
+        self.assertEqual(st, 200, j)
+        st, j, _ = self.s.req("POST", "/api/p/login", {"kind": "staff", "username": un, "password": pw})
+        self.assertEqual(st, 200, j)
+        return j["token"], un, pw
+
+    def test_non_admin_staff_can_open_staff_tools(self):
+        tok, _, _ = self._staff()
+        for path in ("/api/p/staff/evidence",):
+            st, j, _ = self.s.req("GET", path, token=tok)
+            self.assertEqual(st, 200, (path, j))
+
+    def test_client_counts_answers_once(self):
+        pid, _, _ = self._client("Counts Person")
+        st, j, _ = self.s.req("GET", "/api/p/staff/client-counts?id=" + pid, token=self.admin)
+        self.assertEqual(st, 200, j)
+        self.assertEqual(j.get("id"), pid)
+        # the server must still be healthy after it (a second response used to be written on the same socket)
+        st, _, _ = self.s.req("GET", "/api/health")
+        self.assertEqual(st, 200)
+
+    # ---- password reset by code ----
+    def test_reset_with_code_works_and_the_code_is_used_up(self):
+        pid, un, _ = self._client("Reset Person")
+        code = "123456"
+        h = hashlib.sha256(self.s.secret.encode() + b"|reset|" + code.encode()).hexdigest()
+        path = os.path.join(self.s.app, "data", "resets.json")
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump({pid: {"h": h, "exp": time.time() + 600, "tries": 0}}, f)
+        new_pw = secrets.token_urlsafe(12)
+        st, j, _ = self.s.req("POST", "/api/p/reset", {"identifier": un, "code": code, "password": new_pw})
+        self.assertEqual(st, 200, j)
+        self.assertTrue(j.get("ok"))
+        st, j, _ = self._login_client(un, new_pw)
+        self.assertEqual(st, 200, j)
+        st, _, _ = self.s.req("POST", "/api/p/reset", {"identifier": un, "code": code, "password": secrets.token_urlsafe(12)})
+        self.assertEqual(st, 400)
+
+    # ---- captures: evidence sheet, intents, resume path ----
+    def _consultant(self):
+        st, j, _ = self.s.req("POST", "/api/ext/login", {"kind": "consultant", "username": self.s.staff_user, "password": self.s.staff_pw})
+        self.assertEqual(st, 200, j)
+        return j["token"]
+
+    def _capture(self, pid, key, fields):
+        tok = self._consultant()
+        body = {"clientId": pid, "kind": "confirmation", "captureKey": key, "trigger": "auto",
+                "url": "https://careers.acme-test.org/apply/" + key + "/done", "title": "Application received",
+                "time": time.strftime("%Y-%m-%dT%H:%M:%S+0000", time.gmtime()), "fields": fields,
+                "evidence": "confirmation wording on the page", "meta": {"jobTitle": "Data Analyst", "company": "Acme"},
+                "job": {"url": "https://careers.acme-test.org/jobs/" + key, "title": "Data Analyst"}}
+        st, j, _ = self.s.req("POST", "/api/capture", body, token=tok)
+        self.assertEqual(st, 200, j)
+        return j.get("id")
+
+    def test_evidence_sheet_counts_the_recorded_fields(self):
+        pid, _, _ = self._client("Evidence Person")
+        cid = self._capture(pid, secrets.token_hex(4), [{"label": "Email", "value": "e@example.com", "type": "email"},
+                                                        {"label": "Phone", "value": "+91 90000 00002", "type": "tel"},
+                                                        {"label": "Portfolio", "value": "", "type": "text"}])
+        st, j, _ = self.s.req("GET", "/api/p/staff/evidence", token=self.admin)
+        self.assertEqual(st, 200, j)
+        rows = [r for r in (j.get("rows") or []) if r.get("captureId") == cid]
+        self.assertEqual(len(rows), 1, j)
+        self.assertEqual(rows[0].get("fieldsAsked"), 3, rows[0])
+        self.assertEqual(rows[0].get("fieldsFilled"), 2, rows[0])
+
+    def test_client_intent_is_always_their_own(self):
+        pid, un, pw = self._client("Intent Person")
+        other, _, _ = self._client("Other Intent Person")
+        _, j, _ = self._login_client(un, pw)
+        st, j2, _ = self.s.req("POST", "/api/p/jobs-intent", {"jobId": "job-1", "clientId": other}, token=j["token"])
+        self.assertEqual(st, 200, j2)
+        self.assertEqual(j2.get("clientId"), pid)
+        st, _, _ = self.s.req("POST", "/api/p/jobs-intent", {"jobId": "job-1", "clientId": "u-nobody"}, token=self.admin)
+        self.assertEqual(st, 400)
+
+    def test_capture_resume_upload_drops_foreign_paths(self):
+        pid, un, pw = self._client("Resume Path Person")
+        cid = self._capture(pid, secrets.token_hex(4), [{"label": "Email", "value": "r@example.com", "type": "email"}])
+        _, j, _ = self._login_client(un, pw)
+        for bad in ("../server.py", "/etc/passwd", "data/resumes/u-someone-else/cv.pdf", "data/resumes/%s/../../secret.key" % pid):
+            st, r, _ = self.s.req("POST", "/api/p/capture-resume", {"captureId": cid, "mode": "upload",
+                                                                    "resume": {"name": "cv.pdf", "path": bad, "stored": True}}, token=j["token"])
+            self.assertEqual(st, 200, r)
+            self.assertEqual((r.get("resume") or {}).get("path"), "", bad)
+            self.assertFalse((r.get("resume") or {}).get("stored"), bad)
+
+
+class UnitTests(unittest.TestCase):
+    def test_private_addresses_are_not_fetchable(self):
+        import jobs
+        for url in ("http://127.0.0.1/x", "http://localhost:8000/api/health", "http://169.254.169.254/latest/meta-data/",
+                    "http://10.0.0.5/", "http://192.168.1.1/", "http://[::1]/", "file:///etc/passwd", "ftp://example.org/"):
+            self.assertFalse(jobs.fetchable(url), url)
+
+    def test_own_resume_path(self):
+        import cap_portal
+        f = cap_portal._own_resume_path
+        self.assertEqual(f("u1", "data/resumes/u1/cap-1_v1_cv.pdf"), "data/resumes/u1/cap-1_v1_cv.pdf")
+        for bad in ("data/resumes/u2/cv.pdf", "../data/resumes/u1/cv.pdf", "data/resumes/u1/../../x", "/data/resumes/u1/x", ""):
+            self.assertEqual(f("u1", bad), "", bad)
+
+    def test_workboard_never_submits(self):
+        src = open(os.path.join(ROOT, "workboard", "app.py"), encoding="utf-8").read()
+        body = src[src.index("def apply_worker"):src.index("def card_sweeper")] if "def apply_worker" in src else src
+        self.assertNotIn("submit_run(", body)
+        self.assertIn('WORKBOARD_ALLOW_REAL_SUBMIT', src)
+        self.assertNotIn("AutomationControlled", src)
+
+
+if __name__ == "__main__":
+    unittest.main()
