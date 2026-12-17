@@ -769,6 +769,31 @@ def _staff_login(srv, un, pw):
 AUDIT_FILE = "staff_audit.json"
 
 
+def _own_resume_path(client_id, path):
+    """A resume path a request may set: only a stored copy under data/resumes/<this client>/, else ""."""
+    p = str(path or "").strip().replace("\\", "/")
+    cid = re.sub(r"[^A-Za-z0-9_-]", "", str(client_id or ""))
+    if not p or not cid or len(p) > 300:
+        return ""
+    norm = os.path.normpath(p).replace("\\", "/")
+    prefix = "data/resumes/%s/" % cid
+    if norm.startswith(prefix) and ".." not in norm.split("/") and not os.path.isabs(norm):
+        return norm
+    return ""
+
+
+def _write_capture(srv, cap):
+    """Write one changed capture back without losing changes other requests made to other captures meanwhile:
+    the list is re-read under the lock and only this record is replaced."""
+    with srv.LOCK:
+        fresh = srv.jread("captures.json", []) or []
+        for i, c in enumerate(fresh):
+            if c.get("id") == cap.get("id"):
+                fresh[i] = cap
+                break
+        srv.jwrite("captures.json", fresh)
+
+
 def _audit(srv, actor, action, subject, detail=""):
     """One line for every change to a password or a session version: who, what, to whom, when. Never the password
     itself, and never a hash of it: the fact and the actor are what a person asking "who did that" needs."""
@@ -2097,8 +2122,11 @@ def handle(h, method, srv):
             if not (r.get("name") or r.get("sha256")):
                 h._json({"error": "a file name or fingerprint is needed"}, 400)
                 return True
+            # a path is only accepted when it is a stored copy under this client's own resume folder; anything
+            # else (another client's file, "../", an absolute path) is dropped, so it can never be opened later
+            _rp = _own_resume_path(cap.get("clientId") or "", r.get("path"))
             cap["resume"] = {"name": str(r.get("name") or "")[:120], "sha256": str(r.get("sha256") or "")[:64],
-                             "stored": bool(r.get("stored")), "path": str(r.get("path") or "")[:300],
+                             "stored": bool(r.get("stored")) and bool(_rp), "path": _rp,
                              "note": "uploaded for this capture"}
             cap["resumeSource"] = "uploaded for this capture"
         elif mode == "skip":
@@ -2111,8 +2139,7 @@ def handle(h, method, srv):
             mem = resume_memory.put(srv, cap.get("clientId") or "", host,
                                     {"name": "skipped", "sha256": "skipped:" + (host or ""), "path": "", "skipped": True},
                                     "skipped on " + host)
-            with srv.LOCK:
-                srv.jwrite("captures.json", caps)
+            _write_capture(srv, cap)
             h._json({"ok": True, "resumeSource": cap["resumeSource"], "rememberedFor": host, "memory": mem})
             return True
         else:
@@ -2120,8 +2147,7 @@ def handle(h, method, srv):
             return True
         cap.pop("resumeGap", None)
         mem = resume_memory.put(srv, cap.get("clientId") or "", host, cap.get("resume") or {}, cap.get("resumeSource") or "")
-        with srv.LOCK:
-            srv.jwrite("captures.json", caps)
+        _write_capture(srv, cap)
         h._json({"ok": True, "resume": cap.get("resume"), "resumeSource": cap.get("resumeSource"),
                  "rememberedFor": host, "memory": mem})
         return True
@@ -2354,17 +2380,16 @@ def handle(h, method, srv):
                 fields.append({"label": label, "name": "", "value": val})
         cap["fields"] = fields
         cid = str(b.get("clientId") or "").strip()
+        if cid and cid != "unassigned" and cid not in (srv.profiles() or {}):
+            h._json({"error": "unknown client"}, 400)
+            return True
         if cid and cid != cap.get("clientId"):
             cap["clientId"] = cid
             cap["assignedBasis"] = "completed in the extension by " + str(w.get("sub") or "staff")
             cap.pop("duplicateOf", None)
         cap["completedBy"] = str(w.get("sub") or "staff")
         cap["completedAt"] = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
-        with srv.LOCK:
-            for i, c in enumerate(caps):
-                if c.get("id") == cap["id"]:
-                    caps[i] = cap
-            srv.jwrite("captures.json", caps)
+        _write_capture(srv, cap)
         rc, err = (None, "")
         if cap.get("clientId") not in ("", "unassigned"):
             try:
@@ -2532,9 +2557,10 @@ def handle(h, method, srv):
             ps[pid].pop("password", None)
             ps[pid]["tokenVersion"] = int(ps[pid].get("tokenVersion", 0)) + 1
             srv.jwrite("profiles.json", ps)
-            _audit(srv, who.get("sub"), "changed their own password", pid, "every session signed out")
+            # the code is used up first, so a failure after this point can never leave it reusable
             rs.pop(pid, None)
             srv.jwrite(RESET_FILE, rs)
+            _audit(srv, ps[pid].get("username") or pid, "reset their password with a Telegram code", pid, "every session signed out")
             t = ps[pid].get("telegram") or {}
         if t.get("chatId") and telegram_notify.enabled(srv):
             telegram_notify.send(srv, t["chatId"], "Your Y-Axis password was just changed. If this was not you, tell your consultant now.")
@@ -2685,7 +2711,7 @@ def handle(h, method, srv):
                 ps[cid].pop("password", None)
                 ps[cid]["tokenVersion"] = int(ps[cid].get("tokenVersion", 0)) + 1
                 srv.jwrite("profiles.json", ps)
-                _audit(srv, "reset code", "reset a password with a code", cid, "every session signed out")
+                _audit(srv, ps[cid].get("username") or cid, "changed their own password", cid, "every session signed out")
                 tok = _client_token(srv, cid, ps[cid])
             h._json({"ok": True, "token": tok})
             return True
@@ -2886,7 +2912,7 @@ def handle(h, method, srv):
                     return True
                 a["passwordHash"] = hash_pw(npw)
                 a["tokenVersion"] = int(a.get("tokenVersion", 0)) + 1
-                _audit(srv, who.get("sub"), "reset a staff password", str(b.get("username") or ""), "every session signed out")
+                _audit(srv, who.get("sub"), "changed their own password", who.get("sub"), "every session signed out")
                 srv.jwrite(STAFF_FILE, accts)
                 tok = _staff_token(srv, {"sub": who["sub"], "admin": a.get("role") == "admin", "v": a["tokenVersion"]})
             h._json({"ok": True, "token": tok})
@@ -2936,7 +2962,7 @@ def handle(h, method, srv):
                     if act == "reset-password":
                         pw = secrets.token_urlsafe(12)
                         a["passwordHash"] = hash_pw(pw)
-                        _audit(srv, who.get("sub"), "created a staff account", str(b.get("username") or ""), "")
+                        _audit(srv, who.get("sub"), "reset a staff password", un, "")
                         a["tokenVersion"] = int(a.get("tokenVersion", 0)) + 1
                         out["password"] = pw
                     elif act in ("deactivate", "activate"):
@@ -3084,8 +3110,9 @@ def handle(h, method, srv):
                         if isinstance(r, dict) and r.get("captureId") in capids]
             import resume_memory
             rmem = srv.jread(resume_memory.FILE, {}) or {}
-            resumes = [v for v in (rmem.values() if isinstance(rmem, dict) else rmem)
-                       if isinstance(v, dict) and v.get("clientId") == cid]
+            # resume memory is {clientId: {host: {...}}}: count the sites this client has a remembered resume for
+            mine = rmem.get(cid) if isinstance(rmem, dict) else None
+            resumes = list(mine.values()) if isinstance(mine, dict) else []
             review = 0
             for c in caps:
                 try:
@@ -3097,6 +3124,7 @@ def handle(h, method, srv):
             h._json({"id": cid, "name": prof.get("name", ""), "username": prof.get("username", ""),
                      "archived": bool(prof.get("archived")), "jobs": len(_jobs_for(srv, cid)),
                      "captures": len(caps), "receipts": len(receipts), "resumes": len(resumes), "review": review})
+            return True
 
         if p == "/api/p/staff/audit" and method == "GET":
             """Who changed whose password or session, and when. Newest first. Never contains a password."""
@@ -3305,7 +3333,7 @@ def handle(h, method, srv):
             text, never a model call, so an account created this way can honestly record "0 calls, no model
             used". A PDF with no text layer (a scan) comes back with chars 0 and a message a person can act on,
             never with invented fields: what the CV does not support stays empty and is marked for the candidate."""
-            if not who.get("adm") and who.get("role") != "consultant":
+            if who.get("role") not in ("staff", "consultant"):
                 h._json({"error": "staff sign-in required"}, 401)
                 return True
             import cvparse_api
@@ -3670,7 +3698,7 @@ def handle(h, method, srv):
             """Fill the fields a capture never carried, from the two routes that are allowed: the job's own
             page when it is a company page, and what the extension read off the page it was on. Boards are
             never fetched here; their fields come from the extension or stay missing."""
-            if not who.get("adm") and who.get("role") != "consultant":
+            if who.get("role") not in ("staff", "consultant"):
                 h._json({"error": "staff sign-in required"}, 401)
                 return True
             import jobs as _jobcat, jobs_enrich
@@ -3682,7 +3710,7 @@ def handle(h, method, srv):
             """A person correcting a catalogue row by hand: role, company, where, pay, posting address. The
             correction is stored beside the captures and applied after every rebuild, so a later re-capture
             cannot overwrite it, and the reply carries the value the board now serves."""
-            if not who.get("adm") and who.get("role") != "consultant":
+            if who.get("role") not in ("staff", "consultant"):
                 h._json({"error": "staff sign-in required"}, 401)
                 return True
             import jobs as _jobcat
@@ -3696,7 +3724,7 @@ def handle(h, method, srv):
             asked for and how many were filled, how long it took, and what it cost in model calls. This is the
             proving-run record a budget conversation is argued from, so anything not recorded says so in words
             rather than being filled with a zero that looks like a measurement."""
-            if not who.get("adm") and who.get("role") != "consultant":
+            if who.get("role") not in ("staff", "consultant"):
                 h._json({"error": "staff sign-in required"}, 401)
                 return True
             import csv, io as _io
@@ -3714,7 +3742,7 @@ def handle(h, method, srv):
                 if c.get("kind") == "job" or c.get("duplicateOf"):
                     continue
                 meta = c.get("meta") or {}
-                ans = c.get("answers") or []
+                ans = c.get("fields") or c.get("answers") or []   # captures store the answers as "fields"
                 asked = len(ans)
                 filled = len([a for a in ans if str((a or {}).get("value") or "").strip()])
                 missing = [str((a or {}).get("label") or "") for a in ans if not str((a or {}).get("value") or "").strip()]
@@ -3724,7 +3752,8 @@ def handle(h, method, srv):
                     fill, why = "partial", "no confirmation page appeared after the submit"
                 else:
                     fill, why = "allowed", ""
-                dur = (meta.get("durationSeconds") or meta.get("secondsToSubmit") or "")
+                dur = _duration_seconds(c)
+                dur = "" if dur is None else dur
                 rows.append({
                     "captureId": c.get("id"), "receiptNo": bycap.get(c.get("id"), ""),
                     "date": str(c.get("time") or "")[:19].replace("T", " "),
@@ -3764,7 +3793,7 @@ def handle(h, method, srv):
         if p == "/api/p/staff/mem" and method == "GET":
             """What this process is really using, and how much data sits behind it, so a memory ceiling is a number
             instead of a guess. Staff only; nothing here is a credential."""
-            if not who.get("adm") and who.get("role") != "consultant":
+            if who.get("role") not in ("staff", "consultant"):
                 h._json({"error": "staff sign-in required"}, 401)
                 return True
             rss = None
@@ -3847,7 +3876,7 @@ def handle(h, method, srv):
         if p == "/api/p/staff/jobs-report" and method == "GET":
             """How complete the catalogue actually is: per-field filled and missing counts, and every row
             that is still thin with the reason each field is empty."""
-            if not who.get("adm") and who.get("role") != "consultant":
+            if who.get("role") not in ("staff", "consultant"):
                 h._json({"error": "staff sign-in required"}, 401)
                 return True
             import jobs as _jobcat, jobs_enrich

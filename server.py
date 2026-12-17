@@ -290,7 +290,7 @@ import hashlib
 import shutil
 import subprocess
 import threading
-from urllib.parse import urlparse, parse_qs
+from urllib.parse import urlparse, parse_qs, urlsplit
 
 DATA = os.path.join(ROOT, "data")
 SHOTS = os.path.join(DATA, "shots")
@@ -1925,7 +1925,7 @@ def save_capture(p):
                     return ""
             except Exception:
                 return ""
-            return "url:" + canon_url(jurl)
+            return "url:" + jobcat.canon_url(jurl)
 
         try:
             t_new = _parse_time(rec["time"])
