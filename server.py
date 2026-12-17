@@ -1662,6 +1662,19 @@ def content_capture_key(p):
     return "auto-" + hashlib.sha1(sig.encode("utf-8")).hexdigest()[:40]
 
 
+_LAST_ID = [0]
+
+
+def new_id(prefix):
+    """prefix-<milliseconds>, never repeated in this process: two saves in the same millisecond (two tabs, a retry)
+    used to get the same id and the second overwrote the first one's screenshot. Digits only, so every existing
+    "cap-\\d+" route and file name still matches."""
+    with LOCK:
+        n = max(int(time.time() * 1000), _LAST_ID[0] + 1)
+        _LAST_ID[0] = n
+    return "%s-%d" % (prefix, n)
+
+
 def save_capture(p):
     # the extension stamps every capture attempt with a key and keeps it across retries. A repeat of a key is the same
     # capture, not a second one: a 502 that was written before it fell over used to be retried into a duplicate.
@@ -1685,7 +1698,7 @@ def save_capture(p):
                 gap = 0
             if gap <= 600:
                 return prior
-    cid = "cap-%d" % int(time.time() * 1000)
+    cid = new_id("cap")
     shot = p.get("screenshot") or ""
     shotfile = None
     if shot.startswith("data:image/png;base64,"):
@@ -2233,7 +2246,7 @@ def make_receipt(cap_id):
                         "mode": "live", "model": GEMINI_MODEL})
         except Exception as e:
             rec["warning"] = "Live agent call failed (%s). Showing template output." % e
-    rec.update({"id": "rcp-%d" % int(time.time() * 1000), "captureId": cap["id"], "clientId": cap["clientId"], "createdAt": time.strftime("%Y-%m-%dT%H:%M:%S%z")})
+    rec.update({"id": new_id("rcp"), "captureId": cap["id"], "clientId": cap["clientId"], "createdAt": time.strftime("%Y-%m-%dT%H:%M:%S%z")})
     with LOCK:
         rs = jread("receipts.json", [])
         prior = next((r for r in rs if isinstance(r, dict) and r.get("captureId") == cap["id"] and r.get("receiptNo")), None)
@@ -2468,7 +2481,7 @@ def ensure_receipt_no(cap_id):
             lacks.append("no form answers were recorded")
         if not str(cap.get("evidence") or "").strip():
             lacks.append("no confirmation evidence was recorded")
-        rs.append({"id": "rcp-%d" % int(time.time() * 1000), "captureId": cap["id"], "clientId": cap.get("clientId") or "",
+        rs.append({"id": new_id("rcp"), "captureId": cap["id"], "clientId": cap.get("clientId") or "",
                    "createdAt": time.strftime("%Y-%m-%dT%H:%M:%S%z"), "receiptNo": no, "numberOnly": True,
                    "assignedOnDemand": True, "whatItLacks": "; ".join(lacks)})
         jwrite("receipts.json", rs)
@@ -3340,7 +3353,17 @@ class Handler(SimpleHTTPRequestHandler):
             self._json(rs)
             return
         if self.path.startswith("/api/health"):
-            self._json({"keyConfigured": bool(GEMINI_KEY), "model": GEMINI_MODEL, "hosted": HOSTED, "gmail": {"configured": gmail_sync.configured(sys.modules[__name__])}, "telegram": {"tokenSet": telegram_notify.enabled(sys.modules[__name__]), "recentSends": telegram_notify.LOG[-3:]}, "storage": "postgres" if DATABASE_URL else "files", "ai": [n for n, k in (("gemini", GEMINI_KEY), ("groq", GROQ_KEY), ("grok", XAI_KEY)) if k]})
+            # on the internet, a signed-out caller learns only that the server is up: which AI providers, model,
+            # storage and Telegram activity are set up is for signed-in people, and the send log for staff only
+            w = cap_portal.who_for_files(self, sys.modules[__name__]) if HOSTED else {"role": "staff"}
+            if not w:
+                self._json({"ok": True, "hosted": HOSTED})
+                return
+            if w.get("role") != "staff":
+                self._json({"ok": True, "hosted": HOSTED, "keyConfigured": bool(GEMINI_KEY),
+                            "ai": [n for n, k in (("gemini", GEMINI_KEY), ("groq", GROQ_KEY), ("grok", XAI_KEY)) if k]})
+                return
+            self._json({"ok": True,"keyConfigured": bool(GEMINI_KEY), "model": GEMINI_MODEL, "hosted": HOSTED, "gmail": {"configured": gmail_sync.configured(sys.modules[__name__])}, "telegram": {"tokenSet": telegram_notify.enabled(sys.modules[__name__]), "recentSends": telegram_notify.LOG[-3:]}, "storage": "postgres" if DATABASE_URL else "files", "ai": [n for n, k in (("gemini", GEMINI_KEY), ("groq", GROQ_KEY), ("grok", XAI_KEY)) if k]})
             return
         rm = re.match(r"^/api/resume/([A-Za-z0-9-]+)$", urlparse(self.path).path)
         if rm:
@@ -3587,7 +3610,7 @@ class Handler(SimpleHTTPRequestHandler):
                 if not company and not role:
                     self._json({"error": "company or role required"}, 400)
                     return
-                e = {"id": "em-%d" % int(time.time() * 1000), "clientId": cid,
+                e = {"id": new_id("em"), "clientId": cid,
                      "jobKey": job_key(company, role), "company": company, "role": role,
                      "direction": p.get("direction") if p.get("direction") in ("sent", "reply") else "sent",
                      "from": str(p.get("from", ""))[:200], "to": str(p.get("to", ""))[:200],

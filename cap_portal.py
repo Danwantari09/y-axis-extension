@@ -6,7 +6,7 @@ import base64, hashlib, hmac, json, os, re, secrets, time
 from urllib.parse import urlparse, parse_qs
 
 TTL = 4 * 3600
-EXT_TTL = 90 * 24 * 3600
+EXT_TTL = 14 * 24 * 3600   # the extension's sign-in: it can read every client's contacts, so it lasts two weeks, not 90 days
 STAFF = {"staff": "staff-demo-1"}   # DEMO staff login, local only (hosted mode refuses to start with it)
 FAILS = {}   # (ip, username) -> recent failure times, in memory
 
@@ -842,15 +842,45 @@ def check_pw(prof, pw, hosted):
     return bool(plain) and not hosted and hmac.compare_digest(plain, pw)
 
 
+def _client_ip(h):
+    """The caller's address. Hosted, the server sits behind one proxy (Render, Caddy) that appends the real
+    address as the LAST X-Forwarded-For entry; earlier entries are whatever the caller sent and are not trusted.
+    Without this every request looked like it came from the proxy."""
+    ip = h.client_address[0] if getattr(h, "client_address", None) else "?"
+    if os.environ.get("HOSTED", "").lower() in ("1", "true", "yes") or os.environ.get("TRUST_PROXY") == "1":
+        xff = ""
+        try:
+            xff = h.headers.get("X-Forwarded-For") or ""
+        except Exception:
+            pass
+        last = [p.strip() for p in xff.split(",") if p.strip()]
+        if last:
+            ip = last[-1][:64]
+    return ip
+
+
+# failed sign-ins in 15 minutes before refusing: per address+name, per address (one machine trying many names),
+# and per name from anywhere (many machines on one account)
+_LIMITS = (("ipun", 8), ("ip", 30), ("un", 20))
+
+
 def _throttled(h, un):
-    key = (h.client_address[0] if getattr(h, "client_address", None) else "?", un)
+    ip = _client_ip(h)
+    keys = (("ipun", ip, un), ("ip", ip), ("un", un))
     now = time.time()
-    FAILS[key] = [t for t in FAILS.get(key, []) if now - t < 900]
-    return len(FAILS[key]) >= 8, key
+    hit = False
+    for k, (_, lim) in zip(keys, _LIMITS):
+        FAILS[k] = [t for t in FAILS.get(k, []) if now - t < 900]
+        if not FAILS[k]:
+            FAILS.pop(k, None)
+        elif len(FAILS[k]) >= lim:
+            hit = True
+    return hit, keys
 
 
-def _fail(key):
-    FAILS.setdefault(key, []).append(time.time())
+def _fail(keys):
+    for k in (keys if isinstance(keys, tuple) and keys and isinstance(keys[0], tuple) else (keys,)):
+        FAILS.setdefault(k, []).append(time.time())
 
 
 def _secret(srv):
@@ -1852,7 +1882,9 @@ def handle(h, method, srv):
         h._json({"ok": True})
         return True
     if p == "/api/p/gmail/callback" and method == "GET":
-        dest = gmail_sync.handle_callback(srv, urlparse(h.path).query)
+        w = who_for_files(h, srv) or {}
+        dest = gmail_sync.handle_callback(srv, urlparse(h.path).query,
+                                          signed_in=str(w.get("sub") or "") if w.get("role") == "client" else "")
         h.send_response(302)
         h.send_header("Location", dest)
         h.end_headers()

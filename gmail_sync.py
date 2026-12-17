@@ -69,11 +69,15 @@ def auth_url(srv, cid):
     return "https://accounts.google.com/o/oauth2/v2/auth?" + urllib.parse.urlencode(q)
 
 
-def handle_callback(srv, query):
-    """Returns the dashboard path to send the browser back to."""
+def handle_callback(srv, query, signed_in=""):
+    """Returns the dashboard path to send the browser back to. signed_in is the client this browser is signed in
+    as: the state must name that same client, so a connect link started by one person and opened by another
+    cannot attach the second person's mailbox to the first person's record."""
     q = {k: v[0] for k, v in urllib.parse.parse_qs(query).items()}
     cid = _check_state(srv, q.get("state", ""))
     if not cid or cid not in srv.profiles():
+        return "/dashboard.html?gmail=error"
+    if not signed_in or signed_in != cid:
         return "/dashboard.html?gmail=error"
     if q.get("error") or not q.get("code"):
         return "/dashboard.html?gmail=declined"
@@ -276,7 +280,7 @@ def _apply(srv, mail, cap_id, by):
 def _create_applied(srv, mail, by):
     with srv.LOCK:
         caps = srv.jread("captures.json", [])
-        cid = "cap-%d" % int(time.time() * 1000)
+        cid = srv.new_id("cap") if hasattr(srv, "new_id") else "cap-%d" % int(time.time() * 1000)
         caps.append({"id": cid, "clientId": mail["clientId"], "kind": "confirmation", "url": "", "title": mail.get("subject", "")[:200], "time": mail.get("date") or _now(),
                      "fields": [], "pageText": "", "screenshot": None, "trigger": "auto", "resumeFile": "", "evidence": "Gmail: " + (mail.get("subject") or "")[:200],
                      "source": "gmail", "gmailMails": [mail["id"]], "shotCheck": {"ok": False, "how": "none", "detail": "created from an employer email"},
@@ -571,6 +575,10 @@ def resolve(srv, mid, action, cap_id, by, kind=None):
         _add(srv, m)
         return {"ok": True, "captureId": cid}, None
     if action == "apply" and cap_id:
+        # one client's email may only ever update that same client's application
+        cap = next((c for c in (srv.jread("captures.json", []) or []) if c.get("id") == cap_id), None)
+        if not cap or cap.get("clientId") != m.get("clientId"):
+            return None, "that application belongs to a different client"
         m["quoteOk"] = m.get("quoteOk")
         st = _apply(srv, m, cap_id, by)
         if st == "review":

@@ -256,6 +256,15 @@ class HostedServerTests(unittest.TestCase):
             self.assertEqual((r.get("resume") or {}).get("path"), "", bad)
             self.assertFalse((r.get("resume") or {}).get("stored"), bad)
 
+    def test_health_says_little_to_strangers(self):
+        st, j, _ = self.s.req("GET", "/api/health")
+        self.assertEqual(st, 200, j)
+        self.assertTrue(j.get("ok"))
+        for k in ("model", "telegram", "storage", "ai", "gmail", "keyConfigured"):
+            self.assertNotIn(k, j)
+        st, j, _ = self.s.req("GET", "/api/health", token=self.admin)
+        self.assertIn("storage", j)
+
     def test_a_skip_can_be_undone(self):
         pid, un, pw = self._client("Skip Undo Person")
         cid = self._capture(pid, secrets.token_hex(4), [{"label": "Email", "value": "s@example.com", "type": "email"}])
@@ -284,6 +293,34 @@ class UnitTests(unittest.TestCase):
         for url in ("http://127.0.0.1/x", "http://localhost:8000/api/health", "http://169.254.169.254/latest/meta-data/",
                     "http://10.0.0.5/", "http://192.168.1.1/", "http://[::1]/", "file:///etc/passwd", "ftp://example.org/"):
             self.assertFalse(jobs.fetchable(url), url)
+
+    def test_ids_never_repeat(self):
+        import server
+        ids = [server.new_id("cap") for _ in range(2000)]
+        self.assertEqual(len(ids), len(set(ids)))
+        self.assertTrue(all(__import__("re").match(r"^cap-\d+$", i) for i in ids))
+
+    def test_throttle_uses_the_proxy_address(self):
+        import cap_portal
+        class H:
+            client_address = ("10.0.0.1", 1)
+            headers = {"X-Forwarded-For": "1.2.3.4, 203.0.113.9"}
+        os.environ["TRUST_PROXY"] = "1"
+        try:
+            self.assertEqual(cap_portal._client_ip(H()), "203.0.113.9")
+            cap_portal.FAILS.clear()
+            for _ in range(30):
+                H.headers = {"X-Forwarded-For": "203.0.113.9"}
+                _, keys = cap_portal._throttled(H(), "name%d" % _)
+                cap_portal._fail(keys)
+            locked, _ = cap_portal._throttled(H(), "someone-new")
+            self.assertTrue(locked, "one address trying many names is stopped")
+            H.headers = {"X-Forwarded-For": "198.51.100.7"}
+            locked, _ = cap_portal._throttled(H(), "someone-new")
+            self.assertFalse(locked, "another address is not")
+        finally:
+            os.environ.pop("TRUST_PROXY", None)
+            cap_portal.FAILS.clear()
 
     def test_own_resume_path(self):
         import cap_portal
