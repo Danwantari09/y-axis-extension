@@ -373,7 +373,29 @@ def fetchable(url):
     if (sp.scheme or "") not in ("http", "https"):
         return False
     h = (sp.hostname or "").lower()
-    return bool(h) and not is_board(h) and not is_skipped(h)
+    return bool(h) and not is_board(h) and not is_skipped(h) and public_host(h)
+
+
+def public_host(host):
+    """True only when every address the name resolves to is a public internet address. Stops the server being
+    pointed at itself, the database, the cloud metadata service (169.254.169.254) or anything on the private
+    network through a URL that arrived in a capture or a staff edit."""
+    import ipaddress, socket
+    h = (host or "").strip("[]").lower()
+    if not h or h == "localhost" or h.endswith((".localhost", ".local", ".internal")):
+        return False
+    try:
+        infos = socket.getaddrinfo(h, None)
+    except (socket.gaierror, UnicodeError, OSError):
+        return False
+    for info in infos:
+        try:
+            ip = ipaddress.ip_address(info[4][0].split("%")[0])
+        except ValueError:
+            return False
+        if not ip.is_global or ip.is_multicast:
+            return False
+    return bool(infos)
 
 
 def is_skipped(host):
@@ -1217,6 +1239,13 @@ def search(rows, params, client=None, skin="staff", fit=None):
             row["applicationCount"] = len(mine)
             row["applied"] = bool(mine)
             row["shortlisted"] = bool(row.get("shortlisted")) and any(a.get("clientId") == client for a in (rows.get(row["id"], {}).get("applications") or []))
+            # the same goes for every other per-person list on the row: other clients' ids, their apply intents,
+            # interest and steps, and the consultants who worked the job are not this client's to read
+            for k in ("intents", "interest", "steps"):
+                row[k] = [x for x in (row.get(k) or []) if (x or {}).get("clientId") == client]
+            row["clients"] = [client] if mine else []
+            row["consultants"] = []
+            row.pop("mergedFrom", None)
             row["state"] = state_of(row)
             row["mine"] = bool(mine)
         row["experienceAsked"] = row.get("experienceAsked") or experience_asked(row)

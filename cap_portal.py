@@ -1925,7 +1925,13 @@ def handle(h, method, srv):
         if not jid:
             h._json({"error": "jobId required"}, 400)
             return True
-        cid = str(b.get("clientId") or "")[:40] or (str(w.get("sub") or "") if w.get("role") not in ("consultant", "staff", "admin") else "")
+        if w.get("role") in ("consultant", "staff", "admin"):
+            cid = str(b.get("clientId") or "")[:40]
+            if cid and cid not in (srv.profiles() or {}):
+                h._json({"error": "unknown client"}, 400)
+                return True
+        else:
+            cid = str(w.get("sub") or "")      # a client only ever records an intent for themselves
         with srv.LOCK:
             intents = srv.jread("job_intents.json", []) or []
             intents.append({"jobId": jid, "clientId": cid, "by": str(w.get("sub") or ""), "role": str(w.get("role") or ""),
@@ -3704,7 +3710,11 @@ def handle(h, method, srv):
             import jobs as _jobcat, jobs_enrich
             rows = _jobcat.build(srv)
             b = _body(h)
-            h._json(jobs_enrich.enrich_rows(srv, rows, limit=int(b.get("limit") or 25)))
+            try:
+                lim = int(b.get("limit") or jobs_enrich.ENRICH_MAX)
+            except (TypeError, ValueError):
+                lim = jobs_enrich.ENRICH_MAX
+            h._json(jobs_enrich.enrich_rows(srv, rows, limit=max(1, min(lim, jobs_enrich.ENRICH_MAX))))
             return True
         if p == "/api/p/staff/jobs-edit" and method == "POST":
             """A person correcting a catalogue row by hand: role, company, where, pay, posting address. The

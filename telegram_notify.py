@@ -33,7 +33,9 @@ def webhook_secret(srv):
     if s:
         return s
     t = token(srv)
-    key = (srv.ENV.get("SECRET_KEY") or os.environ.get("SECRET_KEY") or "yaxis-local").encode()
+    # derived from the same signing secret the portal uses (SECRET_KEY, else the generated data/secret.key),
+    # never from a fixed string anyone can read in the source
+    key = _signing_key(srv)
     return hashlib.sha256(key + b"|tg|" + t.encode()).hexdigest()[:48]
 
 
@@ -41,8 +43,16 @@ def cron_secret(srv):
     s = srv.ENV.get("CRON_SECRET") or os.environ.get("CRON_SECRET")
     if s:
         return s
-    key = (srv.ENV.get("SECRET_KEY") or os.environ.get("SECRET_KEY") or "yaxis-local").encode()
+    key = _signing_key(srv)
     return hashlib.sha256(key + b"|cron").hexdigest()[:32]
+
+
+def _signing_key(srv):
+    k = srv.ENV.get("SECRET_KEY") or os.environ.get("SECRET_KEY")
+    if k:
+        return k.encode()
+    import cap_portal
+    return cap_portal._secret(srv)
 
 
 def enabled(srv):

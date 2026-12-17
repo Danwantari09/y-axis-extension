@@ -32,6 +32,10 @@ DATABASE_URL = os.environ.get("DATABASE_URL", "")
 STAFF_USER = os.environ.get("STAFF_USER", "")
 STAFF_PASSWORD = os.environ.get("STAFF_PASSWORD", "")
 MAX_BODY = int(os.environ.get("MAX_BODY_MB", "25")) * 1024 * 1024
+# routes anyone can call without signing in: a sign-in form never needs more than a few kilobytes
+PUBLIC_MAX_BODY = 64 * 1024
+PUBLIC_POSTS = ("/api/p/login", "/api/p/forgot", "/api/p/reset", "/api/ext/login", "/api/login",
+                "/api/telegram/webhook")
 if HOSTED:
     if not STAFF_USER or len(STAFF_PASSWORD) < 12 or STAFF_PASSWORD in ("staff-demo-1", "change-me-please"):
         sys.exit("HOSTED=1 needs STAFF_USER and a STAFF_PASSWORD of at least 12 characters (not the demo one). See DEPLOY.md.")
@@ -3182,15 +3186,23 @@ class Handler(SimpleHTTPRequestHandler):
         self.send_response(code)
         self.send_header("Content-Type", "application/json")
         self.send_header("Content-Length", str(len(data)))
-        self.send_header("Access-Control-Allow-Origin", "*")
+        self._cors()
         if getattr(self, "_cookie", None):
             self.send_header("Set-Cookie", self._cookie)
         self.end_headers()
         self.wfile.write(data)
 
+    def _cors(self):
+        """Cross-origin reads are allowed for the Chrome extension only. A "*" here let any website the
+        consultant visited read this server's JSON (in local mode that includes every client's profile)."""
+        origin = str(self.headers.get("Origin") or "")
+        if origin.startswith("chrome-extension://"):
+            self.send_header("Access-Control-Allow-Origin", origin)
+            self.send_header("Vary", "Origin")
+
     def do_OPTIONS(self):
         self.send_response(204)
-        self.send_header("Access-Control-Allow-Origin", "*")
+        self._cors()
         self.send_header("Access-Control-Allow-Headers", "Content-Type, Authorization")
         self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
         self.end_headers()
@@ -3220,7 +3232,41 @@ class Handler(SimpleHTTPRequestHandler):
             return
         return SimpleHTTPRequestHandler.send_error(self, code, message, explain)
 
+    def _private_file(self):
+        """Files that are never served, in any mode: dotfiles (.env, .git), the source, the signing key and
+        the JSON documents under data/. Pictures and receipts under data/ stay reachable as before."""
+        p = urlparse(self.path).path
+        low = p.lower()
+        parts = [x for x in low.split("/") if x]
+        if any(x.startswith(".") for x in parts):
+            return True
+        if low.endswith((".py", ".pyc", ".key", ".jsonl", ".sql", ".env", ".yml", ".yaml", ".toml", ".ini")):
+            return True
+        if parts[:1] == ["data"] and low.endswith(".json"):
+            return True
+        return parts[:1] in (["workboard"], ["deploy"], ["docs"], ["test-proof"], ["__pycache__"])
+
+    def _body_too_large(self):
+        """Refuse an oversized body before anything reads it. Sign-in and reset routes are public, so they get
+        a much smaller limit than uploads."""
+        try:
+            n = int(self.headers.get("Content-Length", "0") or 0)
+        except ValueError:
+            self._deny(400, "bad Content-Length")
+            return True
+        if n < 0 or n > MAX_BODY:
+            self._deny(413, "too large")
+            return True
+        p = urlparse(self.path).path
+        if p in PUBLIC_POSTS and n > PUBLIC_MAX_BODY:
+            self._deny(413, "too large")
+            return True
+        return False
+
     def do_GET(self):
+        if self._private_file():
+            self._deny()
+            return
         _p = (self.path or "").split("?")[0].rstrip("/")
         if _p in self.PAGE_ALIASES:
             q = ("?" + self.path.split("?", 1)[1]) if "?" in self.path else ""
@@ -3369,6 +3415,8 @@ class Handler(SimpleHTTPRequestHandler):
         super().do_GET()
 
     def do_POST(self):
+        if self._body_too_large():
+            return
         if HOSTED and self._gate("POST"):
             return
         if cv_portal.handle(self, "POST", sys.modules[__name__]):

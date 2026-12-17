@@ -33,6 +33,7 @@ body.staff .staffonly{display:block}
 <header><div class="brand"><i>Y</i> AXIS</div><nav><a href="/jobs.html">Jobs</a><a href="/dashboard.html">Dashboard</a></nav></header>
 <main id="main"><p class="miss">Loading…</p></main>
 <script>
+function safeUrl(u){var s=String(u==null?"":u).trim(),k=s.replace(/[\s\x00-\x1f]/g,"");return(/^(https?:|mailto:|tel:)/i.test(k)||!/^[a-z][a-z0-9+.\-]*:/i.test(k))?s:"";}
 function esc(s){return String(s==null?"":s).replace(/[&<>"]/g,function(c){return({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"})[c];});}
 function tok(){try{return localStorage.getItem("jssTok")||sessionStorage.getItem("jssTok")||"";}catch(e){return "";}}
 function rel(iso){if(!iso)return "";var d=new Date(iso);if(isNaN(d.getTime()))return "";var days=Math.floor((Date.now()-d.getTime())/86400000);if(days<=0)return "today";if(days===1)return "yesterday";if(days<30)return days+" days ago";return d.toLocaleDateString(undefined,{day:"numeric",month:"short",year:"numeric"});}
@@ -61,8 +62,8 @@ fetch("/api/jobs?id=" + encodeURIComponent(id), { cache: "no-store", headers: t 
     document.getElementById("main").innerHTML =
       "<h1>" + esc(r.displayTitle || r.title || (r.company ? r.company + " role" : "Role")) + "</h1>" +
       '<p class="meta">' + (r.company ? esc(r.company) : '<span class="miss">company not shown on the page</span>') + " · " + where + " · " + (r.workMode ? esc(r.workMode) : '<span class="miss">work mode not shown on the page</span>') + " · " + pay + " · " + posted + ' <span class="tag ' + st + '">' + st + "</span></p>" +
-      <div class="box"><h2>Description</h2>' + (r.description ? "<p>" + esc(r.description) + "</p>" : (staffSkin ? '<p class="miss">description not shown on the page</p>' : "")) + "<h2 style='margin-top:16px'>Requirements</h2>" + reqs +
-      '<p style="margin-top:16px"><a class="btn" id="applybtn" href="' + esc(r.applyUrl || r.url) + '" target="_blank" rel="noopener">Apply on the original site</a> <span class="mut" id="intentmsg"></span></p></div>' +
+      '<div class="box"><h2>Description</h2>' + (r.description ? "<p>" + esc(r.description) + "</p>" : (staffSkin ? '<p class="miss">description not shown on the page</p>' : "")) + "<h2 style='margin-top:16px'>Requirements</h2>" + reqs +
+      '<p style="margin-top:16px"><a class="btn" id="applybtn" href="'+esc(safeUrl(r.applyUrl || r.url)) + '" target="_blank" rel="noopener">Apply on the original site</a> <span class="mut" id="intentmsg"></span></p></div>' +
       (apps ? '<div class="box"><h2>' + (staffSkin ? "Applications against this job" : "Your application") + "</h2>" + apps + "</div>" : "") + staff;
   })
   .catch(function (e) { document.getElementById("main").innerHTML = '<p class="miss">' + esc(e.message) + "</p>"; });

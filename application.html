@@ -124,6 +124,7 @@ details summary{cursor:pointer;font-size:12.5px;color:var(--brand2);font-weight:
 </div></div>
 <div class="wrap" id="root"><div class="load"><div class="sk h"></div><div class="sk p"></div><div class="sk b"></div></div></div>
 <script>
+function safeUrl(u){var s=String(u==null?"":u).trim(),k=s.replace(/[\s\x00-\x1f]/g,"");return(/^(https?:|mailto:|tel:)/i.test(k)||!/^[a-z][a-z0-9+.\-]*:/i.test(k))?s:"";}
 function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c];});}
 function tok(){try{return localStorage.getItem("jssTok")||sessionStorage.getItem("jssTok")||"";}catch(e){return "";}}
 function role(){try{return localStorage.getItem("jssRole")||sessionStorage.getItem("jssRole")||"";}catch(e){return "";}}
@@ -278,8 +279,8 @@ function render(j,cap,dash){
   main+=row("Work mode",val(mode,"the posting did not state one, and nothing was recorded for this application"));
   main+=row("Pay",val(pay,NOT_STATED));
   main+=row("Experience",val(exp,"the posting did not state a range, and nothing was recorded for this application"));
-  main+=row("Posting",cap.links&&cap.links.posting?'<a href="'+esc(cap.links.posting)+'" target="_blank" rel="noopener">'+esc(cap.links.posting)+"</a>":"not captured");
-  if(cap.links&&cap.links.appliedAt)main+=row("Applied at",'<a href="'+esc(cap.links.appliedAt)+'" target="_blank" rel="noopener">'+esc(cap.links.appliedAt)+"</a>");
+  main+=row("Posting",cap.links&&cap.links.posting?'<a href="'+esc(safeUrl(cap.links.posting))+'" target="_blank" rel="noopener">'+esc(cap.links.posting)+"</a>":"not captured");
+  if(cap.links&&cap.links.appliedAt)main+=row("Applied at",'<a href="'+esc(safeUrl(cap.links.appliedAt))+'" target="_blank" rel="noopener">'+esc(cap.links.appliedAt)+"</a>");
 
   var jd=rec(meta.jobDescription)||rec((cap.capture||{}).job&&(cap.capture||{}).job.pageText)||"";
   if(jd){main+='<details style="margin-top:10px"><summary>Read the job description as it was captured</summary><div class="jd">'+esc(String(jd).slice(0,6000))+"</div></details>";}
@@ -292,7 +293,7 @@ function render(j,cap,dash){
     main+='<div class="row"><div class="k">Fingerprint</div><div class="v mono" style="font-size:11.5px;word-break:break-all">'+esc(rs.sha256||"")+(rs.sha256?'<span class="why">SHA-256 of the exact file, so it can be checked against the one the employer holds</span>':"")+"</div></div>";
     var baseName=(rf.base||{}).name||"";
     main+='<div class="row"><div class="k">The file</div>'+(rs.stored
-      ?'<div class="v"><a class="btn ghost" href="'+esc(dlResume)+'" style="padding:5px 10px;font-size:12.5px">Download the file that was sent</a></div>'
+      ?'<div class="v"><a class="btn ghost" href="'+esc(safeUrl(dlResume))+'" style="padding:5px 10px;font-size:12.5px">Download the file that was sent</a></div>'
       :'<div class="v">The copy sent with this application was not kept: resume storage was off on this record, so only its fingerprint was recorded.'+(baseName?' The resume on file today is <b>'+esc(baseName)+'</b>, which is not the same file. <a class="btn ghost" href="#" id="openbase" style="padding:5px 10px;font-size:12.5px;margin-left:6px">Download the resume on file</a>':'')+'</div>')+"</div>";
     /* the comparison is on the full fingerprint, and it says which of the three things is true */
     if(rf.base&&rf.base.name){
@@ -322,10 +323,10 @@ function render(j,cap,dash){
   // ---- proof
   main+='<section class="card" id="proof"><h2>The proof</h2>';
   if(cap.shotUrl){
-    main+='<a href="'+esc(cap.shotUrl)+'" target="_blank" rel="noopener" class="shotwrap"><img class="proofimg" id="shot" src="'+esc(cap.shotUrl)+'" alt="the page as it looked when this application was submitted" onerror="this.parentNode.parentNode.innerHTML=\'<div class=&quot;shotmiss&quot;><b>The screenshot is missing on the server</b>This record says a screenshot was saved, but the file is not being served. The receipt below is the proof of what was submitted.</div>\'"></a>'+
+    main+='<a href="'+esc(safeUrl(cap.shotUrl))+'" target="_blank" rel="noopener" class="shotwrap"><img class="proofimg" id="shot" src="'+esc(cap.shotUrl)+'" alt="the page as it looked when this application was submitted" onerror="this.parentNode.parentNode.innerHTML=\'<div class=&quot;shotmiss&quot;><b>The screenshot is missing on the server</b>This record says a screenshot was saved, but the file is not being served. The receipt below is the proof of what was submitted.</div>\'"></a>'+
       '<p class="shotnote">The screen at the moment this application was submitted, saved by the Y-Axis extension. Open it to see it full size.</p>';
   }else{
-    main+='<p class="lead" style="margin-bottom:8px">No screenshot was filed with this capture.</p><p class="small muted">'+(e.shotWhy?esc(e.shotWhy):"The tab was not on screen at the moment of submitting, and the shot is not recovered later because a later visit is a different page.")+(cap.links&&cap.links.posting?' The page it was filed on is <a href="'+esc(cap.links.posting)+'" target="_blank" rel="noopener">the posting</a>.':"")+" What is on the record instead is the site's own response to the submit, below.</p>";
+    main+='<p class="lead" style="margin-bottom:8px">No screenshot was filed with this capture.</p><p class="small muted">'+(e.shotWhy?esc(e.shotWhy):"The tab was not on screen at the moment of submitting, and the shot is not recovered later because a later visit is a different page.")+(cap.links&&cap.links.posting?' The page it was filed on is <a href="'+esc(safeUrl(cap.links.posting))+'" target="_blank" rel="noopener">the posting</a>.':"")+" What is on the record instead is the site's own response to the submit, below.</p>";
   }
   main+='<div class="row"><div class="k">What confirmed it</div>'+'<div class="v">'+esc(evidenceFor(cap,e))+"</div></div>";
   main+='<div class="row"><div class="k">Signal</div><div class="v">'+esc(e.confirmedBy==="network"?"The site's own server answered the submit":e.confirmedBy==="both"?"Both the server's answer and the page change":"The page changed after the submit")+"</div></div>";
@@ -388,14 +389,14 @@ function render(j,cap,dash){
   // ---- emails
   if((j.mails||[]).length){
     main+='<section class="card" id="mail"><h2>Emails about this application</h2>';
-    (j.mails||[]).forEach(function(m){main+='<div class="mail"><b>'+esc(m.subject||"(no subject)")+"</b><div class=\"mm\">"+esc(m.kind||"")+" · "+(fmt(m.date)||"date not recorded")+(m.from?" · from "+esc(m.from):"")+"</div>"+(m.url?'<p><a href="'+esc(m.url)+'" target="_blank" rel="noopener">Open the email</a></p>':"")+"</div>";});
+    (j.mails||[]).forEach(function(m){main+='<div class="mail"><b>'+esc(m.subject||"(no subject)")+"</b><div class=\"mm\">"+esc(m.kind||"")+" · "+(fmt(m.date)||"date not recorded")+(m.from?" · from "+esc(m.from):"")+"</div>"+(m.url?'<p><a href="'+esc(safeUrl(m.url))+'" target="_blank" rel="noopener">Open the email</a></p>':"")+"</div>";});
     main+="</section>";
   }
   // ---- side
   side+='<section class="card"><h2>Actions</h2><div style="display:flex;flex-direction:column;gap:8px">'+
     '<button class="btn" id="dlpdf2">Download the receipt (PDF)</button>'+
-    (cap.links&&cap.links.posting?'<a class="btn ghost" href="'+esc(cap.links.posting)+'" target="_blank" rel="noopener">Open the posting</a>':"")+
-    (rs.stored?'<a class="btn ghost" href="'+esc(dlResume)+'">Download the resume sent</a>':"")+
+    (cap.links&&cap.links.posting?'<a class="btn ghost" href="'+esc(safeUrl(cap.links.posting))+'" target="_blank" rel="noopener">Open the posting</a>':"")+
+    (rs.stored?'<a class="btn ghost" href="'+esc(safeUrl(dlResume))+'">Download the resume sent</a>':"")+
     '<a class="btn ghost" href="/dashboard.html">Back to my applications</a></div>'+
     '<p class="small muted" style="margin:12px 0 0">Nothing on this page is typed in by hand: it is the record the extension filed at submit, plus what your consultant logged after it.</p></section>';
   side+='<section class="card jump"><h2>On this page</h2><a href="#match">Why this scored what it scored</a><a href="#job">The job</a><a href="#resume">The resume that went out</a><a href="#proof">The proof</a><a href="#receipt">The receipt</a><a href="#timeline">What has happened</a><a href="#next">What happens next</a></section>';

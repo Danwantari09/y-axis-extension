@@ -117,6 +117,7 @@ form.edit .msg{font-size:12.5px;color:var(--red)}
 var EMBED = new URLSearchParams(location.search).get("embed") === "1";
 var state = { page: 1, size: 24, family: "" };
 var JOBS = [], STAFF = false;
+function safeUrl(u){var s=String(u==null?"":u).trim(),k=s.replace(/[\s\x00-\x1f]/g,"");return(/^(https?:|mailto:|tel:)/i.test(k)||!/^[a-z][a-z0-9+.\-]*:/i.test(k))?s:"";}
 function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]; }); }
 function tok() { try { return localStorage.getItem("jssTok") || sessionStorage.getItem("jssTok") || ""; } catch (e) { return ""; } }
 function realUrl(u) { return /^https?:\/\/[^\s]+$/i.test(String(u || "").trim()) ? String(u).trim() : ""; }
@@ -200,11 +201,11 @@ function card(r, i) {
   var action = "";
   /* an example posting is a stand-in so the screen is not empty: it never carries an Apply link */
   if (r.state === "blocked") {
-    action = stateTag(r) + (link ? '<a class="apply" href="' + esc(link) + '" target="_blank" rel="noopener" data-i="' + i + '">Finish it</a>' : '<span class="nolink">link not captured</span>') +
+    action = stateTag(r) + (link ? '<a class="apply" href="'+esc(safeUrl(link)) + '" target="_blank" rel="noopener" data-i="' + i + '">Finish it</a>' : '<span class="nolink">link not captured</span>') +
       (STAFF ? '<button class="link" data-clearblock="' + i + '" title="clear the block and put this back on the board">Sorted by hand: clear the block</button>' : "");
   } else if (r.applied) action = stateTag(r) + (proofHref(r) ? '<a class="proof" href="' + esc(proofHref(r)) + '">Proof of application</a>' : "");
   else if (r.example) action = stateTag(r) + '<span class="nolink">sample posting, not a live vacancy</span>';
-  else if (link) action = stateTag(r) + '<a class="apply" href="' + esc(link) + '" target="_blank" rel="noopener" data-i="' + i + '">Apply</a>';
+  else if (link) action = stateTag(r) + '<a class="apply" href="'+esc(safeUrl(link)) + '" target="_blank" rel="noopener" data-i="' + i + '">Apply</a>';
   else action = stateTag(r) + '<span class="nolink">posting link not captured</span>';
   var h = '<article class="card" data-i="' + i + '">' +
     '<div class="top"><div class="who"><h2>' + esc(head) + (r.example ? ' <span class="tag sample">SAMPLE</span>' : "") + "</h2>" +

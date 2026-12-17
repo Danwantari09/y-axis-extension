@@ -17,6 +17,7 @@ import re
 import shutil
 import subprocess
 import time
+import urllib.error
 import urllib.request
 
 import jobs
@@ -184,6 +185,27 @@ def fields_from_html(html, url=""):
     return got
 
 
+class _CheckedRedirect(urllib.request.HTTPRedirectHandler):
+    """A redirect is followed only to a page this server may read: a public company host, never a board,
+    never a private or internal address."""
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        if not jobs.fetchable(newurl):
+            raise urllib.error.HTTPError(newurl, code, "redirect to a page this server may not read", headers, fp)
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+_OPENER = urllib.request.build_opener(_CheckedRedirect)
+CACHE_MAX = 300        # pages kept in jobs_cache.json; the oldest go first
+ENRICH_MAX = 25        # rows one request may enrich
+
+
+def _keep_cache(srv, cache):
+    if len(cache) > CACHE_MAX:
+        for k in sorted(cache, key=lambda k: float((cache[k] or {}).get("at") or 0))[:len(cache) - CACHE_MAX]:
+            cache.pop(k, None)
+    srv.jwrite("jobs_cache.json", cache)
+
+
 def fetch_page(srv, url):
     """One page, cached a day. A real browser first when one is available, because these pages are drawn
     in JavaScript; a plain fetch only as the fallback, and the cache remembers which route produced it."""
@@ -206,7 +228,7 @@ def fetch_page(srv, url):
         html, err = render_page(url)
         if html:
             cache[url] = {"at": time.time(), "html": html, "via": "browser"}
-            srv.jwrite("jobs_cache.json", cache)
+            _keep_cache(srv, cache)
             return html, "rendered in a browser, kept a day"
         # a page the browser could not load still deserves the plain try before the field is called missing
         plain_note = err
@@ -214,16 +236,16 @@ def fetch_page(srv, url):
         plain_note = ""
     try:
         req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept": "text/html,application/xhtml+xml"})
-        with urllib.request.urlopen(req, timeout=20) as r:
+        with _OPENER.open(req, timeout=20) as r:
             raw = r.read(600000)
             charset = r.headers.get_content_charset() or "utf-8"
         html = raw.decode(charset, "ignore")
     except Exception as e:
         cache[url] = {"at": time.time(), "html": "", "via": "plain", "error": str(e)[:120], "note": plain_note}
-        srv.jwrite("jobs_cache.json", cache)
+        _keep_cache(srv, cache)
         return "", "fetch failed: " + str(e)[:80]
     cache[url] = {"at": time.time(), "html": html, "via": "plain", "note": plain_note}
-    srv.jwrite("jobs_cache.json", cache)
+    _keep_cache(srv, cache)
     return html, "fetched once, kept a day" + (" (browser: " + plain_note + ")" if plain_note else "")
 
 
