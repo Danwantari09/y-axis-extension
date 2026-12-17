@@ -1,11 +1,19 @@
-# Render Blueprint: one free web service (Docker) + one free Postgres.
+# Render Blueprint: one free web service (Docker) + one free Postgres, in Singapore (the region closest to India).
 # Render dashboard > New > Blueprint > pick the repo that holds this folder at its root.
-# It asks you for the three secret values marked sync:false. Everything else is filled in for you.
+#
+# The work board is deliberately not part of this blueprint: it is a prototype, out of the product's path.
+#
+# Secrets marked sync:false are asked for when the blueprint is applied. Leave them EMPTY on a second server:
+# - TELEGRAM_BOT_TOKEN: one bot can only have one webhook. Giving this server the token the old server uses
+#   moves the bot's webhook here and the old server stops receiving Telegram messages. Use a new bot, or empty.
+# - GEMINI_API_KEY / GROQ_API_KEY: optional; without them receipts and Ask use plain rules and say so.
+#   Never reuse a key that has been shared or zipped.
 services:
   - type: web
     name: yaxis-status
     runtime: docker
     plan: free
+    region: singapore
     healthCheckPath: /api/health
     autoDeploy: true
     envVars:
@@ -25,34 +33,15 @@ services:
         generateValue: true
       - key: TELEGRAM_BOT_TOKEN
         sync: false
-      - key: WORKBOARD_KEY
-        fromService:
-          type: web
-          name: yaxis-work-board
-          envVarKey: DEMO_KEY
       - key: TELEGRAM_BOT_USERNAME
         value: yaxisbot
       - key: GEMINI_API_KEY
         sync: false
       - key: GROQ_API_KEY
         sync: false
-  - type: web
-    name: yaxis-work-board
-    runtime: docker
-    plan: free
-    rootDir: workboard
-    dockerfilePath: ./Dockerfile
-    healthCheckPath: /healthz
-    autoDeploy: true
-    envVars:
-      - key: DEMO_KEY
-        generateValue: true
-      - key: GEMINI_API_KEY
-        sync: false
-      - key: TELEGRAM_BOT_TOKEN
-        sync: false
 databases:
   - name: yaxis-db
     plan: free
+    region: singapore
     databaseName: yaxis
     user: yaxis
