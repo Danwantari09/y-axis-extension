@@ -1788,6 +1788,12 @@ def save_capture(p):
         _r["run"] = "ingest"
         log_sf_cleared([_r])
     log_sf_cleared(clear_site_name_company(rec, run="ingest"))
+    if (not p.get("unconfirmed") and rec.get("kind") == "confirmation" and not shotfile and not fullfile
+            and len(str(rec.get("evidence") or "").strip()) < 8 and p.get("confirmedBy") not in ("network", "both")
+            and not confirmation_on_page(rec)):
+        # nothing shows the employer received it: no picture, no confirmation wording, no answer from the site.
+        # Filed, but labelled unconfirmed, so it never reads the same as an application with proof behind it.
+        p = dict(p, unconfirmed=True)
     if p.get("unconfirmed"):
         rec["unconfirmed"] = True   # submit was clicked but no confirmation page was seen
         said = confirmation_on_page(rec)
@@ -1835,7 +1841,8 @@ def save_capture(p):
         rec["shotCheck"] = {"ok": False, "how": "none", "detail": "no screenshot was taken"}
         rec["proofLink"] = rec["url"]
     j = p.get("job")
-    if isinstance(j, dict) and j.get("pageText"):
+    # the job's own address is worth keeping even when its text was not read: it is the posting link on the record
+    if isinstance(j, dict) and (j.get("pageText") or j.get("url")):
         rec["job"] = {"url": clean_url(j.get("url", "")), "title": str(j.get("title", ""))[:200], "pageText": str(j.get("pageText", ""))[:6000]}
     # the resume used for this application: name + fingerprint always; the file copy only when the
     # client's profile has resumeConsent on (checked again here, not just in the extension)

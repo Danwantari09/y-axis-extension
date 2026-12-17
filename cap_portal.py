@@ -50,8 +50,25 @@ def _posting_link(cap):
             continue        # a search page is not a posting, whatever else the address says
         if _jc.NOT_JOB_PATH.search(path) and not re.search(r"/(job|jobs|career|careers)/[^/]+", path, re.I):
             continue
+        # the page the application landed on is the thank-you page, not the ad: drop that last step so the link
+        # opens the posting (…/jobs/4001/confirmation -> …/jobs/4001)
+        u = re.sub(r"/(confirmation|confirm|thank-?you|thanks|submitted|success|applied|complete|done)/?(?=$|\?)", "", u, flags=re.I)
         return u
     return ""
+
+
+def _filer_name(srv, by):
+    """Who filed an application, as a client should read it: the consultant's name from their staff account, never
+    a login name. The built-in admin login and anything unknown read as "your Y-Axis consultant"."""
+    by = str(by or "")
+    if not by:
+        return ""
+    try:
+        a = (_accounts(srv) or {}).get(by) or {}
+    except Exception:
+        a = {}
+    name = str(a.get("name") or "").strip()
+    return name if name and name != by else "your Y-Axis consultant"
 
 
 def _flat_s(x):
@@ -191,7 +208,7 @@ def _capture_payload(srv, cap, prof, rc, receipt_from=""):
                         companyRefused=cap.get("companyRefused") or "", companyNotRead=cap.get("companyNotRead") or "",
                         # the record page reads these off the capture itself, and they are the same values as the
                         # top-level ones, so a page can never say "not recorded" about a fact the API returns
-                        filedBy=str(cap.get("by") or ""), durationSeconds=_duration_seconds(cap),
+                        filedBy=_filer_name(srv, cap.get("by")), durationSeconds=_duration_seconds(cap),
                         durationBasis=_duration_basis(cap)),
         "shotUrl": _picture,
         "fullShotUrl": (("/" + cap["fullScreenshot"]) if cap.get("fullScreenshot") and _picture != ("/" + str(cap.get("screenshot") or "")) else ""),
@@ -210,7 +227,7 @@ def _capture_payload(srv, cap, prof, rc, receipt_from=""):
         "resumeSource": cap.get("resumeSource") or "",
         "baseResumeOnFile": bool((prof or {}).get("resume")),
         "clientName": (prof or {}).get("name") or cap.get("clientId") or "",
-        "filedBy": cap.get("by") or "",
+        "filedBy": _filer_name(srv, cap.get("by")),
         "fit": {"pct": mm.get("pct"), "matched": mm.get("matched") or [], "missing": (mm.get("missing") or [])[:3],
                 "resumeHash": (r.get("sha256") or "")[:16], "basis": mm.get("basis")},
         "whatChanged": jobs_fit.what_changed(used, str((prof or {}).get("resume") or ""), mm.get("pct"), mm.get("missing") or []),
@@ -231,7 +248,7 @@ def _capture_payload(srv, cap, prof, rc, receipt_from=""):
                                           if str(a.get("value") or "").strip()
                                           and not _is_form_artifact(a["label"], a["value"])]),
         "missing": _missing_fields(cap),
-        "whoApplied": str(cap.get("by") or ""),
+        "whoApplied": _filer_name(srv, cap.get("by")),
         "durationSeconds": _duration_seconds(cap),
         "durationBasis": _duration_basis(cap),
         "nextStep": _follow_up_line(cap),
@@ -1347,9 +1364,15 @@ def _job(srv, c, rc, outs):
         # the portal applied with the resume on the client's profile: that file is on record, so the record can
         # open it. The name is the one the record holds, and the page says it is the file on the profile.
         base_r = prof_r.get("baseResume") or {}
-        resume_view = {"kind": "profile-resume", "name": prof_r.get("resumeFile") or base_r.get("fileName") or "",
-                       "size": None, "download": bool(base_r.get("file") or prof_r.get("resume")),
-                       "why": "this portal applies with the resume on your profile. No file was uploaded in the form, so this is the file on your profile, not a separate copy filed with the application"}
+        if not (prof_r.get("resumeFile") or base_r.get("fileName") or prof_r.get("resume")):
+            # no file in the form and none on the profile: say exactly that, once, instead of pointing at a profile
+            # resume that does not exist
+            resume_view = {"kind": "none", "name": "", "size": None, "download": False,
+                           "why": "no resume file was recorded with this application"}
+        else:
+            resume_view = {"kind": "profile-resume", "name": prof_r.get("resumeFile") or base_r.get("fileName") or "",
+                               "size": None, "download": bool(base_r.get("file") or prof_r.get("resume")),
+                               "why": "this portal applies with the resume on your profile. No file was uploaded in the form, so this is the file on your profile, not a separate copy filed with the application"}
     return {
         "events": events,
         "id": c["id"], "clientId": c.get("clientId"),
@@ -2365,6 +2388,11 @@ def handle(h, method, srv):
                 pass
         _reply = dict(_payload)
         _reply["pdfReady"] = ready
+        # the page shows staff tasks (the resume question, what the page refused) to staff only, and a client never
+        # receives the login name of whoever filed it
+        _reply["viewer"] = "staff" if role in ("consultant", "staff", "admin") else "client"
+        if _reply["viewer"] == "client":
+            _reply["capture"] = dict(_reply.get("capture") or {}, by=_reply.get("filedBy") or "")
         h._json(_reply)
         return True
         h._json({"capture": {k: cap.get(k) for k in ("id", "clientId", "kind", "url", "title", "time", "evidence", "trigger",

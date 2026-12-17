@@ -83,7 +83,10 @@ fetch("/api/p/capture?id=" + encodeURIComponent(id), { cache: "no-store", header
     } else {
       // the question was already answered for this client on this site (base, uploaded or skipped): say so, and
       // do not ask again - the line under the buttons promises exactly that
-      resume = d.resumeAnswered
+      // a client reads what is on the record; choosing or undoing the resume for a site is the consultant's job
+      resume = d.viewer === "client"
+        ? (d.resumeAnswered && !/skip/i.test(d.resumeAnswered) ? "<p>" + esc(d.resumeAnswered) + "</p>" : "<p class='mut'>No resume file was recorded with this application.</p>")
+        : d.resumeAnswered
         ? "<p>This page did not give us the resume. The question was already answered for this client on this site: <b>" + esc(d.resumeAnswered) + "</b>.</p><p class='meta'>It is not asked again on this site. Pressed Skip by mistake, or chose the wrong file? " +
           "<button class='quiet' id='askagain'>Ask again for this site</button></p>"
         : "<p class='miss'>This page did not give us the resume.</p><div style='margin:6px 0 10px'>" +
@@ -96,21 +99,23 @@ fetch("/api/p/capture?id=" + encodeURIComponent(id), { cache: "no-store", header
       "<h1>" + esc(m.jobTitle || c.title || "Capture") + "</h1>" +
       "<p class='meta'>" + [m.company, cleanPlace(m.location), esc(fmtIST(c.time)), c.trigger === "auto" ? "filed automatically" : "filed by hand"].filter(Boolean).map(esc).join(" · ") + "</p>" +
       "<div class='box'><h2>The proof</h2>" + shot + (d.fullShotUrl ? "<details style='margin-top:10px'><summary class='meta'>The whole page this was cut from</summary><img src='" + esc(d.fullShotUrl) + "' alt='the full page at the moment of submit' style='max-width:100%;border:1px solid var(--line);border-radius:8px;margin-top:8px' onerror=\"this.outerHTML='<p class=\\'miss\\'>The full-page image is not being served.</p>'\"></details>" : "") + (d.shotCheck && !d.shotCheck.ok && d.shotCheck.detail ? "<p class='meta'>" + esc(d.shotCheck.detail) + "</p>" : "") + "</div>" +
-      "<div class='box'><h2>Receipt</h2><p>" + receipt + "</p><p class='meta'>" + esc(evidenceText(d.evidence, !!d.shotUrl)) + "</p></div>" +
+      "<div class='box'><h2>Receipt</h2><p>" + receipt + "</p>" +
+        (c.unconfirmed ? "<p class='miss'>Not confirmed: the submit was recorded, but no confirmation from the employer's site was seen.</p>" : "") + "<p class='meta'>" + esc(evidenceText(d.evidence, !!d.shotUrl)) + "</p></div>" +
       "<div class='box'><h2>The job</h2><table>" +
         "<tr><th>Role</th><td>" + (m.jobTitle ? esc(m.jobTitle) : "<span class='miss'>not on the page</span>") + "</td></tr>" +
         "<tr><th>Company</th><td>" + (m.company ? esc(m.company) : "<span class='miss'>not on the page</span>") + "</td></tr>" +
-        "<tr><th>Posting</th><td><a class='link' href='" + esc(j.url || c.url) + "' target='_blank' rel='noopener'>" + esc(j.url || c.url) + "</a></td></tr>" +
+        "<tr><th>Posting</th><td>" + ((d.links && d.links.posting) ? "<a class='link' href='" + esc(d.links.posting) + "' target='_blank' rel='noopener'>" + esc(d.links.posting) + "</a>" : "<span class='mut'>the posting's address was not captured</span>") + "</td></tr>" +
         (c.url && j.url && c.url !== j.url ? "<tr><th>Applied at</th><td><a class='link' href='" + esc(c.url) + "' target='_blank' rel='noopener'>" + esc(c.url) + "</a></td></tr>" : "") +
       "</table></div>" +
-      "<div class='box'><h2>What we filled in</h2>" + answers + "</div>" +
-      "<div class='box'><h2>What the page would not let us fill</h2>" + ((d.missing || []).length
-        ? "<table>" + d.missing.map(function (x) { return "<tr><th>" + esc(x.label) + "</th><td>" + esc(x.reason || "the page would not take a value") + "</td></tr>"; }).join("") + "</table>"
-        : "<p class='mut'>Nothing: the page took every value we had.</p>") + "</div>" +
-      "<div class='box'><h2>Fit against that exact resume</h2><p>" + (d.fit && d.fit.pct ? "<b>" + d.fit.pct + "%</b> of the skills this job names are in the resume" + ((d.fit.missing || []).length ? " · gaps: " + esc(d.fit.missing.join(", ")) : "") : "<span class='miss'>" + (d.fit && d.fit.pct === 0 ? "The posting named none of the skills the checker recognises, so there was nothing to compare. That is a fact about the page, not about you." : "not scored: the job text named none of the checked skills") + "</span>") + (d.fit && d.fit.resumeHash ? "<div class='meta'>scored against resume " + esc(d.fit.resumeHash) + "</div>" : "") + "</p></div>" +
-      "<div class='box'><h2>Who applied, and how long it took</h2><p>" + (d.whoApplied ? esc(d.whoApplied) : "<span class='miss'>not recorded on this capture</span>") +
-        "<br><span class='meta'>" + esc(d.durationBasis || "from the first field touched to the submit") + ": " + (d.durationSeconds != null ? fmtDur(d.durationSeconds) : "not recorded on this capture") + "</span></p></div>" +
-      "<div class='box'><h2>What happens next</h2><p>" + ((d.nextStep && d.nextStep.line) ? esc(followUpText(d.nextStep.line)) : "<span class='miss'>not recorded on this capture</span>") + "</p></div>" +
+      "<div class='box'><h2>What was submitted</h2>" + answers + "</div>" +
+      // what the form refused is a note for the consultant, and only when there is something in it
+      ((d.viewer !== "client" && (d.missing || []).length)
+        ? "<div class='box'><h2>What the form would not take</h2><table>" + d.missing.map(function (x) { return "<tr><th>" + esc(x.label) + "</th><td>" + esc(x.reason || "the page would not take a value") + "</td></tr>"; }).join("") + "</table></div>" : "") +
+      ((d.fit && d.fit.pct != null)
+        ? "<div class='box'><h2>Fit against that exact resume</h2><p>" + (d.fit.pct ? "<b>" + d.fit.pct + "%</b> of the skills this job names are in the resume" + ((d.fit.missing || []).length ? " · gaps: " + esc(d.fit.missing.join(", ")) : "") : "The posting named none of the skills the checker recognises, so there was nothing to compare. That is a fact about the page, not about you.") + (d.fit.resumeHash ? "<div class='meta'>scored against resume " + esc(d.fit.resumeHash) + "</div>" : "") + "</p></div>" : "") +
+      (d.whoApplied ? "<div class='box'><h2>Who applied</h2><p>" + esc(d.whoApplied) +
+        (d.durationSeconds != null ? "<br><span class='meta'>" + esc(d.durationBasis || "from the first field touched to the submit") + ": " + fmtDur(d.durationSeconds) + "</span>" : "") + "</p></div>" : "") +
+      "<div class='box'><h2>What happens next</h2><p>" + ((d.nextStep && d.nextStep.line) ? esc(followUpText(d.nextStep.line)) : "Waiting on the employer's reply. Your consultant will tell you when anything changes.") + "</p></div>" +
       ((d.resumeFiles && d.resumeFiles.differs) ? "<div class='box'><h2>Resume files</h2><p>A different resume was used for this application. Sent: <b>" + esc((d.resumeFiles.sent || {}).name || "unnamed") + "</b> · SHA-256 " + esc(String((d.resumeFiles.sent || {}).sha256 || "").slice(0, 16)) + "<br>Base on the record: <b>" + esc((d.resumeFiles.base || {}).name || "none") + "</b> · SHA-256 " + esc(String((d.resumeFiles.base || {}).sha256 || "").slice(0, 16)) + "</p></div>" : "") +
       "<div class='box'><h2>The resume that went out</h2>" + resume + "</div>" + changedBox(d.whatChanged);
     offerDl(d);

@@ -457,7 +457,7 @@ function effortBlock(jobs){
   }
   h+='</div>';
   if(!e.timed){
-    h+='<p class="small muted" style="margin:12px 0 0">No application has both a start and a submit time recorded, so there is no time figure here rather than an estimate.</p>';
+    /* no time figure to show: nothing is printed rather than a line about its absence */
   }else{
     /* the median, because one slow form would move an average: measured on the captures that hold both timestamps */
     var med=(e.samples||[]).slice().sort(function(a,b){return a-b})[Math.floor(((e.samples||[]).length-1)/2)];
@@ -466,7 +466,6 @@ function effortBlock(jobs){
   if(e.unnamed){
     h+='<p class="small muted" style="margin:8px 0 0">'+(e.unnamed===1?'One application is':'%d applications are'.replace('%d',e.unnamed))+' not counted here because the page we captured never named the role.</p>';
   }
-  h+='<p class="small muted" style="margin:8px 0 0">How many postings we read before choosing these is not recorded, so there is no number for it here.</p>';
   return h+'</div>';
 }
 function clientView(r){if(!ST.data){api("/api/p/me/dashboard").then(function(d){ST.data=d;render()});
@@ -492,7 +491,7 @@ if(ST.tab==="jobs")b=(rangeLabel?'<div class="box pad" style="margin-bottom:12px
   +(shown.length?clientCards(shown)+'<p class="cnote">Each card opens the full record: the job as it was posted, why it matched, the resume that went out, the proof and the receipt.</p>':'<div class="box empty"><b style="display:block;color:var(--ink);margin-bottom:6px">Nothing in that period</b>No application was filed in the range you picked. <a href="#" onclick="ST.effortRange=null;render();return false">Show all applications</a>.</div>');
 if(ST.tab==="proofs")b=proofCards(jobs);
 if(ST.tab==="ask")b=askView(s);if(ST.tab==="setup")b=setupView();if(ST.tab==="notify")b=notifView();if(ST.tab==="gmail")b=gmailView();if(ST.tab==="prep")b=prepView();if(ST.tab==="account")b=accountView();
-r.innerHTML=shell([["overview","Overview"],["jobs","My applications"],["proofs","Proofs"],["ask","Ask"],["notify","Notifications"],["prep","Interview prep"],["gmail","Gmail"],["account","Account"]],{jobs:s.total,proofs:s.withReceipt},esc(d.client.name),{overview:"Overview",jobs:"My applications",proofs:"Proofs",ask:"Ask",notify:"Notifications",gmail:"Gmail",prep:"Interview prep",setup:"Extension",account:"Account"}[ST.tab],(d.client.targetRole?esc(d.client.targetRole)+' · ':'')+s.real+' real'+(s.sample?' · '+s.sample+' sample':''),b);if(ST.tab==="ask")wireAsk();if(ST.tab==="setup")wireSetup();if(ST.tab==="notify")wireNotif();if(ST.tab==="gmail")wireGmail();if(ST.tab==="prep")wirePrep();if(ST.tab==="account")wireAccount()}
+r.innerHTML=shell([["overview","Overview"],["jobs","My applications"],["proofs","Proofs"],["ask","Ask"],["notify","Notifications"],["prep","Interview prep"],["gmail","Gmail"],["account","Account"]],{jobs:s.total,proofs:s.withReceipt},esc(d.client.name),{overview:"Overview",jobs:"My applications",proofs:"Proofs",ask:"Ask",notify:"Notifications",gmail:"Gmail",prep:"Interview prep",setup:"Extension",account:"Account"}[ST.tab],(d.client.targetRole?esc(d.client.targetRole)+' · ':'')+s.real+(s.real===1?' application':' applications')+(s.sample?' · '+s.sample+' sample':''),b);if(ST.tab==="ask")wireAsk();if(ST.tab==="setup")wireSetup();if(ST.tab==="notify")wireNotif();if(ST.tab==="gmail")wireGmail();if(ST.tab==="prep")wirePrep();if(ST.tab==="account")wireAccount()}
 var SUGG=[["Why was I rejected?","Employer notice text only"],["How many applications do I have?","Counts by stage"],["Which resume was used?","File and version, as recorded"],["What skills matched?","Keyword match per job"],["What was my latest application?","Most recent capture"]];
 function msgHtml(m){if(m.me)return'<div class="msg me"><div class="b">'+esc(m.t)+'</div><span class="f">You &middot; '+m.at+'</span></div>';
 var c='';if(m.cites&&m.cites.length){c='<div class="cites"><span class="ct">Sources</span>'+m.cites.map(function(x,i){var lab=x.real?"REAL":"SAMPLE";return'<button class="cite '+(x.real?"r":"s")+'" data-m="'+m.id+'" data-c="'+i+'"><em>'+lab+'</em><b>'+esc(x.title)+'</b><span>'+esc(x.ref||"")+'</span></button>'}).join("")+'</div><div class="snip" id="sn'+m.id+'"></div>'}

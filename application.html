@@ -233,22 +233,22 @@ function render(j,cap,dash){
   var mode=rec(meta.workMode), etype=rec(meta.employmentType), visa=rec(meta.visaSponsorship);
   var NOT_STATED="not stated on the posting, and nothing was recorded for this application";
   var facts=[];
-  facts.push(place?'<span class="f">'+esc(place)+"</span>":'<span class="f dim">place not stated on the posting</span>');
-  facts.push(mode?'<span class="f">'+esc(mode)+"</span>":'<span class="f dim">work mode not stated</span>');
-  facts.push(pay?'<span class="f"><b>'+esc(pay)+"</b></span>":'<span class="f dim">pay not stated</span>');
+  if(place)facts.push('<span class="f">'+esc(place)+"</span>");
+  if(mode)facts.push('<span class="f">'+esc(mode)+"</span>");
+  if(pay)facts.push('<span class="f"><b>'+esc(pay)+"</b></span>");
   if(etype)facts.push('<span class="f">'+esc(etype)+"</span>");
   if(exp)facts.push('<span class="f">'+esc(exp)+" experience</span>");
   if(visa)facts.push('<span class="f dim">visa sponsorship: '+esc(visa)+"</span>");
   var st=String(j.stage||"Applied"),stc=st.toLowerCase();
   var who=cap.filedBy||j.by||"";
-  var h='<div class="mast"><div class="eyebrow"><span>Application record</span>'+(j.real?'<span class="scope real">REAL</span>':'<span class="scope sample">SAMPLE</span>')+(cap.receiptNo||j.receiptNo?'<span>'+esc(cap.receiptNo||j.receiptNo)+"</span>":"")+'</div>'+
+  var h='<div class="mast"><div class="eyebrow"><span>Application record</span>'+(j.real?'':'<span class="scope sample">SAMPLE</span>')+(cap.receiptNo||j.receiptNo?'<span>'+esc(cap.receiptNo||j.receiptNo)+"</span>":"")+'</div>'+
     "<h1>"+(role?esc(role):'<span style="color:var(--ink3)">Application filed, role not captured</span>')+"</h1>"+
     '<p class="co">'+(company?"at <b>"+esc(company)+"</b>":"<b>Company not read from the page</b>")+"</p>"+
     '<div class="facts">'+facts.join("")+'<span class="state '+esc(stc)+'">'+esc(st)+"</span></div></div>";
   h+='<div class="glance">'+
     '<div class="gl"><span>Applied</span><b>'+(fmt(j.date)||"not recorded")+"</b><i>"+(j.date?clock(j.date):"the capture carries no time")+"</i></div>"+
     '<div class="gl"><span>Filed by</span>'+(who?"<b>"+esc(who)+"</b><i>the Y-Axis consultant who submitted it</i>":'<b style="color:var(--ink3);font-weight:600">Not recorded</b><i>the capture did not say who was signed in when it was filed</i>')+"</div>"+
-    '<div class="gl"><span>Time taken</span>'+(dur(cap.durationSeconds)?"<b>"+esc(dur(cap.durationSeconds))+"</b><i>first field touched to submit</i>":'<b style="color:var(--ink3);font-weight:600">Not recorded</b><i>this capture did not measure the form</i>')+"</div>"+
+    (dur(cap.durationSeconds)?'<div class="gl"><span>Time taken</span><b>'+esc(dur(cap.durationSeconds))+"</b><i>first field touched to submit</i></div>":"")+
     '<div class="gl"><span>Resume sent</span>'+(rs.name?'<b style="font-size:13.5px;word-break:break-word">'+esc(rs.name)+"</b><i>"+(rs.version!=null?"version "+esc(String(rs.version))+" · ":"")+(rs.stored?"copy kept":"fingerprint only")+"</i>":'<b style="color:var(--ink3);font-weight:600">'+(j.resume&&j.resume.kind==="built-on-site"?"Built on the site":"None recorded")+"</b><i>"+(j.resume&&j.resume.why?esc(j.resume.why):"the form did not upload a file")+"</i>")+"</div>"+
     "</div>";
   var missing=(j.missing||[]).filter(function(x){
@@ -260,25 +260,23 @@ function render(j,cap,dash){
   if(missing.length)h+='<div class="warn">Some details were not on the page when it was captured: '+esc(missing.join(", "))+". Each one is marked below rather than left blank.</div>";
   var main="",side="";
   // ---- match
-  main+='<section class="card" id="match"><h2>Why this scored what it scored</h2>';
   if(fit.pct!=null){
+  main+='<section class="card" id="match"><h2>Why this scored what it scored</h2>';
     var cls=fit.pct>=70?"hi":(fit.pct>=40?"mid":"lo");
     main+='<div class="score"><div class="ring '+cls+'">'+fit.pct+'%</div><div><div class="lab">Resume match</div><div class="txt">'+(fit.pct===0?"The posting named none of the skills the checker recognises, so there was nothing to compare. That is a fact about the page, not about you.":fit.pct+"% of the skills this posting names appear in the resume that was sent.")+'</div></div></div>';
     main+='<div class="sub2">In the resume</div><div class="chips">'+chipList(fit.matched,"","the posting named no skill the checker recognises")+"</div>";
     main+='<div class="sub2">Named by the job, not in the resume</div><div class="chips">'+chipList(fit.missing,"w","nothing: every named skill was in the resume")+"</div>";
     main+='<p class="small muted" style="margin:0">'+esc(fit.basis||"rules-based keyword match")+(fit.resumeHash?" · scored against resume "+esc(fit.resumeHash):"")+". A keyword match, not a judgement of you.</p>";
-  }else{
-    main+='<p class="lead">No match was scored for this application.</p><div class="row"><div class="k">Why not</div><div class="v">'+(!role?"the page this was captured from never named the role or kept the job description, so there was nothing to compare the resume against":(e.matchNote&&e.matchNote!=="no receipt yet"?esc(e.matchNote):"the job description text was not captured with this application, so there was nothing to compare the resume against"))+"</div></div>";
-  }
   main+="</section>";
+  }   /* no score: the section is left out rather than explaining an absence */
   // ---- the job
   main+='<section class="card" id="job"><h2>The job</h2>';
   main+=row("Role",val(role,"the page that was captured did not name the role"));
   main+=row("Company",val(company,"the page did not name the employer"));
   main+=row("Where",val(place,"the posting did not state a place"));
-  main+=row("Work mode",val(mode,"the posting did not state one, and nothing was recorded for this application"));
-  main+=row("Pay",val(pay,NOT_STATED));
-  main+=row("Experience",val(exp,"the posting did not state a range, and nothing was recorded for this application"));
+  if(mode)main+=row("Work mode",esc(mode));
+  if(pay)main+=row("Pay",esc(pay));
+  if(exp)main+=row("Experience",esc(exp));
   main+=row("Posting",cap.links&&cap.links.posting?'<a href="'+esc(safeUrl(cap.links.posting))+'" target="_blank" rel="noopener">'+esc(cap.links.posting)+"</a>":"not captured");
   if(cap.links&&cap.links.appliedAt)main+=row("Applied at",'<a href="'+esc(safeUrl(cap.links.appliedAt))+'" target="_blank" rel="noopener">'+esc(cap.links.appliedAt)+"</a>");
 
@@ -342,15 +340,15 @@ function render(j,cap,dash){
   main+='<div class="rrow"><div class="k">Company</div>'+(company?'<div class="v">'+esc(company)+"</div>":'<div class="v miss">'+(j.company&&j.company!=="company not read"?"not read from the page: the heading this capture read as the company is the job title, so it is not shown as the employer":"not named on the page")+"</div>")+"</div>";
   main+='<div class="rrow"><div class="k">Filed</div><div class="v">'+(fmt(j.date,1)?esc(fmt(j.date,1))+", "+esc(clock(j.date)):"not recorded")+"</div></div>";
   main+='<div class="rrow"><div class="k">Filed by</div>'+(who?'<div class="v">'+esc(who)+"</div>":'<div class="v miss">not recorded</div>')+"</div>";
-  main+='<div class="rrow"><div class="k">Time taken</div>'+(dur(cap.durationSeconds)?'<div class="v">'+esc(dur(cap.durationSeconds))+"</div>":'<div class="v miss">not measured on this capture</div>')+"</div>";
+  /* a receipt lists what is on the record: a row with nothing in it is left out rather than printed as "not recorded" */
+  if(dur(cap.durationSeconds))main+='<div class="rrow"><div class="k">Time taken</div><div class="v">'+esc(dur(cap.durationSeconds))+"</div></div>";
   main+='<div class="rrow"><div class="k">Site</div><div class="v">'+esc(e.site||"—")+"</div></div>";
   main+='<div class="rrow"><div class="k">Resume</div>'+(rs.name?'<div class="v">'+esc(rs.name)+(rs.sha256?'<br><span class="mono" style="font-size:10.5px">'+esc(rs.sha256)+"</span>":"")+"</div>":'<div class="v miss">no file attached</div>')+"</div>";
-  main+='<div class="rrow"><div class="k">Match</div>'+(
-    fit.pct==null?'<div class="v miss">not scored: the page did not name the role, so there were no named skills to compare the resume with</div>':
+  if(fit.pct!=null)main+='<div class="rrow"><div class="k">Match</div>'+(
     fit.pct===0?'<div class="v">0% of the named skills. The posting named none of the skills the checker recognises, so there was nothing to compare: this is a fact about the page, not about you.</div>':
     '<div class="v">'+fit.pct+"% of the posting's named skills appear in the resume that was sent</div>")+"</div>";
   main+='<div class="rrow"><div class="k">Confirmed by</div><div class="v">'+esc(evidenceFor(cap,e))+"</div></div>";
-  main+='<div class="rrow"><div class="k">Review date</div>'+(cap.nextStep&&cap.nextStep.line?'<div class="v">'+esc(followUpText(cap.nextStep.line))+"</div>":'<div class="v miss">not recorded</div>')+"</div>";
+  if(cap.nextStep&&cap.nextStep.line)main+='<div class="rrow"><div class="k">Review date</div><div class="v">'+esc(followUpText(cap.nextStep.line))+"</div></div>";
   var filled=cap.filled||[];
   main+='<div class="rsec">What was submitted'+(filled.length?' &middot; '+filled.length+(filled.length===1?" answer":" answers"):'')+'</div>';
   if(!filled.length && cap.submittedLine)main+='<p class="small muted" style="margin:6px 0 0">'+esc(cap.submittedLine)+'</p>';
@@ -399,7 +397,7 @@ function render(j,cap,dash){
     (rs.stored?'<a class="btn ghost" href="'+esc(safeUrl(dlResume))+'">Download the resume sent</a>':"")+
     '<a class="btn ghost" href="/dashboard.html">Back to my applications</a></div>'+
     '<p class="small muted" style="margin:12px 0 0">Nothing on this page is typed in by hand: it is the record the extension filed at submit, plus what your consultant logged after it.</p></section>';
-  side+='<section class="card jump"><h2>On this page</h2><a href="#match">Why this scored what it scored</a><a href="#job">The job</a><a href="#resume">The resume that went out</a><a href="#proof">The proof</a><a href="#receipt">The receipt</a><a href="#timeline">What has happened</a><a href="#next">What happens next</a></section>';
+  side+='<section class="card jump"><h2>On this page</h2>'+(fit.pct!=null?'<a href="#match">Why this scored what it scored</a>':'')+'<a href="#job">The job</a><a href="#resume">The resume that went out</a><a href="#proof">The proof</a><a href="#receipt">The receipt</a><a href="#timeline">What has happened</a><a href="#next">What happens next</a></section>';
   root.innerHTML=h+'<div class="cols"><div>'+main+'</div><aside class="side">'+side+"</aside></div>";
   [["dlpdf"],["dlpdf2"]].forEach(function(x){var b=document.getElementById(x[0]);if(b)b.onclick=function(){downloadPdf(b);};});
   /* the resume on file today, when the copy that went out was never kept: opened in a tab, from the same
