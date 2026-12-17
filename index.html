@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Overview · Y-Axis Client Status</title>
+<link rel="stylesheet" href="assets/fonts.css"><link rel="stylesheet" href="assets/mulish.css"><link rel="stylesheet" href="assets/premium.css"><link rel="icon" href="assets/yaxis-logo.png">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body data-page="home" data-shell="app">
+<div class="ribbon">Y-Axis Client Status <span>Demo build</span> &nbsp;/&nbsp; <b>Every item is labelled SAMPLE or REAL</b></div>
+<div class="app">
+<aside class="side" id="nav"></aside>
+<main class="main">
+<div class="pagehead"><div>
+  <p class="crumb">Product / Overview</p>
+  <h1>Clients should see their job search happen, not wait for news of it.</h1>
+  <p class="sub">A client pays for effort and then cannot see it. This captures proof at the moment of applying, reads the replies, and tells the client the facts through a consultant.</p>
+</div></div>
+
+<p class="kicker">The loop</p>
+<div class="numlist">
+  <div class="num-row"><span class="no">1</span><div class="tx"><h3>Profile</h3><p>One saved profile and resume per client, with consent. The agent reads it as context. <a href="profile.html">Client Profile</a></p></div></div>
+  <div class="num-row"><span class="no">2</span><div class="tx"><h3>Capture</h3><p>A Chrome extension saves the confirmation screenshot, page address, time and the visible form values when a marketer applies. It never reads passwords or cookies. <a href="receipts.html">Proof Library</a></p></div></div>
+  <div class="num-row"><span class="no">3</span><div class="tx"><h3>Receipt and match</h3><p>The agent matches the job description to the client's resume and writes the receipt and the client message. <a href="receipts.html">Proof Library</a></p></div></div>
+  <div class="num-row"><span class="no">4</span><div class="tx"><h3>Replies</h3><p>Rejections go out as facts, labelled guesses and a plan. Interview replies get next steps and sourced questions. A consultant approves both. <a href="replies.html">Replies Inbox</a></p></div></div>
+  <div class="num-row"><span class="no">5</span><div class="tx"><h3>Stall flag</h3><p>Plain rules flag a client with no movement. <a href="agent.html">Stall Flag</a> and <a href="ops.html">Consultant View</a></p></div></div>
+  <div class="num-row"><span class="no">6</span><div class="tx"><h3>Client chat</h3><p>What the client sees, only after approval. <a href="chat.html">Client Chat</a> (mock-up; WhatsApp is the planned channel)</p></div></div>
+</div>
+<p class="small muted mono" style="margin-top:18px;">Principle: AI drafts, a consultant reviews. AI never decides. Where the record has no data, the agent says so.</p>
+
+<p class="kicker" style="margin-top:26px;">How the pieces connect</p>
+<div class="numlist">
+  <div class="num-row"><span class="no">A</span><div class="tx"><h3>The extension is its own piece</h3><p>It runs in the consultant's Chrome and watches the careers page being filled. On install, the consultant picks (in production: signs in with a token, so the server knows which consultancy it talks for) and chooses the active client in the popup. That choice is shown on every page as a pill, and on the toolbar icon as the client's initials.</p></div></div>
+  <div class="num-row"><span class="no">B</span><div class="tx"><h3>Captures go to one backend</h3><p>When an application is submitted, the extension POSTs the proof (screenshot, page address, visible answers) to the local server's API, <span class="mono">POST /api/capture</span>. The server checks the screenshot actually came out; if it did not, it stores the page link instead and says so on the proof.</p></div></div>
+  <div class="num-row"><span class="no">C</span><div class="tx"><h3>One store, tagged by client</h3><p>Everything lands in one place (<span class="mono">data/</span> files on this computer in the concept; one database in production). Every record carries its <span class="mono">clientId</span>. Nothing is per-browser or per-machine.</p></div></div>
+  <div class="num-row"><span class="no">D</span><div class="tx"><h3>The client page reads only its own slice</h3><p>The client signs in with the credentials the consultant set. The portal asks the server for <span class="mono">/api/captures?client=&lt;their id&gt;</span> only, and the on-page assistant answers only from that same slice. A client never sees another client's record.</p></div></div>
+  <div class="num-row"><span class="no">E</span><div class="tx"><h3>Gmail, when connected <span class="tag warn">DESIGN ONLY - NOT BUILT</span></h3><p>The consultancy connects its mailbox with Gmail sign-in (OAuth consent screen, read-only scope). The agent then reads threads about applications itself - interview invites, rejections - matches them to the job by company and role, and files them on the client's record instead of the consultant logging them by hand. The client's page shows them per job. Sending still goes through consultant approval.</p></div></div>
+</div>
+<div class="wrap" id="footer" style="max-width:none; padding:0;"></div>
+</main>
+</div>
+<script src="assets/data.js"></script>
+<script src="assets/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html><head><meta charset="UTF-8"><title>Self-test - Y-Axis Application Capture</title>
+<style>
+body{font:14px/1.5 system-ui,sans-serif;max-width:640px;margin:32px auto;color:#12261b;padding:0 16px}
+h1{font-size:20px} .row{display:flex;gap:10px;align-items:baseline;padding:9px 4px;border-bottom:1px solid #e4eadf}
+.b{font:700 10px ui-monospace,monospace;letter-spacing:.1em;padding:3px 9px;border-radius:999px;color:#fff;flex:0 0 auto}
+.ok{background:#1c7a4d}.bad{background:#b3261e}.d{color:#5c7264;font-size:12.5px}
+button{margin:14px 0;padding:10px 22px;border:0;border-radius:999px;background:#1c7a4d;color:#fff;font-weight:600;cursor:pointer}
+pre{background:#f3f1ea;border:1px solid #e4eadf;border-radius:10px;padding:12px;font-size:11.5px;white-space:pre-wrap;max-height:260px;overflow:auto}
+h2{font-size:14px;margin:24px 0 6px} ol{color:#3d4f42;font-size:13.5px}
+</style></head>
+<body>
+<h1>Self-test</h1>
+<p>Run this after installing. Every row should be green. If one is red, screenshot this page.</p>
+<div id="rows"></div>
+<button id="run">Run again</button>
+<h2>Test it on a real posting</h2>
+<ol>
+<li>Open any real job page (a company careers page, or a LinkedIn job). The pill "Filing for &lt;your client&gt;" should appear bottom right.</li>
+<li>Apply as you normally would. On the confirmation page a toast should say the proof saved itself.</li>
+<li>Or press Alt+Shift+C on the confirmation page to capture by hand.</li>
+<li>Open the popup: the capture appears under Last captures. It is in the Proof Library on the studio.</li>
+</ol>
+<h2>Error log (latest first)</h2>
+<pre id="log">loading...</pre>
+<script src="selftest.js"></script>
+</body></html>

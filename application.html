@@ -1,0 +1,415 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Application · Y-Axis</title>
+<link rel="icon" href="assets/yaxis-logo.png">
+<link rel="stylesheet" href="assets/geist.css"><link rel="stylesheet" href="assets/mulish.css"><link rel="stylesheet" href="assets/premium.css">
+<style>
+:root{
+  --bg:#f8f9fa;--panel:#fff;--ink:#212529;--ink2:#6a6a64;--ink3:#9a9a93;--line:#e8e8e4;--line2:#f0f0ec;
+  --brand:#E53F25;--brand2:#c8321a;--brandsoft:#fdeeea;--ok:#1c7a4d;--oksoft:#e8f3ed;--amber:#a8650a;--ambersoft:#fbf2e2;
+  --sans:"Mulish","Muli",system-ui,sans-serif;--mono:"Geist Mono",ui-monospace,Consolas,monospace;
+}
+*{box-sizing:border-box}html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:14.5px/1.55 var(--sans);-webkit-font-smoothing:antialiased}
+a{color:var(--brand2);text-underline-offset:3px}
+.mono{font-family:var(--mono)}.muted{color:var(--ink2)}.small{font-size:12.5px}
+.top{background:#fff;border-bottom:1px solid var(--line)}
+.topin{max-width:1060px;margin:0 auto;padding:14px 26px;display:flex;align-items:center;gap:16px}
+.topin img{height:26px;width:auto}
+.topin .back{color:var(--ink2);text-decoration:none;font-size:13.5px}
+.topin .back:hover{color:var(--ink)}
+.topin .who{margin-left:auto;color:var(--ink3);font:400 11.5px var(--mono)}
+.wrap{max-width:1060px;margin:0 auto;padding:26px 26px 90px}
+.load{padding:60px 0;color:var(--ink3)}
+.sk{background:linear-gradient(90deg,var(--line2) 25%,#f7f7f4 37%,var(--line2) 63%);background-size:400% 100%;animation:sh 1.4s ease infinite;border-radius:6px}
+@keyframes sh{0%{background-position:100% 0}100%{background-position:0 0}}
+.sk.h{height:30px;width:56%;margin-bottom:12px}.sk.p{height:14px;width:38%}.sk.b{height:120px;margin-top:22px}
+.mast{padding:6px 0 22px;border-bottom:1px solid var(--line);margin-bottom:26px}
+.eyebrow{display:flex;align-items:center;gap:10px;font:500 10.5px var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--ink3);margin-bottom:12px}
+h1{font-size:30px;line-height:1.16;font-weight:800;letter-spacing:-.028em;margin:0 0 6px;max-width:760px}
+.co{font-size:16px;color:var(--ink2);margin:0 0 14px}
+.co b{color:var(--ink);font-weight:600}
+.facts{display:flex;flex-wrap:wrap;gap:8px}
+.f{font-size:12.5px;border:1px solid var(--line);background:#fff;border-radius:6px;padding:4px 9px;color:var(--ink)}
+.f.dim{color:var(--ink3);border-style:dashed}
+.f b{font-weight:600}
+.state{font:600 11px var(--mono);letter-spacing:.06em;text-transform:uppercase;border:1px solid var(--line);border-radius:4px;padding:3px 8px;background:#fff;color:var(--ink2)}
+.state.applied{color:#2b5b8a;border-color:#cfdcea;background:#f4f8fc}
+.state.rejected{color:#b3362a;border-color:#ecd3ce;background:#fdf3f1}
+.state.interview,.state.offer{color:var(--ok);border-color:#c7e0d3;background:var(--oksoft)}
+.scope{font:500 10px var(--mono);letter-spacing:.06em;padding:2px 6px;border-radius:4px;border:1px solid}
+.scope.real{color:var(--ok);border-color:#bfdccd;background:var(--oksoft)}
+.scope.sample{color:var(--amber);border-color:#ecd5a9;background:var(--ambersoft)}
+.glance{display:grid;grid-template-columns:repeat(4,1fr);border:1px solid var(--line);border-radius:10px;background:#fff;margin-bottom:26px;overflow:hidden}
+.gl{padding:16px 18px;border-right:1px solid var(--line)}
+.gl:last-child{border-right:0}
+.gl span{display:block;font:500 10.5px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--ink3);margin-bottom:7px}
+.gl b{display:block;font-size:16px;font-weight:700;letter-spacing:-.01em;line-height:1.3}
+.gl i{display:block;font-style:normal;font-size:12px;color:var(--ink3);margin-top:4px;line-height:1.4}
+.cols{display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:26px;align-items:start}
+section.card{background:#fff;border:1px solid var(--line);border-radius:10px;padding:22px 24px;margin-bottom:18px}
+section.card>h2{font-size:12px;font-weight:600;letter-spacing:.09em;text-transform:uppercase;color:var(--ink3);margin:0 0 16px}
+section.card h3{font-size:15px;font-weight:700;margin:0 0 4px;letter-spacing:-.01em}
+.lead{font-size:14px;color:var(--ink2);margin:0 0 14px}
+.row{display:flex;gap:12px;align-items:baseline;justify-content:space-between;padding:10px 0;border-top:1px solid var(--line2)}
+.row:first-of-type{border-top:0}
+.row .k{color:var(--ink2);font-size:13px;flex:none;min-width:132px}
+.row .v{flex:1;min-width:0;overflow-wrap:anywhere;text-align:right;font-size:13.5px}
+.row .v.miss{color:var(--ink3);text-align:right;font-size:12.5px;font-style:italic}
+.why{font-size:11.5px;color:var(--ink3);display:block;margin-top:2px;font-style:normal}
+.score{display:flex;align-items:center;gap:18px;margin-bottom:16px}
+.ring{width:74px;height:74px;border-radius:50%;flex:none;display:grid;place-items:center;font:800 23px var(--sans);letter-spacing:-.03em;border:3px solid var(--line);color:var(--ink2);background:#fcfcfb}
+.ring.hi{border-color:#9ecdb0;color:var(--ok);background:#f5fbf7}
+.ring.mid{border-color:#e3cf9b;color:var(--amber);background:#fdfaef}
+.ring.lo{border-color:#e2ddd2;color:var(--ink2)}
+.score .lab{font:500 10.5px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--ink3);margin-bottom:3px}
+.score .txt{font-size:13px;color:var(--ink2)}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 14px}
+.chip{font:400 12px var(--mono);padding:3px 8px;border-radius:5px;background:var(--oksoft);color:var(--ok);border:1px solid #d7e9df}
+.chip.w{background:var(--ambersoft);color:var(--amber);border-color:#eeddba}
+.chip.none{background:#fbfbf9;color:var(--ink3);border-color:var(--line)}
+.sub2{font:500 10.5px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--ink3);margin:14px 0 7px}
+.shotmiss{border:1px dashed var(--line);border-radius:8px;padding:22px 20px;background:#fbfbf9;color:var(--ink2);font-size:13px}
+.shotmiss b{display:block;color:var(--ink);font-size:14px;margin-bottom:4px}
+.proofimg{width:100%;border:1px solid var(--line);border-radius:8px;display:block;background:#fbfbf9}
+.shotwrap{position:relative}
+.shotnote{font-size:12px;color:var(--ink3);margin-top:8px}
+.tl{position:relative;padding-left:2px}
+.tle{display:flex;gap:12px;padding-bottom:15px;position:relative}
+.tle:not(:last-child):before{content:"";position:absolute;left:4px;top:13px;bottom:0;width:1px;background:var(--line)}
+.tle i{width:9px;height:9px;border-radius:50%;margin-top:5px;flex:none;background:var(--ink3)}
+.tle b{display:block;font-weight:600;font-size:13.5px}
+.tle span{font-size:12.5px;color:var(--ink2)}
+.receipt{border:1px solid var(--ink);border-radius:10px;background:#fff;overflow:hidden}
+.rh{background:var(--ink);color:#fff;padding:14px 18px;display:flex;align-items:baseline;gap:10px}
+.rh b{font:700 11.5px var(--mono);letter-spacing:.14em;text-transform:uppercase}
+.rh span{margin-left:auto;font:500 11px var(--mono);color:#cfcfc8;letter-spacing:.04em}
+.rb{padding:16px 18px}
+.rrow{display:flex;gap:12px;padding:7px 0;border-bottom:1px dotted var(--line);font-size:12.5px}
+.rrow:last-child{border-bottom:0}
+.rrow .k{color:var(--ink2);flex:none;width:112px}
+.rrow .v{flex:1;min-width:0;overflow-wrap:anywhere}
+.rrow .v.miss{color:var(--ink3);font-style:italic}
+.rsec{font:600 12px var(--sans);letter-spacing:0;text-transform:none;color:var(--ink3);margin:14px 0 4px}
+.rtable{width:100%;border-collapse:collapse;font-size:12.5px}
+.rtable th{text-align:left;font-weight:500;color:var(--ink2);padding:5px 0;border-bottom:1px solid var(--line2);width:42%}
+.rtable td{padding:5px 0;border-bottom:1px solid var(--line2);overflow-wrap:anywhere}
+.ract{display:flex;gap:8px;flex-wrap:wrap;padding:14px 18px;border-top:1px solid var(--line);background:#fcfcfb}
+.btn{display:inline-flex;align-items:center;gap:7px;background:var(--ink);color:#fff;border:1px solid var(--ink);border-radius:7px;padding:8px 13px;font:500 13px var(--sans);cursor:pointer;text-decoration:none}
+.btn:hover{background:#000}
+.btn.ghost{background:#fff;color:var(--ink);border-color:var(--line)}
+.btn.ghost:hover{background:#f6f6f3}
+.btn[disabled]{opacity:.55;cursor:default}
+.side .card{padding:18px 18px}
+.side h2{font-size:12px;font-weight:600;letter-spacing:.09em;text-transform:uppercase;color:var(--ink3);margin:0 0 12px}
+.jump a{display:block;font-size:13px;color:var(--ink2);text-decoration:none;padding:6px 0;border-top:1px solid var(--line2)}
+.jump a:first-of-type{border-top:0}
+.jump a:hover{color:var(--ink)}
+.jd{font-size:13px;color:var(--ink2);white-space:pre-wrap;max-height:230px;overflow:auto;border-top:1px solid var(--line2);padding-top:12px;margin-top:4px}
+details summary{cursor:pointer;font-size:12.5px;color:var(--brand2);font-weight:500;outline:none}
+.mail{border-top:1px solid var(--line2);padding:12px 0}
+.mail:first-of-type{border-top:0;padding-top:0}
+.mail b{display:block;font-size:13.5px;font-weight:600}
+.mail .mm{font:400 11.5px var(--mono);color:var(--ink3);margin:2px 0 6px}
+.mail p{margin:0;font-size:13px;color:var(--ink2);white-space:pre-wrap}
+.empty{border:1px dashed var(--line);border-radius:10px;padding:26px;text-align:center;color:var(--ink2);background:#fff}
+.empty b{display:block;color:var(--ink);margin-bottom:6px;font-size:15px}
+.warn{background:#fbfbf9;border:1px solid var(--line);border-left:3px solid var(--ink3);border-radius:6px;padding:10px 13px;font-size:12.5px;color:var(--ink2);margin-bottom:16px}
+@media(max-width:940px){.cols{grid-template-columns:1fr}.glance{grid-template-columns:1fr 1fr}.gl{border-bottom:1px solid var(--line)}.gl:nth-child(2n){border-right:0}h1{font-size:24px}}
+</style></head><body>
+<div class="top"><div class="topin">
+  <a href="/dashboard.html"><img src="assets/yaxis-logo.png" alt="Y-Axis"></a>
+  <a class="back" href="/dashboard.html">&larr; My applications</a>
+  <span class="who" id="who"></span>
+</div></div>
+<div class="wrap" id="root"><div class="load"><div class="sk h"></div><div class="sk p"></div><div class="sk b"></div></div></div>
+<script>
+function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c];});}
+function tok(){try{return localStorage.getItem("jssTok")||sessionStorage.getItem("jssTok")||"";}catch(e){return "";}}
+function role(){try{return localStorage.getItem("jssRole")||sessionStorage.getItem("jssRole")||"";}catch(e){return "";}}
+function api(p){var t=tok();return fetch(p,{cache:"no-store",headers:t?{Authorization:"Bearer "+t}:{}}).then(function(r){
+  /* a restarting server answers with an HTML page, not JSON: say so in words instead of leaking a parse error */
+  var ct=(r.headers.get("content-type")||"");
+  if(ct.indexOf("json")<0)return {s:r.status,j:{error:"The service is restarting. Give it a few seconds and open this page again."},html:true};
+  return r.json().then(function(j){return {s:r.status,j:j};});});}
+function fmt(d,long){if(!d)return "";var x=new Date(d);if(isNaN(x.getTime()))return "";return x.toLocaleDateString("en-IN",{day:"numeric",month:long?"long":"short",year:"numeric",timeZone:"Asia/Kolkata"});}
+function clock(d){var x=new Date(d);if(isNaN(x.getTime()))return "";return x.toLocaleTimeString("en-IN",{hour:"2-digit",minute:"2-digit",timeZone:"Asia/Kolkata"})+" IST";}
+function dur(s){var n=Number(s);if(!isFinite(n)||n<=0)return "";var m=Math.floor(n/60),r=Math.round(n%60);return m?(m+" min "+r+" s"):(r+" s");}
+function cleanPlace(v){var parts=String(v||"").split(",").map(function(x){return x.trim();}).filter(Boolean),out=[],seen={};parts.forEach(function(x){var k=x.toLowerCase().replace(/\s*\([^)]*\)/g,"").trim();if(seen[k])return;seen[k]=1;out.push(x);});return out.join(", ");}
+function nv(why){return '<span class="v miss">not recorded<span class="why">'+esc(why)+'</span></span>';}
+function row(k,v){return '<div class="row"><div class="k">'+esc(k)+'</div>'+(typeof v==="string"&&v.indexOf("<span")===0?v:'<div class="v">'+v+'</div>')+"</div>";}
+function val(v,why){return (v&&String(v).trim())?esc(v):nv(why);}
+function chipList(a,cls,empty){if(!a||!a.length)return '<span class="chip none">'+esc(empty)+'</span>';return a.map(function(x){return '<span class="chip '+(cls||"")+'">'+esc(x)+"</span>";}).join("");}
+var ID=new URLSearchParams(location.search).get("id")||"";
+var root=document.getElementById("root");
+function fail(title,body){root.innerHTML='<div class="empty"><b>'+esc(title)+"</b>"+body+'</div>';}
+if(!ID){fail("No application was named","<p>This page shows one application. Open it from <a href=\"/dashboard.html\">your applications</a>.</p>");}
+else if(!tok()){fail("Please sign in first","<p>Your session has ended. <a href=\"/dashboard.html?next="+encodeURIComponent("/application.html?id="+ID)+"\">Sign in</a> and this application will open again.</p>");}
+else{
+  document.getElementById("who").textContent="";
+  var ROLE="";try{ROLE=localStorage.getItem("jssRole")||""}catch(e){}
+  if(ROLE==="staff"){
+    /* staff open any client's record from its URL, read-only, with the client's name on the page so it is obvious
+       whose record is being read. The client's own path below is unchanged. */
+    Promise.all([api("/api/p/staff/record?id="+encodeURIComponent(ID)),api("/api/p/capture?id="+encodeURIComponent(ID))]).then(function(res){
+      var rec=res[0].j||{},cap=res[1].j||{};
+      if(res[0].s===401){fail("Please sign in first",'<p><a href="/dashboard.html?next='+encodeURIComponent("/application.html?id="+ID)+'">Sign in</a> as staff to read this record.</p>');return;}
+      if(res[0].s!==200||!rec.client){fail("That record could not be opened",'<p>'+esc(rec.error||"The server did not return the record.")+'</p><p><a href="/dashboard.html">Back to the dashboard</a></p>');return;}
+      if(!rec.job){fail("This capture is not one of "+rec.client.name+"'s applications",'<p>'+esc(rec.why||"")+'</p><p><a href="/capture.html?id='+encodeURIComponent(ID)+'">Open the capture itself</a></p>');return;}
+      render(rec.job,cap,rec.dashboard||{});
+      staffBanner(rec.client.name||rec.client.id);
+    }).catch(function(e){fail("This page could not load",'<p class="small">'+esc(e&&e.message||"the server did not answer")+'</p>');});
+  } else {
+  Promise.all([api("/api/p/me/dashboard"),api("/api/p/capture?id="+encodeURIComponent(ID))]).then(function(res){
+    var dash=res[0].j||{},cap=res[1].j||{};
+    if(res[0].s===401||res[1].s===401){fail("Please sign in first",'<p><a href="/dashboard.html">Sign in</a> to see this application.</p>');return;}
+    var jobs=(dash.jobs||[]);
+    var j=jobs.filter(function(x){return x.id===ID;})[0];
+    if(!j){fail("That application is not on your record",'<p>Nothing under that reference is filed for you. It may belong to another client, or it may have been removed by your consultant.</p><p><a href="/dashboard.html">Back to my applications</a></p>');return;}
+    if(cap.capture&&cap.capture.clientId&&cap.capture.clientId!==(dash.client||{}).id){fail("That application is not on your record","<p>It belongs to another client.</p>");return;}
+    render(j,cap,dash);
+  }).catch(function(e){fail("This page could not load",'<p class="small">'+esc(e&&e.message||"the server did not answer")+'</p><p><a href="/dashboard.html">Back to my applications</a></p>');});
+  }
+}
+
+function staffBanner(name){
+  var d=document.createElement("div");
+  d.className="box";
+  d.style.cssText="margin:0 0 14px;background:#fdf8ea;border:1px solid #e6d3a3";
+  d.innerHTML='<b>Read-only staff view</b> <span class="muted">\u00b7 this is '+esc(name)+'\u2019s record. Nothing on this page changes it.</span>';
+  root.insertBefore(d,root.firstChild);
+}
+function companyLooksLikeRole(co,roleKnown){
+  /* A capture whose role was never read sometimes lands the job's heading in the company field ("Associate Engineer",
+     "Product Operations Intern"). Printing that as the employer states something false, so it is withheld and the page
+     says the employer was not read. Only fires when the role is unknown and the words are role words, and never when
+     the string looks like a registered company. */
+  if(roleKnown)return false;
+  var s=String(co||"").trim();
+  if(!s)return false;
+  if(/\b(ltd|limited|pvt|private|inc|llp|corp|corporation|gmbh|plc|technologies|technology|solutions|services|systems|group|consulting|labs|software|infotech)\b/i.test(s))return false;
+  return /\b(engineer|engineering|manager|management|analyst|developer|designer|intern|internship|lead|consultant|specialist|executive|officer|architect|scientist|director|associate|coordinator|administrator|technician|supervisor|head)\b/i.test(s);
+}
+
+function evidenceFor(cap,e){
+  var raw=String((cap&&cap.evidence)||(e&&e.evidence)||"").trim();
+  var hadShot=!!(cap&&cap.shotUrl);
+  var saidPending=/screenshot pending/i.test(raw);
+  /* the part that is about the submit itself, without the promise */
+  /* everything from "screenshot pending" on is the extension's internal note, and it can contain more than one
+     clause, so the line is cut there rather than pattern-matched clause by clause */
+  var core=raw.split(/;?\s*screenshot pending/i)[0].trim().replace(/[;,\s]+$/,"");
+  if(saidPending&&!hadShot){
+    core=(core||"The submit was seen")+".";
+  }else if(!hadShot&&!core){
+    core="No screenshot was captured for this application, and no evidence line was recorded with it.";
+  }
+  return core;
+}
+function followUpText(t){
+  /* "if the employer has not replied by 23 Dec 2026 we follow up on this application" reads as an automated action.
+     What is true: that date is when the application comes up for review, and the consultant decides then. */
+  var s=String(t||"");
+  if(!s)return "Nothing is scheduled on this application yet.";
+  return s.replace(/\bwe follow up on this application\b/i,"it comes up for review, and your consultant decides then whether to follow up")
+          .replace(/\bwe follow up\b/i,"it comes up for review");
+}
+function render(j,cap,dash){
+  var e=j.effort||{},sf=j.sf||{},fit=cap.fit||{},rs=cap.resumeSent||{},rf=cap.resumeFiles||{},ev=j.events||[];
+  var role=j.titleKnown&&j.title?j.title:"";
+  var company=(j.company&&j.company!=="company not read"&&!(j.title&&String(j.company).trim().toLowerCase()===String(j.title).trim().toLowerCase())&&!(j.location&&String(j.company).trim().toLowerCase()===String(j.location).trim().toLowerCase())&&!((sf.city||"").trim()&&String(j.company).trim().toLowerCase()===String(sf.city).trim().toLowerCase())&&!companyLooksLikeRole(j.company,!!(j.titleKnown&&j.title))&&!/^[a-z0-9-]+(\.[a-z0-9-]+)+$/i.test(String(j.company||""))&&!/^www\./i.test(String(j.company||"")))?j.company:"";
+  var cid=(dash.client||{}).id||"";
+  var dlResume=cid?("/api/resume/"+encodeURIComponent(j.id)+"?client="+encodeURIComponent(cid)):"";
+  var meta=(cap.capture||{}).meta||{};
+  var rec=function(v){return (v&&String(v).trim())?String(v).trim():"";};   // only what this capture itself recorded
+  var placeRaw=cleanPlace(rec(meta.location)||j.location||"");
+  /* the heading of the job, the site's host or the company name is not a place */
+  var place=(placeRaw&&!/^[a-z0-9-]+(\.[a-z0-9-]+)+$/i.test(placeRaw)&&!/^www\./i.test(placeRaw)
+    &&!(role&&(placeRaw.toLowerCase()===role.toLowerCase()||role.toLowerCase().indexOf(placeRaw.toLowerCase())>=0||placeRaw.toLowerCase().indexOf(role.toLowerCase())>=0))
+    &&placeRaw.split(/\s+/).length<=5&&placeRaw.length<=42)?placeRaw:"";
+  var pay=rec(meta.salary);
+  var exp=rec(meta.experienceAsked)||rec(meta.experience);
+  var mode=rec(meta.workMode), etype=rec(meta.employmentType), visa=rec(meta.visaSponsorship);
+  var NOT_STATED="not stated on the posting, and nothing was recorded for this application";
+  var facts=[];
+  facts.push(place?'<span class="f">'+esc(place)+"</span>":'<span class="f dim">place not stated on the posting</span>');
+  facts.push(mode?'<span class="f">'+esc(mode)+"</span>":'<span class="f dim">work mode not stated</span>');
+  facts.push(pay?'<span class="f"><b>'+esc(pay)+"</b></span>":'<span class="f dim">pay not stated</span>');
+  if(etype)facts.push('<span class="f">'+esc(etype)+"</span>");
+  if(exp)facts.push('<span class="f">'+esc(exp)+" experience</span>");
+  if(visa)facts.push('<span class="f dim">visa sponsorship: '+esc(visa)+"</span>");
+  var st=String(j.stage||"Applied"),stc=st.toLowerCase();
+  var who=cap.filedBy||j.by||"";
+  var h='<div class="mast"><div class="eyebrow"><span>Application record</span>'+(j.real?'<span class="scope real">REAL</span>':'<span class="scope sample">SAMPLE</span>')+(cap.receiptNo||j.receiptNo?'<span>'+esc(cap.receiptNo||j.receiptNo)+"</span>":"")+'</div>'+
+    "<h1>"+(role?esc(role):'<span style="color:var(--ink3)">Application filed, role not captured</span>')+"</h1>"+
+    '<p class="co">'+(company?"at <b>"+esc(company)+"</b>":"<b>Company not read from the page</b>")+"</p>"+
+    '<div class="facts">'+facts.join("")+'<span class="state '+esc(stc)+'">'+esc(st)+"</span></div></div>";
+  h+='<div class="glance">'+
+    '<div class="gl"><span>Applied</span><b>'+(fmt(j.date)||"not recorded")+"</b><i>"+(j.date?clock(j.date):"the capture carries no time")+"</i></div>"+
+    '<div class="gl"><span>Filed by</span>'+(who?"<b>"+esc(who)+"</b><i>the Y-Axis consultant who submitted it</i>":'<b style="color:var(--ink3);font-weight:600">Not recorded</b><i>the capture did not say who was signed in when it was filed</i>')+"</div>"+
+    '<div class="gl"><span>Time taken</span>'+(dur(cap.durationSeconds)?"<b>"+esc(dur(cap.durationSeconds))+"</b><i>first field touched to submit</i>":'<b style="color:var(--ink3);font-weight:600">Not recorded</b><i>this capture did not measure the form</i>')+"</div>"+
+    '<div class="gl"><span>Resume sent</span>'+(rs.name?'<b style="font-size:13.5px;word-break:break-word">'+esc(rs.name)+"</b><i>"+(rs.version!=null?"version "+esc(String(rs.version))+" · ":"")+(rs.stored?"copy kept":"fingerprint only")+"</i>":'<b style="color:var(--ink3);font-weight:600">'+(j.resume&&j.resume.kind==="built-on-site"?"Built on the site":"None recorded")+"</b><i>"+(j.resume&&j.resume.why?esc(j.resume.why):"the form did not upload a file")+"</i>")+"</div>"+
+    "</div>";
+  var missing=(j.missing||[]).filter(function(x){
+    var t=String(x||"").toLowerCase();
+    if(t==="receipt"&&(cap.receiptNo||j.receiptNo))return false;      /* a receipt exists: it is not missing */
+    if(t==="screenshot"&&cap.shotUrl)return false;                    /* a screenshot is on the record */
+    return true;
+  });
+  if(missing.length)h+='<div class="warn">Some details were not on the page when it was captured: '+esc(missing.join(", "))+". Each one is marked below rather than left blank.</div>";
+  var main="",side="";
+  // ---- match
+  main+='<section class="card" id="match"><h2>Why this scored what it scored</h2>';
+  if(fit.pct!=null){
+    var cls=fit.pct>=70?"hi":(fit.pct>=40?"mid":"lo");
+    main+='<div class="score"><div class="ring '+cls+'">'+fit.pct+'%</div><div><div class="lab">Resume match</div><div class="txt">'+(fit.pct===0?"The posting named none of the skills the checker recognises, so there was nothing to compare. That is a fact about the page, not about you.":fit.pct+"% of the skills this posting names appear in the resume that was sent.")+'</div></div></div>';
+    main+='<div class="sub2">In the resume</div><div class="chips">'+chipList(fit.matched,"","the posting named no skill the checker recognises")+"</div>";
+    main+='<div class="sub2">Named by the job, not in the resume</div><div class="chips">'+chipList(fit.missing,"w","nothing: every named skill was in the resume")+"</div>";
+    main+='<p class="small muted" style="margin:0">'+esc(fit.basis||"rules-based keyword match")+(fit.resumeHash?" · scored against resume "+esc(fit.resumeHash):"")+". A keyword match, not a judgement of you.</p>";
+  }else{
+    main+='<p class="lead">No match was scored for this application.</p><div class="row"><div class="k">Why not</div><div class="v">'+(!role?"the page this was captured from never named the role or kept the job description, so there was nothing to compare the resume against":(e.matchNote&&e.matchNote!=="no receipt yet"?esc(e.matchNote):"the job description text was not captured with this application, so there was nothing to compare the resume against"))+"</div></div>";
+  }
+  main+="</section>";
+  // ---- the job
+  main+='<section class="card" id="job"><h2>The job</h2>';
+  main+=row("Role",val(role,"the page that was captured did not name the role"));
+  main+=row("Company",val(company,"the page did not name the employer"));
+  main+=row("Where",val(place,"the posting did not state a place"));
+  main+=row("Work mode",val(mode,"the posting did not state one, and nothing was recorded for this application"));
+  main+=row("Pay",val(pay,NOT_STATED));
+  main+=row("Experience",val(exp,"the posting did not state a range, and nothing was recorded for this application"));
+  main+=row("Posting",cap.links&&cap.links.posting?'<a href="'+esc(cap.links.posting)+'" target="_blank" rel="noopener">'+esc(cap.links.posting)+"</a>":"not captured");
+  if(cap.links&&cap.links.appliedAt)main+=row("Applied at",'<a href="'+esc(cap.links.appliedAt)+'" target="_blank" rel="noopener">'+esc(cap.links.appliedAt)+"</a>");
+
+  var jd=rec(meta.jobDescription)||rec((cap.capture||{}).job&&(cap.capture||{}).job.pageText)||"";
+  if(jd){main+='<details style="margin-top:10px"><summary>Read the job description as it was captured</summary><div class="jd">'+esc(String(jd).slice(0,6000))+"</div></details>";}
+  main+="</section>";
+  // ---- resume
+  main+='<section class="card" id="resume"><h2>The resume that went out</h2>';
+  if(rs.name){
+    main+='<h3>'+esc(rs.name)+"</h3>";
+    main+='<div class="row"><div class="k">Version</div>'+(rs.version!=null?'<div class="v">'+esc(String(rs.version))+"</div>":nv("the capture did not record a version number"))+"</div>";
+    main+='<div class="row"><div class="k">Fingerprint</div><div class="v mono" style="font-size:11.5px;word-break:break-all">'+esc(rs.sha256||"")+(rs.sha256?'<span class="why">SHA-256 of the exact file, so it can be checked against the one the employer holds</span>':"")+"</div></div>";
+    var baseName=(rf.base||{}).name||"";
+    main+='<div class="row"><div class="k">The file</div>'+(rs.stored
+      ?'<div class="v"><a class="btn ghost" href="'+esc(dlResume)+'" style="padding:5px 10px;font-size:12.5px">Download the file that was sent</a></div>'
+      :'<div class="v">The copy sent with this application was not kept: resume storage was off on this record, so only its fingerprint was recorded.'+(baseName?' The resume on file today is <b>'+esc(baseName)+'</b>, which is not the same file. <a class="btn ghost" href="#" id="openbase" style="padding:5px 10px;font-size:12.5px;margin-left:6px">Download the resume on file</a>':'')+'</div>')+"</div>";
+    /* the comparison is on the full fingerprint, and it says which of the three things is true */
+    if(rf.base&&rf.base.name){
+      var rel=rf.relation||"unknown";
+      if(rel==="same")main+='<div class="row"><div class="k">Against the base resume</div><div class="v">The same file as the base resume on the record, <b>'+esc(rf.base.name)+"</b>.</div></div>";
+      else if(rel==="same-file-other-name")main+='<div class="row"><div class="k">Against the base resume</div><div class="v">The same file as the base resume on the record, <b>'+esc(rf.base.name)+"</b>, filed under a different name. The fingerprints are identical.</div></div>";
+      else if(rel==="different")main+='<div class="row"><div class="k">Against the base resume</div><div class="v">A different file from the base resume on the record, <b>'+esc(rf.base.name)+"</b>. The fingerprints differ: the first 12 characters of the file this application sent are <span class='mono'>"+esc(String(rs.sha256||"").slice(0,12))+"</span>, and of the base are <span class='mono'>"+esc(String(rf.base.sha256||"").slice(0,12))+"</span>.</div></div>";
+      else main+='<div class="row"><div class="k">Against the base resume</div><div class="v">The base resume on the record is <b>'+esc(rf.base.name)+"</b>. There is no fingerprint on one side, so the two cannot be compared.</div></div>";
+    }
+  }else if(j.resume&&j.resume.kind==="built-on-site"){
+    main+='<h3>Built on the site</h3><p class="lead">'+esc(j.resume.why||"This form had no resume upload: the site built the resume from the answers typed into its own fields.")+"</p>";
+    ((j.resume.fields||[]).slice(0,8)).forEach(function(f){if(f.value)main+=row(f.label||"Answer",esc(String(f.value).slice(0,300)));});
+  }else if(j.resume&&j.resume.name){
+    main+='<h3>'+esc(j.resume.name)+"</h3><p class=\"lead\">"+esc(j.resume.why||"A copy of this file was not kept.")+(j.resume.download?' <a class="btn ghost" href="#" id="openbase" style="padding:5px 10px;font-size:12.5px;margin-left:6px">Download the resume on file</a>':"")+"</p>";
+  }else{
+    var bn=(rf.base||{}).name||"";
+    main+='<h3 style="color:var(--ink3)">No resume file was recorded with this application</h3><p class="lead">'+"The form that was submitted had no upload, and no file name is on the record for it. The answers in the receipt below are what the employer received."+(bn?' The resume on file today is <b>'+esc(bn)+'</b>. <a class="btn ghost" href="#" id="openbase" style="padding:5px 10px;font-size:12.5px;margin-left:6px">Download the resume on file</a>':"")+"</p>";
+  }
+  var t=j.tailored;
+  if(t&&t.ready&&(t.changes||[]).length){
+    main+='<div class="sub2">What was changed for this job</div>';
+    (t.changes||[]).forEach(function(ch){main+='<div style="border-left:2px solid var(--line);padding:2px 0 2px 11px;margin:0 0 10px"><div class="small muted">was</div><div style="font-size:13px">'+esc(ch.before)+'</div><div class="small muted" style="margin-top:4px">now</div><div style="font-size:13px;font-weight:600">'+esc(ch.after)+"</div>"+(ch.why?'<div class="small muted" style="margin-top:4px">'+esc(ch.why)+"</div>":"")+"</div>";});
+  }else if(cap.whatChanged&&cap.whatChanged.kind==="unchanged-low"){
+    main+='<div class="sub2">What was changed</div><p class="small muted" style="margin:0">'+esc(cap.whatChanged.line)+". Gaps against this job: "+esc((cap.whatChanged.gaps||[]).join(", ")||"none recorded")+".</p>";
+  }
+  main+="</section>";
+  // ---- proof
+  main+='<section class="card" id="proof"><h2>The proof</h2>';
+  if(cap.shotUrl){
+    main+='<a href="'+esc(cap.shotUrl)+'" target="_blank" rel="noopener" class="shotwrap"><img class="proofimg" id="shot" src="'+esc(cap.shotUrl)+'" alt="the page as it looked when this application was submitted" onerror="this.parentNode.parentNode.innerHTML=\'<div class=&quot;shotmiss&quot;><b>The screenshot is missing on the server</b>This record says a screenshot was saved, but the file is not being served. The receipt below is the proof of what was submitted.</div>\'"></a>'+
+      '<p class="shotnote">The screen at the moment this application was submitted, saved by the Y-Axis extension. Open it to see it full size.</p>';
+  }else{
+    main+='<p class="lead" style="margin-bottom:8px">No screenshot was filed with this capture.</p><p class="small muted">'+(e.shotWhy?esc(e.shotWhy):"The tab was not on screen at the moment of submitting, and the shot is not recovered later because a later visit is a different page.")+(cap.links&&cap.links.posting?' The page it was filed on is <a href="'+esc(cap.links.posting)+'" target="_blank" rel="noopener">the posting</a>.':"")+" What is on the record instead is the site's own response to the submit, below.</p>";
+  }
+  main+='<div class="row"><div class="k">What confirmed it</div>'+'<div class="v">'+esc(evidenceFor(cap,e))+"</div></div>";
+  main+='<div class="row"><div class="k">Signal</div><div class="v">'+esc(e.confirmedBy==="network"?"The site's own server answered the submit":e.confirmedBy==="both"?"Both the server's answer and the page change":"The page changed after the submit")+"</div></div>";
+  if(cap.fullShotUrl)main+='<details style="margin-top:10px"><summary>The whole page it was cut from</summary><img class="proofimg" style="margin-top:10px" src="'+esc(cap.fullShotUrl)+'" alt="the full page at submit"></details>';
+
+  main+="</section>";
+  // ---- receipt card
+  main+='<section class="card" id="receipt"><h2>The receipt</h2><p class="lead" style="margin-bottom:14px">Everything this application was filed with, on one card. Download it as a PDF, or open the printable version.</p>';
+  var rno=cap.receiptNo||j.receiptNo||"";
+  main+='<div class="receipt"><div class="rh"><b>Y-Axis · receipt</b><span>'+esc(rno||"no number issued")+"</span></div><div class=\"rb\">";
+
+  main+='<div class="rrow"><div class="k">Role</div>'+(role?'<div class="v">'+esc(role)+"</div>":'<div class="v miss">not named on the page</div>')+"</div>";
+  main+='<div class="rrow"><div class="k">Company</div>'+(company?'<div class="v">'+esc(company)+"</div>":'<div class="v miss">'+(j.company&&j.company!=="company not read"?"not read from the page: the heading this capture read as the company is the job title, so it is not shown as the employer":"not named on the page")+"</div>")+"</div>";
+  main+='<div class="rrow"><div class="k">Filed</div><div class="v">'+(fmt(j.date,1)?esc(fmt(j.date,1))+", "+esc(clock(j.date)):"not recorded")+"</div></div>";
+  main+='<div class="rrow"><div class="k">Filed by</div>'+(who?'<div class="v">'+esc(who)+"</div>":'<div class="v miss">not recorded</div>')+"</div>";
+  main+='<div class="rrow"><div class="k">Time taken</div>'+(dur(cap.durationSeconds)?'<div class="v">'+esc(dur(cap.durationSeconds))+"</div>":'<div class="v miss">not measured on this capture</div>')+"</div>";
+  main+='<div class="rrow"><div class="k">Site</div><div class="v">'+esc(e.site||"—")+"</div></div>";
+  main+='<div class="rrow"><div class="k">Resume</div>'+(rs.name?'<div class="v">'+esc(rs.name)+(rs.sha256?'<br><span class="mono" style="font-size:10.5px">'+esc(rs.sha256)+"</span>":"")+"</div>":'<div class="v miss">no file attached</div>')+"</div>";
+  main+='<div class="rrow"><div class="k">Match</div>'+(
+    fit.pct==null?'<div class="v miss">not scored: the page did not name the role, so there were no named skills to compare the resume with</div>':
+    fit.pct===0?'<div class="v">0% of the named skills. The posting named none of the skills the checker recognises, so there was nothing to compare: this is a fact about the page, not about you.</div>':
+    '<div class="v">'+fit.pct+"% of the posting's named skills appear in the resume that was sent</div>")+"</div>";
+  main+='<div class="rrow"><div class="k">Confirmed by</div><div class="v">'+esc(evidenceFor(cap,e))+"</div></div>";
+  main+='<div class="rrow"><div class="k">Review date</div>'+(cap.nextStep&&cap.nextStep.line?'<div class="v">'+esc(followUpText(cap.nextStep.line))+"</div>":'<div class="v miss">not recorded</div>')+"</div>";
+  var filled=cap.filled||[];
+  main+='<div class="rsec">What was submitted'+(filled.length?' &middot; '+filled.length+(filled.length===1?" answer":" answers"):'')+'</div>';
+  if(!filled.length && cap.submittedLine)main+='<p class="small muted" style="margin:6px 0 0">'+esc(cap.submittedLine)+'</p>';
+  if(filled.length){
+    var frow=function(a){return "<tr><th>"+esc(a.label||"field")+"</th><td>"+esc(String(a.value).slice(0,240))+"</td></tr>";};
+    main+='<table class="rtable">'+filled.slice(0,10).map(frow).join("")+"</table>";
+    if(filled.length>10)main+='<details style="margin-top:8px"><summary>Show the other '+(filled.length-10)+" answers</summary><table class=\"rtable\">"+filled.slice(10).map(frow).join("")+"</table></details>";
+  }
+  else{main+='<p class="small muted" style="margin:6px 0 0">The form answers were not recorded on this capture, so the receipt can only say what page it was filed on.</p>';}
+  var missF=cap.missing||[];
+  if(missF.length){main+='<div class="rsec">The page would not take &middot; '+missF.length+(missF.length===1?" field":" fields")+'</div><table class="rtable">'+missF.map(function(x){return "<tr><th>"+esc(x.label||"field")+"</th><td>"+esc(x.reason||"the page refused a value")+"</td></tr>";}).join("")+"</table>";}
+  /* Every record downloads. A capture with no number of its own - a later step of an application - carries the
+     number it was filed under, and its document says which; there is no state here where the button is withheld. */
+  main+='</div><div class="ract"><button class="btn" id="dlpdf">Download PDF</button><a class="btn ghost" href="/capture.html?id='+encodeURIComponent(j.id)+'" target="_blank" rel="noopener">Printable receipt</a></div></div>';
+  main+="</section>";
+  // ---- timeline
+  main+='<section class="card" id="timeline"><h2>What has happened</h2>';
+  /* a two-line timeline looks unfinished: the last line is where the application stands today, counted from the
+     date the record itself holds */
+  var stands="";
+  if(j.stage&&j.date){
+    var d0=new Date(String(j.date).slice(0,10)+"T00:00:00+05:30");
+    if(!isNaN(d0.getTime())){
+      var days=Math.max(0,Math.floor((Date.now()-d0.getTime())/86400000));
+      stands='<div class="tle"><i></i><div><b>Where it stands</b><span>'+esc(j.stage)+' · '+days+' day'+(days===1?'':'s')+' since it was filed</span></div></div>';
+    }
+  }
+  main+=ev.length?'<div class="tl">'+ev.map(function(x){return '<div class="tle"><i></i><div><b>'+esc(x.label)+"</b><span>"+(fmt(x.at)||"date not recorded")+(x.detail?" · "+esc(x.detail):"")+"</span></div></div>";}).join("")+stands+"</div>":'<p class="small muted" style="margin:0">Only the application itself is recorded so far.</p>';
+  main+="</section>";
+  // ---- next
+  main+='<section class="card" id="next"><h2>What happens next</h2>';
+  /* one sentence. "Nothing due" is not a date and reads as a fragment under the sentence, so it is not printed:
+     when there is a date it prints, and when there is not, the sentence already says nothing is due */
+  var dueLabel=(j.next&&j.next.label&&!/^nothing due$/i.test(String(j.next.label).trim()))?j.next.label:"";
+  main+='<p class="lead" style="margin:0">'+esc(followUpText((j.next&&j.next.what)||(cap.nextStep&&cap.nextStep.line)||""))+(dueLabel?'<br><span class="small muted">'+esc(dueLabel)+"</span>":"")+"</p></section>";
+  // ---- emails
+  if((j.mails||[]).length){
+    main+='<section class="card" id="mail"><h2>Emails about this application</h2>';
+    (j.mails||[]).forEach(function(m){main+='<div class="mail"><b>'+esc(m.subject||"(no subject)")+"</b><div class=\"mm\">"+esc(m.kind||"")+" · "+(fmt(m.date)||"date not recorded")+(m.from?" · from "+esc(m.from):"")+"</div>"+(m.url?'<p><a href="'+esc(m.url)+'" target="_blank" rel="noopener">Open the email</a></p>':"")+"</div>";});
+    main+="</section>";
+  }
+  // ---- side
+  side+='<section class="card"><h2>Actions</h2><div style="display:flex;flex-direction:column;gap:8px">'+
+    '<button class="btn" id="dlpdf2">Download the receipt (PDF)</button>'+
+    (cap.links&&cap.links.posting?'<a class="btn ghost" href="'+esc(cap.links.posting)+'" target="_blank" rel="noopener">Open the posting</a>':"")+
+    (rs.stored?'<a class="btn ghost" href="'+esc(dlResume)+'">Download the resume sent</a>':"")+
+    '<a class="btn ghost" href="/dashboard.html">Back to my applications</a></div>'+
+    '<p class="small muted" style="margin:12px 0 0">Nothing on this page is typed in by hand: it is the record the extension filed at submit, plus what your consultant logged after it.</p></section>';
+  side+='<section class="card jump"><h2>On this page</h2><a href="#match">Why this scored what it scored</a><a href="#job">The job</a><a href="#resume">The resume that went out</a><a href="#proof">The proof</a><a href="#receipt">The receipt</a><a href="#timeline">What has happened</a><a href="#next">What happens next</a></section>';
+  root.innerHTML=h+'<div class="cols"><div>'+main+'</div><aside class="side">'+side+"</aside></div>";
+  [["dlpdf"],["dlpdf2"]].forEach(function(x){var b=document.getElementById(x[0]);if(b)b.onclick=function(){downloadPdf(b);};});
+  /* the resume on file today, when the copy that went out was never kept: opened in a tab, from the same
+     signed-in session, and labelled on the page as not the file that was sent */
+  var ob=document.getElementById("openbase");
+  if(ob)ob.onclick=function(ev){ev.preventDefault();var t=tok();var lbl=ob.textContent;ob.textContent="Preparing…";
+    fetch("/api/p/me/base-resume/file",{headers:t?{Authorization:"Bearer "+t}:{}}).then(function(r){if(!r.ok)throw new Error("the file on the server could not be opened");return r.blob();}).then(function(b){var u=URL.createObjectURL(b);var a=document.createElement("a");a.href=u;a.download=(document.querySelector("#resume h3")||{}).textContent||"resume.pdf";a.rel="noopener";document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(u);if(a.parentNode)a.parentNode.removeChild(a)},60000);ob.textContent=lbl;}).catch(function(e){ob.textContent=lbl;alert(e.message);});};
+  /* the document is rendered once and kept: the first ask starts the render and answers at once, so the button
+     waits and asks again rather than holding a request the host would cut off */
+  function downloadPdf(btn,tries){var t=tok();tries=tries||0;btn.disabled=true;var old=btn.textContent;btn.textContent="Preparing…";fetch("/api/p/capture.pdf?id="+encodeURIComponent(cap.receiptFromCapture||j.id),{headers:t?{Authorization:"Bearer "+t}:{}}).then(function(r){
+    if(r.status===202){btn.textContent="Preparing - about a minute";setTimeout(function(){downloadPdf(btn,tries+1);},20000);return null;}
+    if(!r.ok)throw new Error("the PDF could not be produced");return r.blob();}).then(function(b){if(!b)return;var a=document.createElement("a");a.href=URL.createObjectURL(b);a.download=(rno||j.id)+".pdf";a.click();btn.disabled=false;btn.textContent=old;}).catch(function(err){btn.disabled=false;btn.textContent=old;if(tries<2){btn.textContent="Trying again…";setTimeout(function(){downloadPdf(btn,tries+1);},8000);}else{alert(err.message);}});}
+}
+</script></body></html>

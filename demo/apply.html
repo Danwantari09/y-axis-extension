@@ -1,0 +1,22 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Apply: Mechanical Design Engineer - Northwind Machines (Demo)</title><link rel="stylesheet" href="style.css"><meta property="og:site_name" content="Northwind Machines (Demo)">
+</head><body>
+<div class="rib">DEMO PORTAL / FICTIONAL COMPANY / NOTHING YOU TYPE LEAVES THIS COMPUTER</div>
+<div class="nav"><div class="logo"><i></i>Northwind Machines</div><span>Careers</span></div>
+<div class="wrap">
+<p class="steps">Mechanical Design Engineer · Job ID NW-2041</p>
+<h1>Your application</h1>
+<form method="post" action="/demo/submit" enctype="multipart/form-data" id="appform">
+<div class="row"><div><label for="full_name">Full name</label><input type="text" id="full_name" name="full_name" autocomplete="off"></div>
+<div><label for="email">Email</label><input type="email" id="email" name="email" autocomplete="off"></div></div>
+<div class="row"><div><label for="phone">Phone</label><input type="tel" id="phone" name="phone" autocomplete="off"></div>
+<div><label for="loc">Current location</label><input type="text" id="loc" name="location" autocomplete="off"></div></div>
+<div class="row"><div><label for="notice">Notice period</label><select id="notice" name="notice"><option value="">Choose</option><option>Immediate</option><option>30 days</option><option>60 days</option><option>90 days</option></select></div>
+<div><label for="exp">Years of experience</label><input type="text" id="exp" name="experience" autocomplete="off"></div></div>
+<label for="resume">Resume (PDF)</label><input type="file" id="resume" name="resume" accept=".pdf,.doc,.docx">
+<label for="note">Why this role?</label><textarea id="note" name="note"></textarea>
+<label for="pw">Create a portal password</label><input type="password" id="pw" name="portal_password" autocomplete="new-password">
+<input type="hidden" name="csrf_token" value="demo-csrf-8f21">
+<label style="font-weight:400"><input type="checkbox" name="agree" id="agree"> I confirm the details above are correct</label>
+<p style="margin-top:24px"><button class="btn" type="submit" id="submitbtn">Submit application</button></p>
+<p class="small">Demo form. Submitting goes only to the local demo server, which stores nothing.</p>
+</form></div></body></html>

@@ -1,0 +1,543 @@
+[
+ {
+  "id": "cap-1796544023998",
+  "clientId": "c1",
+  "kind": "confirmation",
+  "url": "http://localhost:8000/demo/submit",
+  "title": "Application received - Northwind Machines (Demo)",
+  "time": "2026-12-06T08:00:23.361Z",
+  "fields": [
+   {
+    "label": "Full name",
+    "value": "Arjun Sample",
+    "type": "text"
+   },
+   {
+    "label": "Email",
+    "value": "arjun.sample@example.com",
+    "type": "email"
+   },
+   {
+    "label": "Phone",
+    "value": "+91 90000 10001",
+    "type": "tel"
+   },
+   {
+    "label": "Current location",
+    "value": "Pune",
+    "type": "text"
+   },
+   {
+    "label": "Notice period",
+    "value": "30 days",
+    "type": "select-one"
+   },
+   {
+    "label": "Years of experience",
+    "value": "4",
+    "type": "text"
+   },
+   {
+    "label": "Why this role?",
+    "value": "Machine design is what I do.",
+    "type": "textarea"
+   },
+   {
+    "label": "I confirm the details above are correct",
+    "value": "yes",
+    "type": "checkbox"
+   }
+  ],
+  "pageText": "",
+  "screenshot": "data/shots/cap-1796544023998.png",
+  "trigger": "auto",
+  "resumeFile": "Arjun_Sample_resume.pdf",
+  "evidence": "submit seen (submit event) then confirmation page",
+  "meta": {
+   "jobTitle": "Mechanical Design Engineer",
+   "company": "Northwind Machines (Demo)",
+   "jobId": "NW-2041",
+   "reference": "NW-44023",
+   "confirmationText": "Application received"
+  },
+  "shotCheck": {
+   "ok": true,
+   "how": "heuristic",
+   "detail": "looks like a real page image (39344 bytes)"
+  },
+  "job": {
+   "url": "http://localhost:8000/demo/job.html",
+   "title": "Mechanical Design Engineer - Northwind Machines (Demo)",
+   "pageText": "DEMO PORTAL / FICTIONAL COMPANY / NOTHING YOU TYPE LEAVES THIS COMPUTER\nNorthwind Machines\nCareers\n\nPune, India \u00b7 Full time \u00b7 Posted 3 days ago \u00b7 Job ID NW-2041\n\nMechanical Design Engineer\n\nNorthwind Machines builds packaging machines for food plants. You will join the design team that takes a machine from concept to the shop floor.\n\nResponsibilities\nDesign fixtures and assemblies in SolidWorks and release drawings with GD&T.\nRun FEA checks on brackets and frames before release.\nLead Lean and Six Sigma improvements on the assembly line.\nWork with purchasing on materials in SAP.\nRequirements\nB.E. or B.Tech in Mechanical Engineering.\n3+ years in machine design. CAD and project management experience.\nPneumatics knowledge is a plus.\n\nApply for this job"
+  },
+  "tailoring": {
+   "unavailable": "file stored, but its text could not be extracted on this machine (PDF needs poppler's pdftotext)"
+  },
+  "resume": {
+   "name": "Arjun_Sample_resume.pdf",
+   "sha256": "415fcf141c4fd9f49249821c3244dc6cdb37efc7f0c8a03066d383a4834493f4",
+   "size": 84,
+   "path": "data/resumes/c1/cap-1796544023998_v1_Arjun_Sample_resume.pdf",
+   "version": 1,
+   "stored": true
+  }
+ },
+ {
+  "id": "cap-1796544056557",
+  "clientId": "c3",
+  "kind": "confirmation",
+  "url": "http://localhost:8000/demo/submit",
+  "title": "Application received - Northwind Machines (Demo)",
+  "time": "2026-12-06T08:00:55.630Z",
+  "fields": [
+   {
+    "label": "Full name",
+    "value": "Rohit Sample",
+    "type": "text"
+   },
+   {
+    "label": "Email",
+    "value": "rohit.sample@example.com",
+    "type": "email"
+   },
+   {
+    "label": "Phone",
+    "value": "+91 90000 10003",
+    "type": "tel"
+   },
+   {
+    "label": "Current location",
+    "value": "Pune",
+    "type": "text"
+   },
+   {
+    "label": "Notice period",
+    "value": "30 days",
+    "type": "select-one"
+   },
+   {
+    "label": "Years of experience",
+    "value": "4",
+    "type": "text"
+   },
+   {
+    "label": "Why this role?",
+    "value": "Machine design is what I do.",
+    "type": "textarea"
+   },
+   {
+    "label": "I confirm the details above are correct",
+    "value": "yes",
+    "type": "checkbox"
+   }
+  ],
+  "pageText": "",
+  "screenshot": "data/shots/cap-1796544056557.png",
+  "trigger": "auto",
+  "resumeFile": "resume.pdf",
+  "evidence": "submit seen (submit event) then confirmation page",
+  "meta": {
+   "jobTitle": "Mechanical Design Engineer",
+   "company": "Northwind Machines (Demo)",
+   "jobId": "NW-2041",
+   "reference": "NW-44055",
+   "confirmationText": "Application received"
+  },
+  "shotCheck": {
+   "ok": true,
+   "how": "heuristic",
+   "detail": "looks like a real page image (39373 bytes)"
+  },
+  "job": {
+   "url": "http://localhost:8000/demo/job.html",
+   "title": "Mechanical Design Engineer - Northwind Machines (Demo)",
+   "pageText": "DEMO PORTAL / FICTIONAL COMPANY / NOTHING YOU TYPE LEAVES THIS COMPUTER\nNorthwind Machines\nCareers\n\nPune, India \u00b7 Full time \u00b7 Posted 3 days ago \u00b7 Job ID NW-2041\n\nMechanical Design Engineer\n\nNorthwind Machines builds packaging machines for food plants. You will join the design team that takes a machine from concept to the shop floor.\n\nResponsibilities\nDesign fixtures and assemblies in SolidWorks and release drawings with GD&T.\nRun FEA checks on brackets and frames before release.\nLead Lean and Six Sigma improvements on the assembly line.\nWork with purchasing on materials in SAP.\nRequirements\nB.E. or B.Tech in Mechanical Engineering.\n3+ years in machine design. CAD and project management experience.\nPneumatics knowledge is a plus.\n\nApply for this job"
+  },
+  "resume": {
+   "name": "resume.pdf",
+   "sha256": "415fcf141c4fd9f49249821c3244dc6cdb37efc7f0c8a03066d383a4834493f4",
+   "size": 84,
+   "stored": false,
+   "note": "fingerprint only - resumeConsent is off on this client's profile"
+  }
+ },
+ {
+  "id": "cap-1796544066980",
+  "clientId": "unassigned",
+  "kind": "confirmation",
+  "url": "http://localhost:8000/demo/submit",
+  "title": "Application received - Northwind Machines (Demo)",
+  "time": "2026-12-06T08:01:06.016Z",
+  "fields": [
+   {
+    "label": "Full name",
+    "value": "Zed Nobody",
+    "type": "text"
+   },
+   {
+    "label": "Email",
+    "value": "zed@nowhere.invalid",
+    "type": "email"
+   },
+   {
+    "label": "Phone",
+    "value": "+1 555 0100 999",
+    "type": "tel"
+   },
+   {
+    "label": "Current location",
+    "value": "Pune",
+    "type": "text"
+   },
+   {
+    "label": "Notice period",
+    "value": "30 days",
+    "type": "select-one"
+   },
+   {
+    "label": "Years of experience",
+    "value": "4",
+    "type": "text"
+   },
+   {
+    "label": "Why this role?",
+    "value": "Machine design is what I do.",
+    "type": "textarea"
+   },
+   {
+    "label": "I confirm the details above are correct",
+    "value": "yes",
+    "type": "checkbox"
+   }
+  ],
+  "pageText": "",
+  "screenshot": "data/shots/cap-1796544066980.png",
+  "trigger": "auto",
+  "resumeFile": "",
+  "evidence": "submit seen (submit event) then confirmation page",
+  "meta": {
+   "jobTitle": "Mechanical Design Engineer",
+   "company": "Northwind Machines (Demo)",
+   "jobId": "NW-2041",
+   "reference": "NW-44065",
+   "confirmationText": "Application received"
+  },
+  "shotCheck": {
+   "ok": true,
+   "how": "heuristic",
+   "detail": "looks like a real page image (48482 bytes)"
+  },
+  "job": {
+   "url": "http://localhost:8000/demo/job.html",
+   "title": "Mechanical Design Engineer - Northwind Machines (Demo)",
+   "pageText": "DEMO PORTAL / FICTIONAL COMPANY / NOTHING YOU TYPE LEAVES THIS COMPUTER\nNorthwind Machines\nCareers\n\nPune, India \u00b7 Full time \u00b7 Posted 3 days ago \u00b7 Job ID NW-2041\n\nMechanical Design Engineer\n\nNorthwind Machines builds packaging machines for food plants. You will join the design team that takes a machine from concept to the shop floor.\n\nResponsibilities\nDesign fixtures and assemblies in SolidWorks and release drawings with GD&T.\nRun FEA checks on brackets and frames before release.\nLead Lean and Six Sigma improvements on the assembly line.\nWork with purchasing on materials in SAP.\nRequirements\nB.E. or B.Tech in Mechanical Engineering.\n3+ years in machine design. CAD and project management experience.\nPneumatics knowledge is a plus.\n\nApply for this job"
+  }
+ },
+ {
+  "id": "cap-1796544084993",
+  "clientId": "c2",
+  "kind": "confirmation",
+  "url": "http://127.0.0.1:8000/demo/submit",
+  "title": "Application received - Northwind Machines (Demo)",
+  "time": "2026-12-06T08:01:24.403Z",
+  "fields": [
+   {
+    "label": "Full name",
+    "value": "Meera Sample",
+    "type": "text"
+   },
+   {
+    "label": "Email",
+    "value": "meera.sample@example.com",
+    "type": "email"
+   },
+   {
+    "label": "Phone",
+    "value": "+91 90000 10002",
+    "type": "tel"
+   },
+   {
+    "label": "Current location",
+    "value": "Pune",
+    "type": "text"
+   },
+   {
+    "label": "Notice period",
+    "value": "30 days",
+    "type": "select-one"
+   },
+   {
+    "label": "Years of experience",
+    "value": "4",
+    "type": "text"
+   },
+   {
+    "label": "Why this role?",
+    "value": "Machine design is what I do.",
+    "type": "textarea"
+   },
+   {
+    "label": "I confirm the details above are correct",
+    "value": "yes",
+    "type": "checkbox"
+   }
+  ],
+  "pageText": "",
+  "screenshot": "data/shots/cap-1796544084993.png",
+  "trigger": "manual",
+  "resumeFile": "",
+  "evidence": "submit seen (submit event) then confirmation page",
+  "meta": {
+   "jobTitle": "Mechanical Design Engineer",
+   "company": "Northwind Machines (Demo)",
+   "jobId": "NW-2041",
+   "reference": "NW-44079",
+   "confirmationText": "Application received"
+  },
+  "shotCheck": {
+   "ok": true,
+   "how": "heuristic",
+   "detail": "looks like a real page image (51176 bytes)"
+  },
+  "job": {
+   "url": "http://127.0.0.1:8000/demo/job.html",
+   "title": "Mechanical Design Engineer - Northwind Machines (Demo)",
+   "pageText": "DEMO PORTAL / FICTIONAL COMPANY / NOTHING YOU TYPE LEAVES THIS COMPUTER\nNorthwind Machines\nCareers\n\nPune, India \u00b7 Full time \u00b7 Posted 3 days ago \u00b7 Job ID NW-2041\n\nMechanical Design Engineer\n\nNorthwind Machines builds packaging machines for food plants. You will join the design team that takes a machine from concept to the shop floor.\n\nResponsibilities\nDesign fixtures and assemblies in SolidWorks and release drawings with GD&T.\nRun FEA checks on brackets and frames before release.\nLead Lean and Six Sigma improvements on the assembly line.\nWork with purchasing on materials in SAP.\nRequirements\nB.E. or B.Tech in Mechanical Engineering.\n3+ years in machine design. CAD and project management experience.\nPneumatics knowledge is a plus.\n\nApply for this job"
+  }
+ },
+ {
+  "id": "cap-1796544098062",
+  "clientId": "unassigned",
+  "kind": "confirmation",
+  "url": "http://localhost:8000/testpages/conf.html",
+  "title": "Application received - Sample GmbH E",
+  "time": "2026-12-06T08:01:37.175Z",
+  "fields": [
+   {
+    "label": "Full name",
+    "value": "Arjun Sample",
+    "type": "text"
+   },
+   {
+    "label": "Email",
+    "value": "arjun@sample.example",
+    "type": "text"
+   },
+   {
+    "label": "Current location",
+    "value": "Pune",
+    "type": "text"
+   },
+   {
+    "label": "Notice period",
+    "value": "30 days",
+    "type": "select-one"
+   }
+  ],
+  "pageText": "",
+  "screenshot": "data/shots/cap-1796544098062.png",
+  "trigger": "manual",
+  "resumeFile": "",
+  "evidence": "confirmation page only",
+  "meta": {
+   "jobTitle": "Mechanical Design Engineer",
+   "company": "Northwind Machines (Demo)",
+   "jobId": "NW-2041",
+   "confirmationText": "Application received"
+  },
+  "shotCheck": {
+   "ok": true,
+   "how": "heuristic",
+   "detail": "looks like a real page image (34718 bytes)"
+  },
+  "job": {
+   "url": "http://127.0.0.1:8000/demo/job.html",
+   "title": "Mechanical Design Engineer - Northwind Machines (Demo)",
+   "pageText": "DEMO PORTAL / FICTIONAL COMPANY / NOTHING YOU TYPE LEAVES THIS COMPUTER\nNorthwind Machines\nCareers\n\nPune, India \u00b7 Full time \u00b7 Posted 3 days ago \u00b7 Job ID NW-2041\n\nMechanical Design Engineer\n\nNorthwind Machines builds packaging machines for food plants. You will join the design team that takes a machine from concept to the shop floor.\n\nResponsibilities\nDesign fixtures and assemblies in SolidWorks and release drawings with GD&T.\nRun FEA checks on brackets and frames before release.\nLead Lean and Six Sigma improvements on the assembly line.\nWork with purchasing on materials in SAP.\nRequirements\nB.E. or B.Tech in Mechanical Engineering.\n3+ years in machine design. CAD and project management experience.\nPneumatics knowledge is a plus.\n\nApply for this job"
+  }
+ },
+ {
+  "id": "cap-1796544107645",
+  "clientId": "c2",
+  "kind": "confirmation",
+  "url": "http://localhost:8000/testpages/noconfirm.html",
+  "title": "Apply - Contoso Test",
+  "time": "2026-12-06T08:01:46.745Z",
+  "fields": [
+   {
+    "label": "Full name",
+    "value": "Meera Sample",
+    "type": "text"
+   },
+   {
+    "label": "Email",
+    "value": "meera.sample@example.com",
+    "type": "email"
+   },
+   {
+    "label": "Phone",
+    "value": "+91 90000 10002",
+    "type": "tel"
+   },
+   {
+    "label": "Current location",
+    "value": "Pune",
+    "type": "text"
+   }
+  ],
+  "pageText": "",
+  "screenshot": "data/shots/cap-1796544107645.png",
+  "trigger": "manual",
+  "resumeFile": "",
+  "evidence": "confirmation page only",
+  "meta": {
+   "jobTitle": "Mechanical Design Engineer",
+   "company": "Northwind Machines (Demo)",
+   "jobId": "NW-2041"
+  },
+  "shotCheck": {
+   "ok": true,
+   "how": "heuristic",
+   "detail": "looks like a real page image (21934 bytes)"
+  },
+  "job": {
+   "url": "http://127.0.0.1:8000/demo/job.html",
+   "title": "Mechanical Design Engineer - Northwind Machines (Demo)",
+   "pageText": "DEMO PORTAL / FICTIONAL COMPANY / NOTHING YOU TYPE LEAVES THIS COMPUTER\nNorthwind Machines\nCareers\n\nPune, India \u00b7 Full time \u00b7 Posted 3 days ago \u00b7 Job ID NW-2041\n\nMechanical Design Engineer\n\nNorthwind Machines builds packaging machines for food plants. You will join the design team that takes a machine from concept to the shop floor.\n\nResponsibilities\nDesign fixtures and assemblies in SolidWorks and release drawings with GD&T.\nRun FEA checks on brackets and frames before release.\nLead Lean and Six Sigma improvements on the assembly line.\nWork with purchasing on materials in SAP.\nRequirements\nB.E. or B.Tech in Mechanical Engineering.\n3+ years in machine design. CAD and project management experience.\nPneumatics knowledge is a plus.\n\nApply for this job"
+  }
+ },
+ {
+  "id": "cap-1796544136616",
+  "clientId": "c2",
+  "kind": "confirmation",
+  "url": "http://localhost:8000/testpages/noconfirm.html",
+  "title": "Apply - Contoso Test",
+  "time": "2026-12-06T08:02:15.682Z",
+  "fields": [
+   {
+    "label": "Full name",
+    "value": "Meera Sample",
+    "type": "text"
+   },
+   {
+    "label": "Email",
+    "value": "meera.sample@example.com",
+    "type": "email"
+   },
+   {
+    "label": "Phone",
+    "value": "+91 90000 10002",
+    "type": "tel"
+   },
+   {
+    "label": "Current location",
+    "value": "Pune",
+    "type": "text"
+   }
+  ],
+  "pageText": "",
+  "screenshot": "data/shots/cap-1796544136616.png",
+  "trigger": "auto",
+  "resumeFile": "",
+  "evidence": "submit clicked (submit event), no confirmation page seen within 20 s - unconfirmed",
+  "meta": {
+   "jobTitle": "Mechanical Design Engineer",
+   "company": "Northwind Machines (Demo)",
+   "jobId": "NW-2041"
+  },
+  "unconfirmed": true,
+  "shotCheck": {
+   "ok": true,
+   "how": "heuristic",
+   "detail": "looks like a real page image (14644 bytes)"
+  },
+  "job": {
+   "url": "http://127.0.0.1:8000/demo/job.html",
+   "title": "Mechanical Design Engineer - Northwind Machines (Demo)",
+   "pageText": "DEMO PORTAL / FICTIONAL COMPANY / NOTHING YOU TYPE LEAVES THIS COMPUTER\nNorthwind Machines\nCareers\n\nPune, India \u00b7 Full time \u00b7 Posted 3 days ago \u00b7 Job ID NW-2041\n\nMechanical Design Engineer\n\nNorthwind Machines builds packaging machines for food plants. You will join the design team that takes a machine from concept to the shop floor.\n\nResponsibilities\nDesign fixtures and assemblies in SolidWorks and release drawings with GD&T.\nRun FEA checks on brackets and frames before release.\nLead Lean and Six Sigma improvements on the assembly line.\nWork with purchasing on materials in SAP.\nRequirements\nB.E. or B.Tech in Mechanical Engineering.\n3+ years in machine design. CAD and project management experience.\nPneumatics knowledge is a plus.\n\nApply for this job"
+  },
+  "duplicateOf": "cap-1796544107645"
+ },
+ {
+  "id": "cap-1796544195725",
+  "clientId": "c3",
+  "kind": "confirmation",
+  "url": "http://localhost:8000/testpages/noconfirm.html",
+  "title": "Apply - Contoso Test",
+  "time": "2026-12-06T08:03:15.158Z",
+  "fields": [
+   {
+    "label": "Full name",
+    "value": "Rohit Sample",
+    "type": "text"
+   },
+   {
+    "label": "Email",
+    "value": "rohit.sample@example.com",
+    "type": "email"
+   },
+   {
+    "label": "Phone",
+    "value": "+91 90000 10003",
+    "type": "tel"
+   },
+   {
+    "label": "Current location",
+    "value": "Delhi",
+    "type": "text"
+   }
+  ],
+  "pageText": "",
+  "screenshot": null,
+  "trigger": "auto",
+  "resumeFile": "",
+  "evidence": "submit clicked (submit event), no confirmation page seen within 20 s - unconfirmed; no screenshot: the tab was not on screen at capture time",
+  "meta": {
+   "jobTitle": "Mechanical Design Engineer",
+   "company": "Northwind Machines (Demo)",
+   "jobId": "NW-2041"
+  },
+  "unconfirmed": true,
+  "shotCheck": {
+   "ok": false,
+   "how": "none",
+   "detail": "no screenshot was taken"
+  },
+  "proofLink": "http://localhost:8000/testpages/noconfirm.html",
+  "job": {
+   "url": "http://127.0.0.1:8000/demo/job.html",
+   "title": "Mechanical Design Engineer - Northwind Machines (Demo)",
+   "pageText": "DEMO PORTAL / FICTIONAL COMPANY / NOTHING YOU TYPE LEAVES THIS COMPUTER\nNorthwind Machines\nCareers\n\nPune, India \u00b7 Full time \u00b7 Posted 3 days ago \u00b7 Job ID NW-2041\n\nMechanical Design Engineer\n\nNorthwind Machines builds packaging machines for food plants. You will join the design team that takes a machine from concept to the shop floor.\n\nResponsibilities\nDesign fixtures and assemblies in SolidWorks and release drawings with GD&T.\nRun FEA checks on brackets and frames before release.\nLead Lean and Six Sigma improvements on the assembly line.\nWork with purchasing on materials in SAP.\nRequirements\nB.E. or B.Tech in Mechanical Engineering.\n3+ years in machine design. CAD and project management experience.\nPneumatics knowledge is a plus.\n\nApply for this job"
+  }
+ },
+ {
+  "id": "cap-1796544204141",
+  "clientId": "unassigned",
+  "kind": "confirmation",
+  "url": "https://offline.example/applied",
+  "title": "Application received (offline test)",
+  "time": "2026-12-06T08:03:18.754Z",
+  "fields": [],
+  "pageText": "",
+  "screenshot": null,
+  "trigger": "manual",
+  "resumeFile": "",
+  "evidence": "confirmation page only; no screenshot: the tab had moved to another site",
+  "meta": {
+   "jobTitle": "Mechanical Design Engineer",
+   "company": "Northwind Machines (Demo)",
+   "jobId": "NW-2041"
+  },
+  "shotCheck": {
+   "ok": false,
+   "how": "none",
+   "detail": "no screenshot was taken"
+  },
+  "proofLink": "https://offline.example/applied",
+  "job": {
+   "url": "http://127.0.0.1:8000/demo/job.html",
+   "title": "Mechanical Design Engineer - Northwind Machines (Demo)",
+   "pageText": "DEMO PORTAL / FICTIONAL COMPANY / NOTHING YOU TYPE LEAVES THIS COMPUTER\nNorthwind Machines\nCareers\n\nPune, India \u00b7 Full time \u00b7 Posted 3 days ago \u00b7 Job ID NW-2041\n\nMechanical Design Engineer\n\nNorthwind Machines builds packaging machines for food plants. You will join the design team that takes a machine from concept to the shop floor.\n\nResponsibilities\nDesign fixtures and assemblies in SolidWorks and release drawings with GD&T.\nRun FEA checks on brackets and frames before release.\nLead Lean and Six Sigma improvements on the assembly line.\nWork with purchasing on materials in SAP.\nRequirements\nB.E. or B.Tech in Mechanical Engineering.\n3+ years in machine design. CAD and project management experience.\nPneumatics knowledge is a plus.\n\nApply for this job"
+  }
+ }
+]

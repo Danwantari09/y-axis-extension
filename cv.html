@@ -1,0 +1,347 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Your CV and profile · Y-Axis</title>
+<link rel="icon" href="assets/yaxis-logo.png">
+<link rel="stylesheet" href="assets/geist.css"><link rel="stylesheet" href="assets/mulish.css"><link rel="stylesheet" href="assets/premium.css">
+<style>
+:root{--bg:#f8f9fa;--panel:#fff;--ink:#212529;--ink2:#6a6a64;--ink3:#9a9a93;--line:#e8e8e4;
+--accent:#0f6a43;--accentsoft:#e8f3ed;--brand:#E53F25;--brand2:#c8321a;--brandsoft:#fdeeea;
+--amber:#a8650a;--ambersoft:#fbf2e2;--red:#b3362a;--redsoft:#faebe8;
+--sans:"Mulish","Muli",system-ui,sans-serif;--mono:"Geist Mono",ui-monospace,Consolas,monospace}
+*{box-sizing:border-box}html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:14px/1.55 var(--sans);-webkit-font-smoothing:antialiased}
+a{color:var(--brand2)}
+.top{background:var(--panel);border-bottom:1px solid var(--line);padding:12px 20px;display:flex;align-items:center;gap:12px}
+.top img{height:22px}
+.top .who{margin-left:auto;color:var(--ink2);font-size:13px}
+.top .out{border:1px solid var(--line);background:#fff;border-radius:6px;padding:5px 10px;font:inherit;font-size:12.5px;cursor:pointer;color:var(--ink2)}
+main{max-width:880px;margin:0 auto;padding:26px 20px 60px}
+h1{font-size:22px;margin:0 0 4px}
+.sub{color:var(--ink2);margin:0 0 22px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:18px 20px;margin:0 0 18px}
+.card h2{font-size:15px;margin:0 0 3px}
+.card .hint{color:var(--ink2);font-size:13px;margin:0 0 14px}
+.drop{border:1.5px dashed #cfcfc8;border-radius:10px;padding:26px;text-align:center;background:#fcfcfa;cursor:pointer}
+.drop.over{border-color:var(--accent);background:var(--accentsoft)}
+.drop b{display:block;margin-bottom:4px}
+.drop .small{color:var(--ink2);font-size:12.5px}
+.btn{background:var(--brand);color:#fff;border:0;border-radius:7px;padding:9px 16px;font:inherit;font-weight:700;cursor:pointer}
+.btn[disabled]{opacity:.55;cursor:default}
+.btn.ghost{background:#fff;color:var(--ink);border:1px solid var(--line);font-weight:600}
+.field{margin:0 0 14px}
+.field label{display:block;font-size:12.5px;color:var(--ink2);margin-bottom:4px}
+.field input,.field textarea{width:100%;border:1px solid var(--line);border-radius:7px;padding:8px 10px;font:inherit;background:#fff}
+.field input:focus,.field textarea:focus{outline:2px solid var(--accentsoft);border-color:var(--accent)}
+.ev{font-size:12px;color:var(--ink3);margin-top:4px;font-family:var(--mono);word-break:break-word}
+.needs{display:inline-block;background:var(--ambersoft);color:var(--amber);border-radius:20px;padding:1px 8px;font-size:11px;font-weight:700;margin-left:6px}
+.ok{display:inline-block;background:var(--accentsoft);color:var(--accent);border-radius:20px;padding:1px 8px;font-size:11px;font-weight:700;margin-left:6px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media(max-width:640px){.grid2{grid-template-columns:1fr}}
+.row{border:1px solid var(--line);border-radius:8px;padding:12px;margin:0 0 10px;background:#fcfcfa}
+.row .grid3{display:grid;grid-template-columns:1.2fr 1.2fr .8fr;gap:10px}
+.rm{background:none;border:0;color:var(--red);font-size:12px;cursor:pointer;padding:0;margin-top:6px}
+table{width:100%;border-collapse:collapse}
+th,td{text-align:left;padding:9px 8px;border-bottom:1px solid var(--line);font-size:13px;vertical-align:top}
+th{color:var(--ink2);font-weight:600;font-size:12px;text-transform:uppercase;letter-spacing:.03em}
+.pill{display:inline-block;border-radius:20px;padding:2px 9px;font-size:12px;background:var(--accentsoft);color:var(--accent)}
+.msg{margin:10px 0 0;font-size:13px}
+.msg.err{color:var(--red)}
+.msg.good{color:var(--accent)}
+.muted{color:var(--ink2)}
+.vh{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+
+.shell{display:grid;grid-template-columns:232px 1fr;min-height:100vh}
+.side{background:#fff;border-right:1px solid var(--line);padding:18px 12px;display:flex;flex-direction:column;gap:2px;position:sticky;top:0;height:100vh}
+.side .brand{display:flex;align-items:center;gap:9px;padding:2px 8px 20px}
+.side .logo{height:30px;width:auto;display:block}
+.side .demo{white-space:nowrap;margin-left:auto;font:600 9.5px var(--sans);letter-spacing:.08em;text-transform:uppercase;color:var(--ink3);border:1px solid var(--line);border-radius:99px;padding:2px 8px}
+.ic{width:18px;height:18px;flex:none;opacity:.85}
+.side a.nav{display:flex;align-items:center;gap:9px;width:100%;text-align:left;padding:7px 9px;border:1px solid transparent;border-radius:6px;background:none;font:500 13.5px var(--sans);color:var(--ink2);cursor:pointer;text-decoration:none}
+.side a.nav:hover{color:var(--ink)}
+.side a.nav.on{background:var(--brandsoft);color:var(--brand2);font-weight:700}
+.sidefoot{margin-top:auto;padding:10px 8px;border-top:1px solid var(--line);font-size:12.5px;color:var(--ink2)}
+.sidefoot b{display:block;color:var(--ink);font-weight:500}
+.sidefoot a,.sidefoot button{color:var(--ink2);background:none;border:0;padding:0;font:inherit;cursor:pointer;text-decoration:underline}
+.topbar{height:3px;background:var(--brand)}
+.page{max-width:1080px;margin:0 auto;padding:30px 32px 80px}
+.crumb{font:400 11.5px var(--mono);color:var(--ink3);margin-bottom:6px;text-transform:uppercase;letter-spacing:.06em}
+.page h1{font-size:26px;line-height:1.15;font-weight:800;letter-spacing:-.025em;margin:0}
+.page .sub{color:var(--ink2);margin:6px 0 26px;font-size:14px}
+@media(max-width:900px){.shell{grid-template-columns:1fr}.side{position:static;height:auto;flex-direction:row;flex-wrap:wrap;padding:10px}.side .brand{padding:4px 8px}.sidefoot{display:none}.page{padding:20px 16px 60px}}
+
+
+.pgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:14px}
+.pcard{display:flex;flex-direction:column;background:#fff;border:1px solid var(--line);border-radius:10px;padding:16px 18px;text-decoration:none;color:var(--ink);transition:border-color .12s ease,box-shadow .12s ease}
+.pcard:hover{border-color:#cfcfc9;box-shadow:0 2px 10px rgba(20,32,26,.06)}
+.pbody{display:flex;flex-direction:column;gap:9px;flex:1}
+.pbody .pr{font-size:15px;font-weight:700;letter-spacing:-.01em;line-height:1.25}
+.pbody .pc{color:var(--ink2);font-size:13px}
+.pmeta{display:flex;flex-wrap:wrap;gap:6px}
+.pmeta i{font-style:normal;font-size:11.5px;color:var(--ink2);border:1px solid var(--line);border-radius:5px;padding:2px 7px}
+.pmeta i.d{border-style:dashed;color:var(--ink3)}
+.pfoot{margin-top:auto;display:flex;align-items:center;gap:10px;padding-top:11px;border-top:1px solid #f0f0ec;font-size:12.5px}
+.pfoot .go{margin-left:auto;font-weight:600;color:var(--brand2)}
+.login{max-width:380px;margin:10vh auto;background:#fff;border:1px solid var(--line);border-radius:10px;padding:22px}
+.login h1{font-size:19px}
+</style>
+</head>
+<body>
+<div class="shell">
+<aside class="side">
+  <div class="brand"><img class="logo" src="assets/yaxis-logo.png" alt="Y-Axis"><span class="demo">Demo build</span></div>
+  <a class="nav" href="/dashboard.html?tab=overview"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>Overview</a>
+  <a class="nav" href="/dashboard.html?tab=jobs"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2M3 13h18"/></svg>My applications</a>
+  <a class="nav" href="/dashboard.html?tab=proofs"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 3v6c0 4.5-3.2 8-8 9-4.8-1-8-4.5-8-9V6z"/><path d="M8.5 12l2.5 2.5L16 9.5"/></svg>Proofs</a>
+  <a class="nav on" href="/cv.html"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-7 8-7s8 3 8 7"/></svg>Profile and CV</a>
+  <a class="nav" href="/jobs.html"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2M3 13h18"/></svg>Find jobs</a>
+  <a class="nav" href="/dashboard.html?tab=ask"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20.5l1.4-4.6A8 8 0 1 1 21 12z"/><path d="M9 11h6M9 14h3.5"/></svg>Ask</a>
+  <a class="nav" href="/dashboard.html?tab=notify"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>Notifications</a>
+  <a class="nav" href="/dashboard.html?tab=prep"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>Interview prep</a>
+  <a class="nav" href="/dashboard.html?tab=gmail"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>Gmail</a>
+  <a class="nav" href="/dashboard.html?tab=account"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>Account</a>
+  <div class="sidefoot"><b id="who"></b>Client &middot; <button id="out" style="display:none">Sign out</button></div>
+</aside>
+<div class="main">
+  <div class="topbar"></div>
+  <div class="page">
+    <div class="crumb">Client / Profile</div>
+    <h1>Profile and CV</h1>
+    <div class="sub">What the agent reads before it applies for you: your details, your employers, your skills and the CV your applications start from.</div>
+    <main id="app"></main>
+  </div>
+</div>
+</div>
+<script>
+var TOKEN="",NAME="";
+try{TOKEN=localStorage.getItem("jssTok")||sessionStorage.getItem("jssTok")||"";NAME=localStorage.getItem("jssName")||sessionStorage.getItem("jssName")||"";}catch(e){}
+var STATE={profile:null,draft:null,apps:null,base:null,replace:false,busy:false,msg:""};
+function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
+function fmtIST(iso){var d=new Date(iso);if(isNaN(d.getTime()))return "";return d.toLocaleString("en-IN",{day:"numeric",month:"short",year:"numeric",hour:"2-digit",minute:"2-digit",timeZone:"Asia/Kolkata"})+" IST";}
+function fmtDay(d){if(!d)return "";var x=new Date(d);if(isNaN(x.getTime()))return "";return x.toLocaleDateString("en-IN",{day:"numeric",month:"short",year:"numeric",timeZone:"Asia/Kolkata"});}
+function api(p,o){o=o||{};o.cache="no-store";o.headers=Object.assign({"Content-Type":"application/json"},TOKEN?{Authorization:"Bearer "+TOKEN}:{});return fetch(p,o).then(function(r){return r.json().then(function(j){j.__status=r.status;return j})})}
+function saveToken(t,n){TOKEN=t;NAME=n||"";try{localStorage.setItem("jssTok",t);localStorage.setItem("jssRole","client");localStorage.setItem("jssName",NAME)}catch(e){}sessionStorage.setItem("jssTok",t);sessionStorage.setItem("jssRole","client");sessionStorage.setItem("jssName",NAME)}
+function signOut(){fetch("/api/p/logout",{method:"POST"});TOKEN="";NAME="";try{localStorage.removeItem("jssTok");localStorage.removeItem("jssRole");localStorage.removeItem("jssName")}catch(e){}sessionStorage.clear();render()}
+
+function loginView(){
+ return '<div class="login"><h1>Sign in</h1><p class="muted" style="margin-top:0">Use the username and password Y-Axis gave you.</p>'+
+ '<div class="field"><label>Username</label><input id="u" autocomplete="username"></div>'+
+ '<div class="field"><label>Password</label><input id="p" type="password" autocomplete="current-password"></div>'+
+ '<button class="btn" id="go">Sign in</button><p class="msg err" id="err"></p></div>';
+}
+function fieldHtml(f){
+ var needs=!f.value;
+ return '<div class="field"><label>'+esc(f.label)+(needs?'<span class="needs">needs you</span>':'')+'</label>'+
+ '<input data-f="'+esc(f.id)+'" value="'+esc(f.value)+'">'+
+ (f.evidence?'<div class="ev">from your CV: '+esc(f.evidence)+'</div>':'<div class="ev">not in your CV</div>')+'</div>';
+}
+function reviewView(d){
+ var p=d.parsed||{}, f=p.fields||[];
+ var emp=(p.employers||[]).map(function(e,i){
+  return '<div class="row" data-emp="'+i+'"><div class="grid3">'+
+   '<div class="field" style="margin:0"><label>Role</label><input data-k="title" value="'+esc(e.title)+'"></div>'+
+   '<div class="field" style="margin:0"><label>Employer</label><input data-k="company" value="'+esc(e.company)+'"></div>'+
+   '<div class="field" style="margin:0"><label>Dates</label><input data-k="period" value="'+esc(e.period)+'"></div>'+
+   '</div><div class="ev">from your CV: '+esc(e.evidence||"")+'</div><button class="rm" data-rm="'+i+'">Remove this one</button></div>';
+ }).join("");
+ var edu=(p.education||[]).map(function(e,i){
+  return '<div class="field"><input data-edu="'+i+'" value="'+esc(e.line)+'"><div class="ev">from your CV: '+esc(e.evidence||"")+'</div></div>';
+ }).join("");
+ return '<div class="card"><h2>Check what we read from your CV</h2>'+
+ '<p class="hint">Every value below is quoted from your CV underneath it. Nothing is filled in unless the CV says it. Anything blank is marked <span class="needs">needs you</span> - please add it before saving.</p>'+
+ '<div class="grid2">'+f.slice(0,4).map(fieldHtml).join("")+'</div>'+fieldHtml(f[4]||{id:"currentRole",label:"Current role",value:"",evidence:""})+
+ '<h2 style="margin-top:20px">Employers</h2>'+(emp||'<p class="muted">No employer history was found in the CV. Add it below if you want it on your profile.</p>')+
+ '<div id="empWrap"></div>'+
+ '<h2 style="margin-top:20px">Education</h2>'+(edu||'<p class="muted">No education section was found.</p>')+
+ '<h2 style="margin-top:20px">Skills</h2>'+
+ '<div class="field"><label>Skills, separated by commas</label><input id="skills" value="'+esc((p.skills||[]).join(", "))+'">'+
+ '<div class="ev">'+(p.skillsHow?esc(p.skillsHow):"")+'</div></div>'+
+ '<div style="display:flex;gap:10px;align-items:center;margin-top:18px"><button class="btn" id="save">Save my profile</button>'+
+ '<button class="btn ghost" id="reupload">Upload a different CV</button><span class="msg" id="smsg"></span></div>'+
+ '<p class="muted" style="font-size:12px;margin:14px 0 0">This CV was read as text from '+esc(d.fileName||"the PDF")+'. We keep the file with your record.</p></div>';
+}
+function savedView(p){
+ var e=(p.employers||[]).map(function(x){return '<tr><td>'+esc(x.title)+'</td><td>'+esc(x.company)+'</td><td>'+esc(x.period)+'</td></tr>'}).join("");
+ return '<div class="card"><h2>Your profile</h2><p class="hint">'+(fmtIST(p.savedAt)?("Saved on "+esc(fmtIST(p.savedAt))):"Saved, though this profile did not record when")+(p.fileName?' from '+esc(p.fileName):'')+'.</p>'+
+ '<div class="grid2"><div class="field"><label>Name</label><input value="'+esc(p.fields.name)+'" readonly></div>'+
+ '<div class="field"><label>Email</label><input value="'+esc(p.fields.email)+'" readonly></div>'+
+ '<div class="field"><label>Phone</label><input value="'+esc(p.fields.phone)+'" readonly></div>'+
+ '<div class="field"><label>Where you are based</label><input value="'+esc(p.fields.location)+'" readonly></div></div>'+
+ '<div class="field"><label>Current role</label><input value="'+esc(p.fields.currentRole)+'" readonly></div>'+
+ (e?'<table><thead><tr><th>Role</th><th>Employer</th><th>Dates</th></tr></thead><tbody>'+e+'</tbody></table>':'')+
+ '<p class="muted" style="margin:12px 0 0">Skills: '+esc((p.skills||[]).join(", ")||"not added")+'</p>'+
+ baseBlock()+'</div>';
+}
+function baseBlock(){
+ var b=STATE.base||{};
+ var when=fmtIST(b.uploadedAt);
+ return '<h2 style="margin-top:22px">Base resume</h2>'+
+ '<p class="hint">This is the resume every score is measured against, and the file the extension sends when an application form asks for one. Uploading a new one replaces it and the scores are measured against the new file from then on. Applications already filed keep the resume they were actually sent with.</p>'+
+ '<div style="border:1px solid var(--line);border-radius:8px;padding:12px;background:#fcfcfa">'+
+ '<div><b>'+esc(b.fileName||"not stored as a file")+'</b>'+(b.version?' <span class="pill">version '+b.version+'</span>':'')+'</div>'+
+ '<div class="muted" style="font-size:12.5px;margin-top:4px">'+
+ (when?'Uploaded '+esc(when):'')+(b.textChars?' · '+b.textChars+' characters of text read':'')+'</div>'+
+ '<div style="margin-top:10px"><button class="btn ghost" id="replaceBase">Replace base resume</button>'+
+ (b.download?' <button class="btn ghost" id="openBase">Open the file</button>':'')+
+ '</div></div>';
+}
+function uploadView(){
+ var rep=STATE.replace;
+ return '<div class="card"><h2>'+(rep?"Replace your base resume":"Start with your CV")+'</h2><p class="hint">'+(rep?"Upload the new resume as a PDF. It becomes the base resume, and every score is measured against it from then on. Your profile fields stay as they are.":"Upload it as a PDF. We read the text, show you every field it found, and you correct anything before it is saved.")+'</p>'+
+ '<div class="drop" id="drop"><b>Drop your CV here, or click to choose</b><div class="small">PDF only, up to 6 MB</div>'+
+ '<input type="file" id="file" class="vh" accept="application/pdf,.pdf" aria-label="Choose your CV as a PDF"></div><p class="msg" id="umsg"></p></div>';
+}
+function baseOnlyView(){
+ /* A client can have a CV on their record without ever having run the read-and-check step. Saying "Start with
+    your CV" to that person asks them for a file we already hold, so the page shows the file we have, when it was
+    saved, and offers a new upload only as a way to have the fields read. */
+ var b=STATE.base||{};
+ var when=fmtIST(b.uploadedAt);
+ return '<div class="card"><h2>Your CV is on file</h2>'+
+  '<p class="hint">'+esc(b.fileName||"Your CV")+(when?(' was saved on '+esc(when)):' is saved on your record')+'. Every application starts from this file.'+
+  ' The profile fields have not been filled in from it yet. Nothing here is required of you; if you want them on your profile, upload the same CV below and we read it.</p>'+
+  '<div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:4px">'+
+  '<button class="btn ghost" id="openBase">Open the CV we have</button></div>'+
+  '<h2 style="margin-top:22px">Have us read the fields from it</h2>'+
+  '<p class="hint">Upload the same CV again as a PDF and we read it, show you every field it found, and you correct anything before it is saved.</p>'+
+  '<div class="drop" id="drop"><b>Drop your CV here, or click to choose</b><div class="small">PDF only, up to 6 MB</div>'+
+  '<input type="file" id="file" class="vh" accept="application/pdf,.pdf" aria-label="Choose your CV as a PDF"></div><p class="msg" id="umsg"></p></div>';
+}
+function appsView(apps){
+ if(apps===null)return '';
+ if(!apps.length)return '<div class="card"><h2>Where your applications stand</h2><p class="muted">No applications have been filed for you yet. Your consultant adds them as they apply on your behalf.</p></div>';
+ var cards=apps.map(function(a){
+  /* the server's placeholder for a role it never read is not a client-facing title */
+  var rl=String(a.role||""); if(/^role not captured yet$/i.test(rl.trim()))rl="";
+  var co=String(a.company||""); if(companyLooksLikeRole(co,!!rl))co="";
+  /* a host is the site the form was on, not who is hiring */
+  if(/^[a-z0-9-]+(\.[a-z0-9-]+)+$/i.test(co)||/^www\./i.test(co))co="";
+  return '<a class="pcard" href="/application.html?id='+encodeURIComponent(a.id||"")+'">'+
+   '<div class="pbody"><div class="pr">'+esc(rl||"Application filed, role not captured")+'</div>'+
+   '<div class="pc">'+esc(co||"employer not read from the page")+'</div>'+
+   '<div class="pmeta"><i'+(a.receipt?'':' class="d"')+'>'+esc(a.receipt||"no receipt issued")+'</i><i>'+esc(fmtDay(a.appliedOn)||"date not recorded")+'</i></div>'+
+   '<div class="pfoot"><span class="pill">'+esc(a.state||"")+'</span><span class="go">Open &rarr;</span></div></div></a>';
+ }).join("");
+ return '<div class="card"><h2>Where your applications stand</h2><p class="hint">Each card is an application filed for you, with the state it reached. Open one for the full record.</p>'+
+ '<div class="pgrid">'+cards+'</div></div>';
+}
+
+function companyLooksLikeRole(co,roleKnown){
+  /* A capture whose role was never read sometimes lands the job's heading in the company field ("Associate Engineer",
+     "Product Operations Intern"). Printing that as the employer states something false, so it is withheld and the page
+     says the employer was not read. Only fires when the role is unknown and the words are role words, and never when
+     the string looks like a registered company. */
+  if(roleKnown)return false;
+  var s=String(co||"").trim();
+  if(!s)return false;
+  if(/\b(ltd|limited|pvt|private|inc|llp|corp|corporation|gmbh|plc|technologies|technology|solutions|services|systems|group|consulting|labs|software|infotech)\b/i.test(s))return false;
+  return /\b(engineer|engineering|manager|management|analyst|developer|designer|intern|internship|lead|consultant|specialist|executive|officer|architect|scientist|director|associate|coordinator|administrator|technician|supervisor|head)\b/i.test(s);
+}
+function render(){
+ var app=document.getElementById("app");
+ document.getElementById("who").textContent=TOKEN?(NAME||""):"";
+ document.getElementById("out").style.display=TOKEN?"":"none";
+ if(!TOKEN){app.innerHTML=loginView();wireLogin();return}
+ var html="";
+ if(STATE.draft)html=reviewView(STATE.draft);
+ else if(STATE.profile&&STATE.profile.saved)html=savedView(STATE.profile);
+ else if(STATE.base&&STATE.base.set&&(STATE.base.fileName||STATE.base.file))html=baseOnlyView();
+ else html=uploadView();
+ app.innerHTML=html+appsView(STATE.apps);
+ wire();
+}
+function wireLogin(){
+ var u=document.getElementById("u"),p=document.getElementById("p"),e=document.getElementById("err");
+ function go(){
+  e.textContent="";
+  api("/api/p/login",{method:"POST",body:JSON.stringify({kind:"client",username:u.value.trim(),password:p.value})}).then(function(j){
+   if(j.token){saveToken(j.token,j.name);boot()}
+   else e.textContent=j.error||"Sign-in failed";
+  }).catch(function(){e.textContent="Could not reach the server. Try again."});
+ }
+ document.getElementById("go").onclick=go;
+ p.onkeydown=function(ev){if(ev.key==="Enter")go()};
+}
+function wire(){
+ var out=document.getElementById("out");if(out)out.onclick=signOut;
+ var drop=document.getElementById("drop"),file=document.getElementById("file");
+ if(drop){
+  drop.onclick=function(){file.click()};
+  drop.ondragover=function(ev){ev.preventDefault();drop.classList.add("over")};
+  drop.ondragleave=function(){drop.classList.remove("over")};
+  drop.ondrop=function(ev){ev.preventDefault();drop.classList.remove("over");if(ev.dataTransfer.files[0])upload(ev.dataTransfer.files[0])};
+  file.onchange=function(){if(file.files[0])upload(file.files[0])};
+ }
+ var ob=document.getElementById("openBase");
+ if(ob)ob.onclick=function(){
+  fetch("/api/p/me/base-resume/file",{headers:TOKEN?{Authorization:"Bearer "+TOKEN}:{}}).then(function(r){
+   if(!r.ok)throw new Error("no file");
+   return r.blob();
+  }).then(function(b){
+   var u=URL.createObjectURL(b);var a=document.createElement("a");a.href=u;a.target="_blank";a.rel="noopener";a.click();
+   setTimeout(function(){URL.revokeObjectURL(u)},30000);
+  }).catch(function(){alert("The stored file could not be opened. It may have been removed from the server.")});
+ };
+ var rb=document.getElementById("replaceBase");
+ if(rb)rb.onclick=function(){STATE.replace=true;STATE.profile=null;STATE.draft=null;render();setTimeout(function(){var d=document.getElementById("drop");if(d)d.click()},60)};
+ var re=document.getElementById("reupload");
+ if(re)re.onclick=function(){STATE.draft=null;STATE.profile=null;STATE.msg="";STATE.apps=null;render();setTimeout(function(){var d=document.getElementById("drop");if(d)d.click()},60)};
+ var save=document.getElementById("save");
+ if(save)save.onclick=doSave;
+ Array.prototype.forEach.call(document.querySelectorAll("[data-rm]"),function(b){
+  b.onclick=function(){
+   var i=+b.getAttribute("data-rm");
+   STATE.draft.parsed.employers.splice(i,1);render();
+  };
+ });
+}
+function upload(f){
+ if(!/\.pdf$/i.test(f.name)&&f.type!=="application/pdf"){document.getElementById("umsg").className="msg err";document.getElementById("umsg").textContent="That is not a PDF. Save your CV as a PDF and choose that file.";return}
+ if(f.size>6*1024*1024){document.getElementById("umsg").className="msg err";document.getElementById("umsg").textContent="That PDF is larger than 6 MB. Send a smaller one.";return}
+ var m=document.getElementById("umsg");m.className="msg";m.textContent="Reading "+f.name+" ...";
+ var r=new FileReader();
+ r.onload=function(){
+  var b64=String(r.result).split(",")[1]||"";
+  var rep=STATE.replace;
+  api(rep?"/api/p/me/base-resume":"/api/p/me/cv",{method:"POST",body:JSON.stringify({fileName:f.name,data:b64})}).then(function(j){
+   if(rep&&j.ok){STATE.replace=false;STATE.base=j.base;STATE.msg="Base resume replaced.";boot();return}
+   if(j.draft){STATE.draft=j.draft;STATE.profile=null;STATE.msg="";render()}
+   else{m.className="msg err";m.textContent=j.error||"That CV could not be read."}
+  }).catch(function(){m.className="msg err";m.textContent="Could not reach the server. Try again."});
+ };
+ r.readAsDataURL(f);
+}
+function doSave(){
+ var f={};
+ Array.prototype.forEach.call(document.querySelectorAll("[data-f]"),function(i){f[i.getAttribute("data-f")]=i.value});
+ var emp=[];
+ Array.prototype.forEach.call(document.querySelectorAll("[data-emp]"),function(row){
+  var o={};Array.prototype.forEach.call(row.querySelectorAll("[data-k]"),function(i){o[i.getAttribute("data-k")]=i.value});emp.push(o);
+ });
+ var edu=[];
+ Array.prototype.forEach.call(document.querySelectorAll("[data-edu]"),function(i){edu.push({line:i.value})});
+ var skills=(document.getElementById("skills").value||"").split(",").map(function(s){return s.trim()}).filter(Boolean);
+ var msg=document.getElementById("smsg"),btn=document.getElementById("save");
+ if(!f.name||!f.name.trim()){msg.className="msg err";msg.textContent="A name is needed before this can be saved.";return}
+ btn.disabled=true;msg.className="msg";msg.textContent="Saving ...";
+ api("/api/p/me/cv/save",{method:"POST",body:JSON.stringify({fields:f,employers:emp,education:edu,skills:skills})}).then(function(j){
+  btn.disabled=false;
+  if(j.ok){STATE.draft=null;STATE.profile=j.profile;STATE.base=j.base||STATE.base;STATE.msg="";render();loadApps()}
+  else{msg.className="msg err";msg.textContent=j.error||"Could not save."}
+ }).catch(function(){btn.disabled=false;msg.className="msg err";msg.textContent="Could not reach the server. Try again."});
+}
+function loadApps(){api("/api/p/me/applications").then(function(j){STATE.apps=j.applications||[];render()})}
+function boot(){
+ api("/api/p/me/cv").then(function(j){
+  if(j.__status===401||j.__status===403){TOKEN="";render();return}
+  STATE.profile=j.profile||null;STATE.draft=j.draft||null;STATE.base=j.base||STATE.base;
+  loadApps();
+  render();
+ }).catch(function(){render()});
+}
+if(TOKEN)boot();else render();
+</script>
+</body>
+</html>

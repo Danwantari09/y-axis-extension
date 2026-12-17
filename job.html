@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Job · Y-Axis</title>
+<style>
+:root{--ink:#1b1b19;--mut:#6c6c64;--line:#e5e3dc;--bg:#faf9f6;--red:#c4342a;--green:#2f6b46;--amber:#8a6d1f;--blue:#2c5d8a}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+header{display:flex;align-items:center;justify-content:space-between;padding:16px 26px;border-bottom:1px solid var(--line);background:#fff}
+.brand{font-weight:700}.brand i{color:var(--red);font-style:normal}
+nav a{color:var(--mut);text-decoration:none;margin-left:18px;font-size:14px}
+main{max-width:900px;margin:0 auto;padding:26px 20px 70px}
+h1{font-size:24px;margin:0 0 4px}
+.meta{color:var(--mut);font-size:14px;margin:0 0 16px}
+.box{background:#fff;border:1px solid var(--line);border-radius:12px;padding:18px 20px;margin-bottom:16px}
+h2{font-size:16px;margin:0 0 10px}
+.miss{color:var(--amber);font-size:14px}
+.tag{display:inline-block;padding:2px 9px;border-radius:999px;font-size:12px;border:1px solid var(--line);color:var(--mut);background:#fbfaf7}
+.tag.seen{border-color:#dfe3ea;background:#f5f7fa;color:var(--blue)}
+.tag.applied{border-color:#cfe3d6;background:#f4faf6;color:var(--green)}
+.tag.shortlisted{border-color:#e6d3a3;background:#fdf8ea;color:var(--amber)}
+ul{padding-left:18px;margin:8px 0 0}
+li{margin-bottom:5px}
+a.btn{display:inline-block;background:var(--red);color:#fff;text-decoration:none;padding:9px 16px;border-radius:9px;font-size:14px;font-weight:600}
+a.link{color:var(--red);text-decoration:none;font-size:14px}
+table{width:100%;border-collapse:collapse;font-size:14px}
+td,th{text-align:left;padding:9px 0;border-bottom:1px solid var(--line)}
+tr:last-child td{border-bottom:none}
+th{font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--mut);font-weight:600}
+.staffonly{display:none}
+body.staff .staffonly{display:block}
+</style></head>
+<body>
+<header><div class="brand"><i>Y</i> AXIS</div><nav><a href="/jobs.html">Jobs</a><a href="/dashboard.html">Dashboard</a></nav></header>
+<main id="main"><p class="miss">Loading…</p></main>
+<script>
+function esc(s){return String(s==null?"":s).replace(/[&<>"]/g,function(c){return({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"})[c];});}
+function tok(){try{return localStorage.getItem("jssTok")||sessionStorage.getItem("jssTok")||"";}catch(e){return "";}}
+function rel(iso){if(!iso)return "";var d=new Date(iso);if(isNaN(d.getTime()))return "";var days=Math.floor((Date.now()-d.getTime())/86400000);if(days<=0)return "today";if(days===1)return "yesterday";if(days<30)return days+" days ago";return d.toLocaleDateString(undefined,{day:"numeric",month:"short",year:"numeric"});}
+var id = new URLSearchParams(location.search).get("id") || "";
+var t = tok();
+fetch("/api/jobs?id=" + encodeURIComponent(id), { cache: "no-store", headers: t ? { Authorization: "Bearer " + t } : {} })
+  .then(function (r) { if (r.status === 401) throw new Error("Sign in on the dashboard first, then come back."); return r.json(); })
+  .then(function (j) {
+    var r = (j.jobs || [])[0];
+    document.body.className = j.skin === "staff" ? "staff" : "";
+    if (!r) { document.getElementById("main").innerHTML = '<p class="miss">No job with that id in the catalogue.</p>'; return; }
+    var st = r.state || "seen";
+    var pay = r.salaryParsed ? esc(r.salaryParsed.label) : '<span class="miss">salary not shown on the page</span>';
+    var posted = r.postedIso ? esc(rel(r.postedIso)) : '<span class="miss">posted date not shown on the page</span>';
+    var where = r.location ? esc(r.location) + (r.country ? " · " + esc(r.country) : "") : '<span class="miss">location not shown on the page</span>';
+    var reqs = (r.requirements || []).length ? "<ul>" + r.requirements.map(function (x) { return "<li>" + esc(x) + "</li>"; }).join("") + "</ul>" : (staffSkin ? '<p class="miss">requirements not shown on the page</p>' : "");
+    var apps = (r.applications || []).length ? "<table><thead><tr><th>Client</th><th>Filed</th><th>Receipt</th><th>Resume</th></tr></thead><tbody>" +
+      r.applications.map(function (a) { return "<tr><td>" + esc(a.clientId || "unassigned") + "</td><td>" + esc(String(a.time || "").slice(0, 16).replace("T", " ")) + "</td><td>" + (a.receiptNo ? esc(a.receiptNo) : '<span class="miss">no receipt</span>') + "</td><td>" + (a.resumeName ? esc(a.resumeName) : '<span class="miss">no resume recorded</span>') + "</td></tr>"; }).join("") + "</tbody></table>"
+      : "";
+    var staff = j.skin === "staff" ? '<div class="box staffonly"><h2>Staff view</h2><table>' +
+      "<tr><th>Raw address</th><td><a class='link' href='" + esc(r.url) + "' target='_blank' rel='noopener'>" + esc(r.url) + "</a></td></tr>" +
+      "<tr><th>How it entered</th><td>" + esc(r.entry || "seen") + "</td></tr>" +
+      "<tr><th>Filled by</th><td>" + esc(Object.keys(r.fieldRoutes || {}).map(function (k) { return k + " via " + r.fieldRoutes[k]; }).join("; ") || "nothing filled yet") + "</td></tr>" +
+      "<tr><th>Still missing</th><td>" + esc((r.missing || []).join(", ") || "nothing") + "</td></tr>" +
+      "<tr><th>Source</th><td>" + esc(r.source || "") + " (" + esc(r.sourceKind || "") + ")</td></tr></table></div>" : "";
+    document.getElementById("main").innerHTML =
+      "<h1>" + esc(r.displayTitle || r.title || (r.company ? r.company + " role" : "Role")) + "</h1>" +
+      '<p class="meta">' + (r.company ? esc(r.company) : '<span class="miss">company not shown on the page</span>') + " · " + where + " · " + (r.workMode ? esc(r.workMode) : '<span class="miss">work mode not shown on the page</span>') + " · " + pay + " · " + posted + ' <span class="tag ' + st + '">' + st + "</span></p>" +
+      <div class="box"><h2>Description</h2>' + (r.description ? "<p>" + esc(r.description) + "</p>" : (staffSkin ? '<p class="miss">description not shown on the page</p>' : "")) + "<h2 style='margin-top:16px'>Requirements</h2>" + reqs +
+      '<p style="margin-top:16px"><a class="btn" id="applybtn" href="' + esc(r.applyUrl || r.url) + '" target="_blank" rel="noopener">Apply on the original site</a> <span class="mut" id="intentmsg"></span></p></div>' +
+      (apps ? '<div class="box"><h2>' + (staffSkin ? "Applications against this job" : "Your application") + "</h2>" + apps + "</div>" : "") + staff;
+  })
+  .catch(function (e) { document.getElementById("main").innerHTML = '<p class="miss">' + esc(e.message) + "</p>"; });
+document.addEventListener("click", function (ev) {
+  var a = ev.target.closest ? ev.target.closest("#applybtn") : null;
+  if (!a) return;
+  fetch("/api/p/jobs-intent", { method: "POST", headers: Object.assign({ "Content-Type": "application/json" }, t ? { Authorization: "Bearer " + t } : {}),
+    body: JSON.stringify({ jobId: id, url: a.getAttribute("href"), clientId: new URLSearchParams(location.search).get("client") || "" }) })
+    .then(function (r) { return r.json(); })
+    .then(function (j) { if (j.ok) document.getElementById("intentmsg").textContent = "opened to apply " + String(j.at || "").slice(11, 16); })
+    .catch(function () {});
+});
+</script>
+</body></html>

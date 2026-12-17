@@ -1,0 +1,881 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Client Status · Y-Axis</title>
+<link rel="icon" href="assets/yaxis-logo.png"><link rel="stylesheet" href="assets/geist.css"><link rel="stylesheet" href="assets/mulish.css"><link rel="stylesheet" href="assets/premium.css">
+<style>
+:root{
+  --bg:#f8f9fa;--panel:#fff;--side:#fff;--ink:#212529;--ink2:#6a6a64;--ink3:#9a9a93;
+  --line:#e8e8e4;--line2:#f0f0ec;--accent:#0f6a43;--accentsoft:#e8f3ed;--brand:#E53F25;--brand2:#c8321a;--brandsoft:#fdeeea;
+  --amber:#a8650a;--ambersoft:#fbf2e2;--red:#b3362a;--redsoft:#faebe8;--blue:#2b5b8a;--bluesoft:#e8eff6;
+  --sans:"Mulish","Muli",system-ui,sans-serif;--mono:"Geist Mono",ui-monospace,Consolas,monospace;--r:8px;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:14px/1.5 var(--sans);-webkit-font-smoothing:antialiased;font-feature-settings:"tnum" 1}
+a{color:var(--brand2);text-underline-offset:3px}
+.shell{display:grid;grid-template-columns:232px 1fr;min-height:100vh}
+.side{background:var(--side);border-right:1px solid var(--line);padding:18px 12px;display:flex;flex-direction:column;gap:2px;position:sticky;top:0;height:100vh}
+.brand{display:flex;align-items:center;gap:9px;padding:2px 8px 20px}
+.logo{height:30px;width:auto;display:block}.demo{white-space:nowrap;margin-left:auto;font:600 9.5px var(--sans);letter-spacing:.08em;text-transform:uppercase;color:var(--ink3);border:1px solid var(--line);border-radius:99px;padding:2px 8px}
+.topbar{height:3px;background:var(--brand)}
+.nav{display:flex;align-items:center;gap:9px;width:100%;text-align:left;padding:7px 9px;border:1px solid transparent;border-radius:6px;background:none;font:500 13.5px var(--sans);color:var(--ink2);cursor:pointer}
+.nav:hover{color:var(--ink)}
+.nav.on{background:var(--brandsoft);border-color:transparent;color:var(--brand2);font-weight:700}
+.nav .n{margin-left:auto;font:400 11px var(--mono);color:var(--ink3)}
+.sidefoot{margin-top:auto;padding:10px 8px;border-top:1px solid var(--line);font-size:12.5px;color:var(--ink2)}
+.sidefoot b{display:block;color:var(--ink);font-weight:500}
+.sidefoot a{color:var(--ink2)}
+.banner{border-bottom:1px solid var(--line);padding:7px 32px;font:400 11px var(--mono);color:var(--ink3);letter-spacing:.02em;background:#fff}
+.main{min-width:0}
+.page{max-width:1080px;margin:0 auto;padding:30px 32px 80px}
+.crumb{font:400 11.5px var(--mono);color:var(--ink3);margin-bottom:6px;text-transform:uppercase;letter-spacing:.06em}
+h1{font-size:26px;line-height:1.15;font-weight:800;letter-spacing:-.025em;margin:0}
+.sub{color:var(--ink2);margin:6px 0 26px}
+h2{font-size:13px;font-weight:500;color:var(--ink2);margin:0 0 14px}
+.box{background:var(--panel);border:1px solid var(--line);border-radius:var(--r)}
+.pad{padding:20px 22px}
+.stats{display:grid;grid-template-columns:repeat(4,1fr)}
+.stat{padding:18px 22px;border-right:1px solid var(--line)}.stat:last-child{border-right:0}
+.stat span{display:block;font-size:12.5px;color:var(--ink2)}
+.stat b{display:block;font-size:32px;font-weight:800;letter-spacing:-.03em;line-height:1.2;margin-top:4px}
+.row2{display:grid;grid-template-columns:1.25fr 1fr;gap:16px;margin-top:16px}
+.stack{display:flex;height:10px;border-radius:99px;overflow:hidden;background:var(--line2);gap:2px}
+.stack i{display:block;height:100%}
+.legend{margin-top:16px}
+.legend div{display:flex;align-items:center;gap:10px;padding:7px 0;border-top:1px solid var(--line2);font-size:13.5px}
+.legend div:first-child{border-top:0}
+.legend em{width:8px;height:8px;border-radius:2px;display:inline-block}
+.legend .v{margin-left:auto;font:400 12.5px var(--mono);color:var(--ink2)}
+.week{display:flex;align-items:flex-end;gap:12px;height:120px;padding-top:6px}
+.week div{display:flex;flex-direction:column;align-items:center;gap:6px;font:400 11px var(--mono);color:var(--ink3)}
+.week i{display:block;width:26px;background:var(--ink);border-radius:3px 3px 0 0}
+table{width:100%;border-collapse:collapse}
+th{font-weight:500;font-size:12px;color:var(--ink3);text-align:left;padding:10px 16px;border-bottom:1px solid var(--line)}
+td{padding:12px 16px;border-bottom:1px solid var(--line2);vertical-align:middle}
+tr:last-child td{border-bottom:0}
+tbody tr.click{cursor:pointer}tbody tr.click:hover td{background:#fafaf8}tbody tr.sel td{background:#f6f8f6}
+td .t{font-weight:500}td .s{color:var(--ink2);font-size:12.5px}
+.dot{display:inline-flex;align-items:center;gap:7px;font-size:13px}.dot::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--c,#999)}
+.scope{font:500 10px var(--mono);letter-spacing:.06em;padding:2px 6px;border-radius:4px;border:1px solid;display:inline-block;vertical-align:middle}
+.scope.real{color:var(--accent);border-color:#bfdccd;background:var(--accentsoft)}.scope.sample{color:var(--amber);border-color:#ecd5a9;background:var(--ambersoft)}
+.split{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,400px);gap:16px;align-items:start}
+.kv{display:grid;grid-template-columns:130px minmax(0,1fr);gap:0}
+.kv>div{min-width:0;overflow-wrap:anywhere;padding:10px 0;border-top:1px solid var(--line2)}.kv>div:nth-child(-n+2){border-top:0}
+.kv .k{color:var(--ink2);font-size:12.5px}
+.chip{display:inline-block;font:400 12px var(--mono);padding:2px 8px;border-radius:5px;background:var(--accentsoft);color:var(--accent);margin:0 5px 5px 0}
+.chip.w{background:var(--ambersoft);color:var(--amber)}
+.muted{color:var(--ink2)}.small{font-size:12.5px}.mono{font-family:var(--mono)}
+button.btn{background:var(--brand);color:#fff;border:0;border-radius:6px;padding:8px 14px;font:500 13.5px var(--sans);cursor:pointer}
+button.btn:hover{background:var(--brand2)}
+button.ghost{background:#fff;color:var(--ink);border:1px solid var(--line)}button.ghost:hover{background:#f6f6f3}
+input,select,textarea{font:inherit;width:100%;padding:9px 11px;border:1px solid var(--line);border-radius:6px;background:#fff;color:var(--ink)}
+input:focus,select:focus,textarea:focus{outline:3px solid #fadbd4;border-color:var(--brand)}
+label{display:block;font-size:12.5px;font-weight:500;color:var(--ink2);margin:14px 0 5px}
+.chat{height:340px;overflow:auto;padding:4px 2px}
+.msg{margin:0 0 14px;white-space:pre-wrap;max-width:78%}
+.msg.me{margin-left:auto}.msg .b{display:inline-block;padding:10px 13px;border-radius:10px;border:1px solid var(--line);background:#fff}
+.msg.me .b{background:var(--ink);color:#fff;border-color:var(--ink)}
+.msg .f{display:block;font:400 11px var(--mono);color:var(--ink3);margin-top:5px}
+.ask{display:flex;gap:8px;border-top:1px solid var(--line);padding-top:14px;margin-top:6px}
+.empty{padding:36px;text-align:center;color:var(--ink2)}
+.login{display:grid;grid-template-columns:1.1fr 1fr;min-height:100vh}
+.lplate{background:#fff;border-radius:8px;padding:8px 14px;display:inline-block}.lhero{border-top:4px solid var(--brand);background:#17181a;color:#fff;padding:48px 56px;display:flex;flex-direction:column;justify-content:space-between}
+.lhero h2{font-size:36px;line-height:1.1;font-weight:800;letter-spacing:-.03em;color:#fff;margin:0 0 14px;max-width:420px}
+.lhero p{color:#b9b9b2;max-width:400px;margin:0}
+.lhero .mono{color:#85857e;font-size:11.5px}
+.lform{padding:56px;display:flex;align-items:center;justify-content:center}
+.lform .in{width:100%;max-width:340px}
+.lform h1{font-size:22px;margin-bottom:4px}
+.seg{display:grid;grid-template-columns:1fr 1fr;background:var(--line2);border-radius:7px;padding:3px;margin:18px 0 4px}
+.seg button{border:0;background:none;padding:7px;border-radius:5px;font:500 13px var(--sans);color:var(--ink2);cursor:pointer}
+.seg button.on{background:#fff;color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.08)}
+
+.pv{margin-top:30px;max-width:380px;background:#1f1f1c;border:1px solid #33332f;border-radius:10px;padding:16px 18px}
+.pvh{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
+.pvt{font-weight:600;color:#fff;margin-bottom:10px}
+.pvl{display:flex;align-items:center;gap:10px;padding:6px 0;color:#cfcfc8;font-size:13px}.pvl em{margin-left:auto;font:400 11px var(--mono);color:#85857e;font-style:normal}
+.pvl .d{width:8px;height:8px;border-radius:50%;border:1.5px solid #6a6a64;display:inline-block}.pvl .d.on{background:#4fb383;border-color:#4fb383}
+.pvb{height:6px;background:#33332f;border-radius:9px;margin-top:12px;overflow:hidden}.pvb i{display:block;height:100%;background:#4fb383}
+.pvc{display:flex;justify-content:space-between;margin-top:8px;font-size:12px;color:#85857e}.pvc b{color:#fff;font-weight:500}
+.trust{margin-top:22px;border-top:1px solid var(--line);padding-top:6px}.trust div{padding:9px 0;border-bottom:1px solid var(--line2)}.trust b{display:block;font-size:13px;font-weight:500}.trust span{font-size:12.5px;color:var(--ink2)}
+.fn{display:grid;grid-template-columns:130px 1fr 34px;gap:12px;align-items:center;margin-bottom:12px}.fl{font-size:13px;color:var(--ink2)}.fn b{font:500 14px var(--mono);text-align:right}
+.ft{height:10px;background:var(--line2);border-radius:99px;overflow:hidden}.ft i{display:block;height:100%;border-radius:99px}
+.fnote{font-size:12.5px;color:var(--ink2);border-top:1px solid var(--line2);padding-top:10px;margin-top:4px}
+.heat{display:flex;gap:4px}.hc{display:flex;flex-direction:column;gap:4px}.hc i{width:20px;height:20px;border-radius:4px;background:var(--line2);display:block}
+.mb{margin-bottom:12px}.mbt{display:flex;justify-content:space-between;font-size:13px;margin-bottom:5px}.mbt b{font:500 12.5px var(--mono)}
+.stat small{font-size:16px;color:var(--ink3);font-weight:400}
+.tl{position:relative;padding-left:4px}.tle{display:flex;gap:12px;padding-bottom:14px;position:relative}.tle:not(:last-child)::before{content:"";position:absolute;left:4px;top:12px;bottom:-2px;width:1px;background:var(--line)}
+.tle i{width:9px;height:9px;border-radius:50%;margin-top:5px;flex:none}.tle b{display:block;font-weight:500}.tle span{font-size:12.5px;color:var(--ink2)}
+.gal{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:16px}
+.gc{background:#fff;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.gt{display:block;height:150px;background:var(--line2);position:relative;overflow:hidden;border-bottom:1px solid var(--line)}.gt img{width:100%;height:100%;object-fit:cover;object-position:top}
+.gn{height:100%;display:grid;place-items:center;color:var(--ink3);font-size:12.5px}.gs{position:absolute;left:10px;top:10px}
+.gb{padding:14px}.gb .t{font-weight:500}.gl{display:flex;gap:14px;margin-top:10px;padding-top:10px;border-top:1px solid var(--line2)}
+.sug{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.sug button.sg{margin:0;padding:6px 11px;border-radius:99px;font:400 12.5px var(--sans);width:auto}
+@media(max-width:900px){.shell{grid-template-columns:1fr}.side{position:static;height:auto;flex-direction:row;flex-wrap:wrap;padding:10px}.brand{padding:4px 8px}.sidefoot{display:none}.split,.row2,.stats{grid-template-columns:1fr}.stat{border-right:0;border-bottom:1px solid var(--line)}.login{grid-template-columns:1fr}.lhero{display:none}.page{padding:20px 16px 60px}.kv{grid-template-columns:110px 1fr}}
+
+
+/* client application cards: the card is an entry point, the page behind it carries the detail */
+.ccards{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:14px}
+.ccard{display:flex;flex-direction:column;gap:12px;background:#fff;border:1px solid var(--line);border-radius:10px;padding:18px 18px 16px;text-decoration:none;color:var(--ink);transition:border-color .12s ease,box-shadow .12s ease}
+.ccard:hover{border-color:#cfcfc9;box-shadow:0 2px 10px rgba(20,32,26,.06)}
+.ccard .ch{display:flex;align-items:flex-start;gap:12px}
+.ccard .cr{flex:1;min-width:0}
+.ccard .cr b{display:block;font-size:15.5px;font-weight:700;letter-spacing:-.01em;line-height:1.25;overflow-wrap:anywhere}
+.ccard .cr span{display:block;color:var(--ink2);font-size:13px;margin-top:3px}
+.ccard .cf{display:flex;flex-wrap:wrap;gap:6px}
+.ccard .cf i{font-style:normal;font-size:12px;color:var(--ink2);border:1px solid var(--line);border-radius:5px;padding:2px 7px}
+.ccard .cf i.d{border-style:dashed;color:var(--ink3)}
+.ccard .cb{margin-top:auto;display:flex;align-items:center;gap:10px;padding-top:12px;border-top:1px solid var(--line2);font-size:12.5px;color:var(--ink2)}
+.ccard .cb .go{margin-left:auto;font-weight:600;color:var(--brand2)}
+.ccard .cb span.mono{white-space:nowrap}
+.ccard .cb>span{white-space:nowrap}
+.ccard .cring{width:46px;height:46px;border-radius:50%;flex:none;display:grid;place-items:center;font:700 14px var(--sans);border:2px solid var(--line);color:var(--ink2)}
+.ccard .cring.ns{width:auto;height:22px;padding:0 9px;border-radius:999px;border-width:1px;font:600 10.5px var(--sans);letter-spacing:.04em;text-transform:uppercase;color:var(--ink3);white-space:nowrap}
+.ccard .cring.hi{border-color:#9ecdb0;color:#1c7a4d}.ccard .cring.mid{border-color:#e3cf9b;color:#a8650a}
+.cnote{font-size:12.5px;color:var(--ink3);margin:14px 0 0}
+
+
+.pgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px}
+.pcard{display:flex;flex-direction:column;background:#fff;border:1px solid var(--line);border-radius:10px;overflow:hidden;text-decoration:none;color:var(--ink);transition:border-color .12s ease,box-shadow .12s ease}
+.pcard:hover{border-color:#cfcfc9;box-shadow:0 2px 10px rgba(20,32,26,.06)}
+.pthumb{position:relative;display:block;height:168px;background:#f4f4f1;border-bottom:1px solid var(--line);overflow:hidden}
+.pthumb img{width:100%;height:100%;object-fit:cover;object-position:top left;display:block}
+.pnone{height:100%;display:flex;flex-direction:column;justify-content:center;gap:4px;padding:16px 18px;color:var(--ink3);font-size:12.5px}
+.pnone b{color:var(--ink2);font-size:12.5px;font-weight:600}
+.pthumb .pscope{position:absolute;left:10px;top:10px}
+.pbody{padding:14px 16px 12px;display:flex;flex-direction:column;gap:9px;flex:1}
+.pbody .pr{font-size:15px;font-weight:700;letter-spacing:-.01em;line-height:1.25;overflow-wrap:anywhere}
+.pbody .pc{color:var(--ink2);font-size:13px}
+.pmeta{display:flex;flex-wrap:wrap;gap:6px}
+.pmeta i{font-style:normal;font-size:11.5px;color:var(--ink2);border:1px solid var(--line);border-radius:5px;padding:2px 7px;white-space:nowrap}
+.pmeta i.d{border-style:dashed;color:var(--ink3)}
+.pfoot{margin-top:auto;display:flex;align-items:center;gap:10px;padding-top:11px;border-top:1px solid var(--line2);font-size:12.5px;color:var(--ink2)}
+.pfoot .go{margin-left:auto;font-weight:600;color:var(--brand2)}
+.plead{font-size:13px;color:var(--ink2);margin:0 0 14px;max-width:760px}
+
+.asksplit{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:16px;align-items:start}
+.chatbox{display:flex;flex-direction:column;height:calc(100vh - 210px);min-height:480px;overflow:hidden}
+.chh{display:flex;justify-content:space-between;align-items:center;padding:14px 20px;border-bottom:1px solid var(--line)}.chh b{font-weight:800;font-size:15px}.chh div span{color:var(--ink3);font-size:12.5px;margin-left:8px}
+.rb{font:600 10.5px var(--sans);letter-spacing:.04em;text-transform:uppercase;color:var(--ink2);background:var(--line2);border-radius:99px;padding:3px 10px}
+.chatbox .chat{flex:1;height:auto;padding:20px;background:#fcfcfd}
+.msg{display:flex;flex-direction:column;max-width:86%;margin:0 0 18px;white-space:normal}
+.msg:not(.me){flex-direction:row;gap:10px;align-items:flex-start}
+.msg.me{margin-left:auto;align-items:flex-end}
+.msg .b{white-space:pre-wrap;display:block;padding:11px 14px;border-radius:12px;border:1px solid var(--line);background:#fff;line-height:1.55}
+.msg.me .b{background:var(--brand);border-color:var(--brand);color:#fff;border-bottom-right-radius:4px}
+.msg:not(.me) .b{border-top-left-radius:4px}.msg .b.no{background:var(--ambersoft);border-color:#ecd5a9}
+.bw{min-width:0}.av{flex:none;width:28px;height:28px;border-radius:50%;background:var(--ink);color:#fff;display:grid;place-items:center;font:800 12px var(--sans)}.av.big{width:44px;height:44px;font-size:18px;background:var(--brand);margin:0 auto 12px}
+.nf{font-size:12px;color:var(--amber);margin-top:6px}
+.cites{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;align-items:center}.ct{font:700 10.5px var(--sans);letter-spacing:.06em;text-transform:uppercase;color:var(--ink3);margin-right:2px}
+.cite{display:flex;align-items:center;gap:7px;background:#fff;border:1px solid var(--line);border-radius:7px;padding:5px 9px;cursor:pointer;font:inherit;text-align:left;max-width:100%}
+.cite:hover{border-color:var(--brand);background:var(--brandsoft)}
+.cite em{font:700 9px var(--sans);font-style:normal;letter-spacing:.06em;padding:2px 5px;border-radius:4px}
+.cite.r em{background:var(--accentsoft);color:var(--accent)}.cite.s em{background:var(--ambersoft);color:var(--amber)}
+.cite b{font-weight:700;font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:300px}.cite span{font:400 11px var(--mono);color:var(--ink3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:130px}
+.snb{margin-top:8px;background:var(--ambersoft);border:1px solid #ecd5a9;border-radius:8px;padding:10px 12px;font-size:13px}
+.msg .f{font:400 11px var(--sans);color:var(--ink3);margin-top:6px;display:block}
+.typing{display:flex;gap:4px;padding:14px}.typing i{width:6px;height:6px;border-radius:50%;background:var(--ink3);animation:bl 1s infinite}.typing i:nth-child(2){animation-delay:.15s}.typing i:nth-child(3){animation-delay:.3s}@keyframes bl{50%{opacity:.25}}
+.welcome{text-align:center;max-width:380px;margin:60px auto 0}.welcome h3{margin:0 0 6px;font-size:18px;font-weight:800}.welcome p{color:var(--ink2);margin:0}
+.comp{display:flex;gap:8px;padding:14px 16px;border-top:1px solid var(--line);background:#fff}
+.aside .src{display:flex;gap:10px;align-items:flex-start;padding:9px 0;border-top:1px solid var(--line2)}.aside .src:first-of-type{border-top:0}.aside .src b{display:block;font-weight:700;font-size:13px}.aside .src span:not(.scope){font-size:12px;color:var(--ink2)}
+.sg2{display:block;width:100%;text-align:left;background:#fff;border:1px solid var(--line);border-radius:8px;padding:9px 12px;margin-bottom:7px;cursor:pointer;font:inherit}.sg2:hover{border-color:var(--brand);background:var(--brandsoft)}.sg2 b{display:block;font-weight:700;font-size:13px}.sg2 span{font-size:12px;color:var(--ink2)}
+@media(max-width:900px){.asksplit{grid-template-columns:1fr}.chatbox{height:70vh}}
+
+/* premium pass: Instrument Serif (display) + Hanken Grotesk (text) + Geist Mono (numbers, ids) */
+:root{--sans:"Hanken Grotesk",system-ui,sans-serif;--disp:"Instrument Serif","Times New Roman",serif;--mono:"Geist Mono",ui-monospace,Consolas,monospace;
+ --sh1:0 1px 2px rgba(20,24,28,.04),0 1px 1px rgba(20,24,28,.03);--sh2:0 1px 2px rgba(20,24,28,.05),0 12px 28px -14px rgba(20,24,28,.18);--sh3:0 2px 4px rgba(20,24,28,.05),0 22px 40px -18px rgba(20,24,28,.28);--r:12px;--ease:cubic-bezier(.2,.8,.2,1)}
+body{font-size:14.5px;letter-spacing:.002em;background:radial-gradient(1100px 380px at 70% -120px,#fdeeea 0,rgba(253,238,234,0) 70%),var(--bg)}
+h1{font-family:var(--disp);font-weight:400;font-size:44px;line-height:1.02;letter-spacing:-.015em}
+h2{font-weight:600;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--ink3)}
+.sub{font-size:15px;margin:10px 0 30px}
+.crumb{font-family:var(--sans);font-weight:600;letter-spacing:.1em;color:var(--brand)}
+.page{padding:38px 40px 90px}
+.box{border-radius:var(--r);box-shadow:var(--sh2);border-color:#e9eaec;animation:rise .6s var(--ease) both}
+.box.pad{padding:24px 26px}
+.page>.box:nth-of-type(1),.row2>.box:nth-child(1){animation-delay:.02s}.page>.box:nth-of-type(2),.row2>.box:nth-child(2){animation-delay:.09s}.page>.box:nth-of-type(3){animation-delay:.16s}.page>.box:nth-of-type(4){animation-delay:.22s}.page>.box:nth-of-type(n+5){animation-delay:.28s}
+@keyframes rise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+@keyframes grow{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+@keyframes growy{from{transform:scaleY(0)}to{transform:scaleY(1)}}
+@keyframes pop{from{opacity:0;transform:scale(.4)}to{opacity:1;transform:none}}
+.ft i,.stack i,.pvb i{transform-origin:left;animation:grow 1s var(--ease) .25s both}
+.stack{height:12px;gap:3px}.stack i{border-radius:99px}.ft{height:11px}.ft i{background-image:linear-gradient(90deg,rgba(255,255,255,.0),rgba(255,255,255,.22))}
+.week i{transform-origin:bottom;animation:growy .9s var(--ease) .3s both;background:linear-gradient(180deg,#E53F25,#c8321a);border-radius:6px 6px 2px 2px;width:30px}
+.hc i{transition:transform .15s;animation:pop .5s var(--ease) both}.hc i:hover{transform:scale(1.25)}
+.stat b{font-family:var(--disp);font-weight:400;font-size:50px;line-height:1;letter-spacing:-.02em;margin-top:8px}
+.stat span{font-weight:600;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--ink3)}
+.stat{padding:22px 26px}.stat small{font-family:var(--sans);font-size:18px}
+.fn b,.mbt b,.legend .v{font-family:var(--mono)}
+.legend div,td{font-size:14px}
+th{font-size:11px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--ink3);padding:13px 18px}
+td{padding:15px 18px}
+tbody tr.click{transition:background .15s}tbody tr.click:hover td{background:#fdf6f4}tbody tr.sel td{background:#fdeeea}tbody tr.sel td:first-child{box-shadow:inset 3px 0 0 var(--brand)}
+.scope{font-family:var(--sans);font-weight:700;font-size:9.5px;letter-spacing:.09em;padding:2px 7px;border-radius:99px}
+.chip{font-family:var(--sans);font-weight:500;font-size:12.5px;padding:3px 10px;border-radius:99px}
+button.btn{border-radius:9px;padding:10px 18px;font-weight:600;box-shadow:0 1px 0 rgba(255,255,255,.2) inset,0 6px 14px -6px rgba(229,63,37,.6);transition:transform .15s var(--ease),box-shadow .15s,background .15s}
+button.btn:hover{transform:translateY(-1px);box-shadow:0 1px 0 rgba(255,255,255,.2) inset,0 10px 20px -8px rgba(229,63,37,.7)}button.btn:active{transform:none}
+button.ghost{box-shadow:var(--sh1);transition:all .15s}button.ghost:hover{border-color:#d8d9dc;box-shadow:var(--sh2)}
+input,select,textarea{border-radius:9px;padding:11px 13px;transition:border-color .15s,box-shadow .15s}
+.side{background:linear-gradient(180deg,#fff,#fbfbfc);padding:22px 14px}
+.nav{padding:9px 11px;border-radius:9px;font-weight:600;transition:background .15s,color .15s}.nav:hover{background:#f4f4f5}
+.nav.on{background:var(--brandsoft);box-shadow:inset 3px 0 0 var(--brand)}.nav.on:hover{background:var(--brandsoft)}
+.nav .n{font-family:var(--mono)}
+.topbar{height:3px;background:linear-gradient(90deg,#E53F25,#ff7a5c 55%,#E53F25)}
+.tl .tle i{box-shadow:0 0 0 4px #fff,0 0 0 5px var(--line)}
+.gc{border-radius:12px;box-shadow:var(--sh1);transition:transform .25s var(--ease),box-shadow .25s;animation:rise .6s var(--ease) both}.gc:hover{transform:translateY(-3px);box-shadow:var(--sh3)}
+.gal .gc:nth-child(2){animation-delay:.07s}.gal .gc:nth-child(3){animation-delay:.14s}.gal .gc:nth-child(4){animation-delay:.21s}
+.gt img{transition:transform .5s var(--ease)}.gc:hover .gt img{transform:scale(1.04)}
+.empty{padding:56px 24px;font-size:14.5px}.empty::before{content:"";display:block;width:44px;height:44px;margin:0 auto 14px;border-radius:12px;background:var(--brandsoft);box-shadow:inset 0 0 0 1px #f6cfc6;background-image:radial-gradient(circle at 50% 50%,#E53F25 0 3px,transparent 4px)}
+.cite,.sg2{transition:all .18s var(--ease)}.cite:hover,.sg2:hover{transform:translateY(-1px);box-shadow:var(--sh2)}
+.chatbox{box-shadow:var(--sh3);border-radius:16px}
+.chh{padding:18px 24px;background:linear-gradient(180deg,#fff,#fcfcfd)}.chh b{font-family:var(--disp);font-weight:400;font-size:22px}
+.rb{font-weight:700;letter-spacing:.06em}
+.msg{animation:rise .35s var(--ease) both}
+.msg .b{box-shadow:var(--sh1);font-size:14.5px}.msg.me .b{box-shadow:0 8px 18px -10px rgba(229,63,37,.7)}
+.av{background:linear-gradient(135deg,#212529,#3a3f45);font-family:var(--disp);font-weight:400;font-size:16px}.av.big{background:linear-gradient(135deg,#E53F25,#c8321a);box-shadow:0 12px 24px -10px rgba(229,63,37,.7);font-size:24px}
+.welcome h3{font-family:var(--disp);font-weight:400;font-size:30px}
+.comp{padding:16px 20px}
+/* login hero */
+.login{grid-template-columns:1.15fr 1fr}
+.lhero{position:relative;overflow:hidden;background:#101113;border-top:0}
+.lhero::before{content:"";position:absolute;inset:0;background:radial-gradient(700px 480px at 85% 8%,rgba(229,63,37,.38),transparent 62%),radial-gradient(500px 420px at 0% 100%,rgba(229,63,37,.16),transparent 70%);pointer-events:none}
+.lhero::after{content:"";position:absolute;inset:0;background-image:linear-gradient(rgba(255,255,255,.045) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.045) 1px,transparent 1px);background-size:44px 44px;mask-image:radial-gradient(ellipse at 70% 30%,#000 0,transparent 70%);-webkit-mask-image:radial-gradient(ellipse at 70% 30%,#000 0,transparent 70%);pointer-events:none}
+.lhero>*{position:relative;z-index:1}
+.lhero h2{font-family:var(--disp);font-weight:400;font-size:68px;line-height:.98;letter-spacing:-.02em;max-width:560px}
+.lhero h2 em{font-style:italic;color:#ff8a70}
+.lhero p{font-size:16px;line-height:1.6;color:#aeb0b5;max-width:440px}
+.lplate{box-shadow:0 10px 30px -10px rgba(0,0,0,.6)}
+.pv{background:rgba(255,255,255,.06);backdrop-filter:blur(10px);border:1px solid rgba(255,255,255,.12);border-radius:14px;box-shadow:0 30px 60px -30px rgba(0,0,0,.8);animation:rise .8s var(--ease) .2s both;max-width:400px}
+.pvb{background:rgba(255,255,255,.12)}.pvb i{background:linear-gradient(90deg,#ff8a70,#E53F25)}
+.pvl .d.on{background:#ff8a70;border-color:#ff8a70}
+.pvt{font-family:var(--disp);font-weight:400;font-size:22px}
+.lhero .mono{font-family:var(--sans);font-weight:600;letter-spacing:.1em;color:#7b7d82}
+.lform{background:#fff}.lform h1{font-size:40px}.lform .in{max-width:360px;animation:rise .7s var(--ease) both}
+.seg{border-radius:10px;background:#f1f2f3}.seg button{font-weight:600;border-radius:8px;transition:all .15s}
+.trust b{font-weight:700}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+@media(max-width:900px){h1{font-size:34px}.page{padding:24px 16px 60px}}
+
+/* palette + dark sidebar + icons */
+:root{--bg:#f6f4ef;--ink:#15171b;--ink2:#62656c;--ink3:#9a9ca2;--line:#e7e3da;--line2:#efece5;--brand:#E53F25;--brand2:#c8321a;--brandsoft:#fbebe6;--gold:#b88a3e;--navy:#14161a}
+body{background:radial-gradient(1100px 420px at 75% -140px,rgba(229,63,37,.10),rgba(229,63,37,0) 70%),radial-gradient(800px 400px at 0% 100%,rgba(184,138,62,.07),transparent 70%),var(--bg)}
+.box{border-color:#e9e5dc}
+.lhero h2{text-transform:none}
+.side{background:linear-gradient(180deg,#17191d,#101215);border-right:0;color:#c9ccd1}
+.side .brand{padding:2px 6px 22px}
+.side .logo{background:#fff;border-radius:9px;padding:6px 10px;height:40px;box-shadow:0 8px 20px -10px #000}
+.side .demo{color:#80838a;border-color:#2c2f35}
+.nav{color:#9da1a8;gap:12px;position:relative}
+.nav .ic{width:18px;height:18px;flex:none;opacity:.85;transition:transform .25s var(--ease),color .2s}
+.nav:hover{background:rgba(255,255,255,.06);color:#fff}.nav:hover .ic{transform:translateX(2px) scale(1.08)}
+.nav.on{background:linear-gradient(90deg,rgba(229,63,37,.22),rgba(229,63,37,.05));color:#fff;box-shadow:inset 3px 0 0 var(--brand)}
+.nav.on .ic{color:#ff8a70;opacity:1}.nav.on:hover{background:linear-gradient(90deg,rgba(229,63,37,.26),rgba(229,63,37,.07))}
+.nav .n{color:#6f737a;background:rgba(255,255,255,.07);border-radius:99px;padding:1px 8px;font-size:10.5px}
+.nav.on .n{color:#fff;background:rgba(229,63,37,.5)}
+.sidefoot{display:flex;gap:11px;align-items:center;border-top:1px solid rgba(255,255,255,.08);color:#80838a;padding:14px 6px 4px}
+.sidefoot b{color:#e8e9eb;font-weight:600;font-size:13px}.sidefoot a{color:#a8abb1}.sidefoot a:hover{color:#fff}
+.avt{flex:none;width:34px;height:34px;border-radius:50%;background:linear-gradient(135deg,#E53F25,#8f2412);color:#fff;display:grid;place-items:center;font:700 12px var(--sans);box-shadow:0 0 0 2px rgba(255,255,255,.12)}
+.crumb{color:var(--gold)}
+h1{color:var(--ink)}
+.page>.crumb,.page>h1,.page>.sub{animation:rise .55s var(--ease) both}.page>h1{animation-delay:.04s}.page>.sub{animation-delay:.08s}
+.chat .msg{animation:none}.chat .msg:last-child{animation:rise .35s var(--ease) both}
+.stat{position:relative;overflow:hidden}.stat::after{content:"";position:absolute;left:26px;bottom:0;width:26px;height:2px;background:var(--brand);transform:scaleX(0);transform-origin:left;animation:grow .8s var(--ease) .5s forwards}
+.stats{background:linear-gradient(180deg,#fff,#fdfcfa)}
+.box:hover{box-shadow:var(--sh3)}.box{transition:box-shadow .3s var(--ease)}
+.heat .hc i{background:#efece5}
+.week i{background:linear-gradient(180deg,#E53F25,#a82a15)}
+.scope.real{background:#e6f1ea}
+@media(max-width:900px){.side{flex-direction:row;overflow:auto}.nav span{display:none}.avt{display:none}}
+
+.navs{display:contents}
+@media(max-width:900px){
+html,body{overflow-x:hidden}
+.shell{display:block!important}
+.side{position:sticky!important;top:0;z-index:30;height:auto!important;display:flex!important;flex-direction:row!important;flex-wrap:wrap!important;align-items:center;padding:8px 10px 0!important;gap:6px 8px!important;overflow:visible!important}
+.side .brand{padding:0!important;order:1}
+.side .logo{height:32px!important;padding:4px 8px!important}
+.side .demo{display:none}
+.sidefoot{display:flex!important;order:2;margin:0 0 0 auto!important;padding:0!important;border:0!important}
+.sidefoot .avt,.sidefoot b{display:none!important}
+.sidefoot>div{font-size:12px;color:#c9ccd1}
+.sidefoot a{color:#fff!important;border:1px solid rgba(255,255,255,.25);border-radius:99px;padding:5px 12px;text-decoration:none}
+.navs{order:3;flex:0 0 100%;display:flex!important;gap:4px;overflow-x:auto;padding:4px 0 8px;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+.navs::-webkit-scrollbar{display:none}
+.nav{width:auto!important;flex:none;padding:8px 12px!important;border-radius:99px!important;white-space:nowrap;box-shadow:none!important}
+.nav span{display:inline!important}
+.nav.on{background:rgba(229,63,37,.28)!important}
+.nav .ic{width:16px;height:16px}
+.login{grid-template-columns:1fr!important;min-height:100vh}
+.lhero{display:none!important}
+.lform{padding:36px 22px!important;align-items:flex-start!important}
+.lform h1{font-size:32px!important}
+.page{padding:18px 14px 80px!important}
+h1{font-size:30px!important}
+.box{overflow-x:auto}
+.box.pad{overflow-x:visible}
+table{min-width:520px}
+.stats{grid-template-columns:1fr 1fr!important}
+.stat{border-right:0!important;border-bottom:1px solid var(--line)}
+.split,.row2,.asksplit{grid-template-columns:1fr!important}
+.kv{grid-template-columns:1fr!important;gap:2px 0}
+.kv .k{margin-top:10px}
+input,select,textarea{font-size:16px!important}
+.btn,button.btn{min-height:42px}
+.chatbox{height:68vh!important}
+.comp{gap:6px}
+.gal{grid-template-columns:1fr!important}
+}
+.kv>div{min-width:0;overflow-wrap:anywhere}
+</style></head><body>
+<div id="root"></div>
+<script>
+function LS(k){try{var v=localStorage.getItem(k);if(v!==null&&v!=="")return v;}catch(e){}return sessionStorage.getItem(k)||""}
+var TOKEN=LS("jssTok"),ROLE=LS("jssRole"),ST={tab:"overview",job:null,data:null,ov:null,sc:null,kind:"client",name:LS("jssName"),admin:!!LS("jssAdm")};
+if(/[?&]gmail=/.test(location.search)){var _gm=location.search.match(/gmail=(\w+)/);window._gmailMsg=_gm&&_gm[1];ST.tab="gmail";history.replaceState(null,"","/dashboard.html")}
+function dkey(t){var h=0,x=String(t||"");for(var i=0;i<x.length;i++){h=((h<<5)-h+x.charCodeAt(i))|0}return "d"+h}
+function dlist(){try{return JSON.parse(localStorage.getItem("jssDismissed")||"[]")}catch(e){return[]}}
+function isDismissed(k){return dlist().indexOf(k)>-1}
+function dismiss(k){try{var l=dlist();if(l.indexOf(k)<0){l.push(k);if(l.length>300)l=l.slice(-300);localStorage.setItem("jssDismissed",JSON.stringify(l))}}catch(e){}render()}
+/* one notice, with a small x. The x is one press, never a confirm, and the dismissal is remembered
+   across reloads so a message that has been read does not come back. */
+function noteBox(html,extra){var k="n:"+dkey(html);if(isDismissed(k))return "";return '<div class="box pad" style="margin-bottom:16px;position:relative;padding-right:34px;'+(extra||'')+'"><div class="small">'+html+'</div><button title="Dismiss" aria-label="Dismiss" onclick="dismiss(\''+k+'\')" style="position:absolute;top:6px;right:8px;border:0;background:transparent;font-size:17px;line-height:1;cursor:pointer;color:#9a9a93;padding:2px 4px">&times;</button></div>'}
+function esc(s){return String(s==null?"":s).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
+function api(p,o){o=o||{};o.cache="no-store";o.headers=Object.assign({"Content-Type":"application/json"},TOKEN?{Authorization:"Bearer "+TOKEN}:{});var ctl=(typeof AbortController==="function")?new AbortController():null;if(ctl){o.signal=ctl.signal;setTimeout(function(){try{ctl.abort()}catch(e){}},30000)}return fetch(p,o).then(function(r){return r.json().catch(function(){return {error:"the server answered "+r.status+" with a page instead of data"}}).then(function(j){if(r.status===401&&TOKEN)signout();return j})}).catch(function(e){return {error:(e&&e.name==="AbortError")?"The server did not answer in 30 seconds. It may be waking - press the button again.":("Could not reach the server ("+String((e&&e.message)||e)+").")}})}
+function signout(){fetch("/api/p/logout",{method:"POST"});TOKEN="";ROLE="";ST.data=ST.ov=ST.sc=null;ST.chat="";ST.msgs=null;ST.busy=0;try{localStorage.removeItem("jssTok");localStorage.removeItem("jssRole");localStorage.removeItem("jssName");localStorage.removeItem("jssAdm")}catch(e){}sessionStorage.clear();render()}
+function fmt(d){try{return new Date(d).toLocaleDateString("en-IN",{day:"numeric",month:"short",year:"numeric",timeZone:"Asia/Kolkata"})}catch(e){return d||""}}
+function scope(j){return'<span class="scope '+(j.real?"real":"sample")+'">'+(j.real?"REAL":"SAMPLE")+'</span>'}
+var COL={"Applied":"#2b5b8a","Interview":"#0f6a43","Offer":"#0a4a2e","Rejected":"#b3362a","Withdrawn":"#9a9a93","Not submitted":"#a8650a","Submit clicked, unconfirmed":"#a8650a","Needs review":"#a8650a","Job page seen":"#c9c9c2"};
+function stage(s){return'<span class="dot" style="--c:'+(COL[s]||"#999")+'">'+esc(s)+'</span>'}
+function stackbar(by){var t=0,k;for(k in by)t+=by[k];if(!t)return'<div class="muted small">No applications yet.</div>';var b='<div class="stack">',l='<div class="legend">';for(k in by){b+='<i style="width:'+by[k]/t*100+'%;background:'+(COL[k]||"#999")+'"></i>';l+='<div><em style="background:'+(COL[k]||"#999")+'"></em>'+esc(k)+'<span class="v">'+by[k]+' &nbsp;·&nbsp; '+Math.round(by[k]/t*100)+'%</span></div>'}return b+'</div>'+l+'</div>'}
+function weeks(wk){if(!wk.length)return'<div class="muted small">No dated applications yet.</div>';var m=Math.max.apply(null,wk.map(function(x){return x[1]}));return'<div class="week">'+wk.map(function(x){return'<div><span style="color:var(--ink)">'+x[1]+'</span><i style="height:'+Math.max(6,x[1]/m*84)+'px"></i>'+esc(x[0].slice(5))+'</div>'}).join("")+'</div>'}
+var IC={"new":'<circle cx="10" cy="8" r="4"/><path d="M2.5 21c0-4 3.4-7 7.5-7M18 8v6M15 11h6"/>',setup:'<path d="M12 3v12m0 0l-4-4m4 4l4-4M4 17v3h16v-3"/>',overview:'<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',jobs:'<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2M3 13h18"/>',proofs:'<path d="M12 3l8 3v6c0 4.5-3.2 8-8 9-4.8-1-8-4.5-8-9V6z"/><path d="M8.5 12l2.5 2.5L16 9.5"/>',ask:'<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20.5l1.4-4.6A8 8 0 1 1 21 12z"/><path d="M9 11h6M9 14h3.5"/>',review:'<path d="M5 21V4M5 4h11l-2 4 2 4H5"/>',client:'<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-7 8-7s8 3 8 7"/>',users:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.5 3-6 6.5-6s6.5 2.5 6.5 6M16 4.5a3.5 3.5 0 0 1 0 7M18 14.5c2.2.8 3.5 2.8 3.5 5.5"/>'};
+function icon(k){if(k==="overview"&&ROLE==="staff")k="users";return'<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">'+(IC[k]||IC.overview)+'</svg>'}
+function initials(n){return String(n||"?").replace(/\(.*?\)/g,"").trim().split(/\s+/).slice(0,2).map(function(w){return w[0]}).join("").toUpperCase()}
+function countUp(){var key=ROLE+"|"+ST.tab+"|"+(ST.kind||"");if(ST.cu===key)return;ST.cu=key;document.querySelectorAll(".stat b,.fn b,.mbt b").forEach(function(el){var tn=el.firstChild;if(!tn||tn.nodeType!==3)return;var m=tn.nodeValue.match(/^(\d+)(%?)$/);if(!m)return;var to=+m[1],suf=m[2],t0=null;tn.nodeValue="0"+suf;function f(t){if(!t0)t0=t;var k=Math.min(1,(t-t0)/900),e=1-Math.pow(1-k,3);tn.nodeValue=Math.round(to*e)+suf;if(k<1)requestAnimationFrame(f)}requestAnimationFrame(f)})}
+function nav(items,counts){return'<div class="navs">'+items.map(function(t){if(t[0]==="__jobs")return'<a class="nav" href="/jobs.html" style="text-decoration:none"><span>'+t[1]+'</span><span class="n">board</span></a>';return'<button class="nav'+(ST.tab===t[0]?" on":"")+'" onclick="ST.tab=\''+t[0]+'\';render()">'+icon(t[0])+'<span>'+t[1]+'</span>'+(counts&&counts[t[0]]!=null?'<span class="n">'+counts[t[0]]+'</span>':'')+'</button>'}).join("")+'</div>'}
+function jobsItem(){
+  /* Staff work the catalogue from inside the dashboard. A client opens the same catalogue as its own page,
+     where the server serves only the jobs that fit them: their family, their level, their country, each card
+     with a company and a place named. */
+  return ROLE==="staff"?["jobs","Jobs board"]:["__jobs","Find jobs"];
+}
+function withJobs(items){var out=[],done=false,add=function(){var j=jobsItem();if(j)out.push(j)};(items||[]).forEach(function(t){if(t[0]==="account"&&!done){add();done=true}out.push(t)});if(!done)add();return out}
+function shell(items,counts,crumb,title,sub,body){return'<div class="shell"><aside class="side"><div class="brand"><img class="logo" src="assets/yaxis-logo.png" alt="Y-Axis"><span class="demo">Demo build</span></div>'+nav(withJobs(items),counts)+'<div class="sidefoot"><span class="avt">'+esc(initials(ST.name))+'</span><div><b>'+esc(ST.name)+'</b>'+(ROLE==="staff"?"Staff":"Client")+' · <a href="#" onclick="signout();return false">Sign out</a></div></div></aside><div class="main"><div class="topbar"></div><div class="page"><div class="crumb">'+crumb+'</div><h1>'+title+'</h1><div class="sub">'+sub+'</div>'+body+'</div></div></div>'}
+fetch("/api/health").then(function(r){return r.json()}).then(function(j){ST.hosted=!!j.hosted;ST.ai=j.ai||[];if(!TOKEN)render()}).catch(function(){});
+function render(){render0();countUp();try{archiveCheck()}catch(e){}}
+function render0(){var r=document.getElementById("root");if(!TOKEN){r.innerHTML=loginHtml();if(ST.forgot)wireForgot();else wireLogin();return}ROLE==="staff"?staffView(r):clientView(r)}
+function loginHtml(){if(ST.forgot)return forgotHtml();return'<div class="login"><div class="lhero"><div style="display:flex;align-items:center;gap:12px"><span class="lplate"><img class="logo" src="assets/yaxis-logo.png" alt="Y-Axis"></span><span class="demo" style="border-color:#4a4a46;color:#a9a9a2;margin:0">Demo build</span></div><div><h2>Every application, with its <em>proof.</em></h2><p>See what was applied for, which resume went out, what was matched, and what the employer said. Only recorded facts are shown.</p>'
++'<div class="pv"><div class="pvh"><span class="scope sample">SAMPLE PREVIEW</span><span class="mono">what you will see</span></div><div class="pvt">Product Manager · Example Co</div><div class="pvl"><i class="d on"></i><span>Application captured</span><em>09:42</em></div><div class="pvl"><i class="d on"></i><span>Receipt filed with screenshot</span><em>09:42</em></div><div class="pvl"><i class="d"></i><span>Employer reply</span><em>not yet</em></div><div class="pvb"><i style="width:72%"></i></div><div class="pvc"><span>Resume match</span><b>72%</b></div></div></div><div class="mono">Y-AXIS CLIENT STATUS · DEMO BUILD · EVERY ITEM TAGGED REAL OR SAMPLE</div></div><div class="lform"><div class="in"><h1>Sign in</h1><div class="muted small">Clients see their own record. Staff see everyone.</div><div class="seg"><button id="sc" class="'+(ST.kind==="client"?"on":"")+'">Client</button><button id="ss" class="'+(ST.kind==="staff"?"on":"")+'">Staff</button></div><label>Username</label><input id="u" autocomplete="username"><label>Password</label><input id="p" type="password" autocomplete="current-password"><div id="e" class="small" style="color:var(--red);min-height:20px;margin-top:8px"></div><button class="btn" id="go" style="width:100%;padding:10px">Continue</button><div class="small" style="margin-top:12px"><a href="#" id="fg">Forgot password?</a></div><div class="trust"><div><b>Your data only</b><span>Each login sees one client&rsquo;s record.</span></div><div><b>Proof for every application</b><span>Screenshot, receipt and what was filled in.</span></div><div><b>Nothing invented</b><span>If it was not recorded, it says so.</span></div></div>'+(ST.hosted?'<p class="small muted" style="margin-top:14px">Sign in with the account Y-Axis staff created for you.</p>':'<p class="small muted" style="margin-top:14px">Demo build login. Demo staff: staff / staff-demo-1.</p>')+'</div></div></div>'}
+function forgotHtml(){var f=ST.fstep||1,st=ST.kind==="staff";return'<div class="login" style="grid-template-columns:1fr"><div class="lform"><div class="in"><h1>Reset password</h1>'+(st?'<p class="small muted">Staff passwords are reset by an admin: ask an admin to open the Staff tab and press Reset password. The built-in admin password is changed in the server settings (STAFF_PASSWORD).</p>':'<div class="muted small">Enter your username or email. If your account has Telegram linked, a 6-digit code is sent there. If it is not linked, ask your consultant to reset your password.</div><label>Username or email</label><input id="fi" value="'+esc(ST.fid||"")+'">'+(f===2?'<label>6-digit code from Telegram</label><input id="fc" inputmode="numeric" autocomplete="one-time-code"><label>New password (8+ characters)</label><input id="fp" type="password" autocomplete="new-password">':'')+'<div id="fm" class="small" style="min-height:20px;margin-top:8px"></div><button class="btn" id="fgo" style="width:100%;padding:10px">'+(f===2?'Set new password':'Send code')+'</button>')+'<div class="small" style="margin-top:14px"><a href="#" id="fb">Back to sign in</a></div></div></div></div>'}
+function wireForgot(){var b=document.getElementById("fb");b.onclick=function(e){e.preventDefault();ST.forgot=0;ST.fstep=1;render()};var g=document.getElementById("fgo");if(!g)return;var m=document.getElementById("fm");g.onclick=function(){var id=document.getElementById("fi").value;ST.fid=id;if((ST.fstep||1)===1){api("/api/p/forgot",{method:"POST",body:JSON.stringify({kind:"client",identifier:id})}).then(function(j){ST.fstep=2;render();var m2=document.getElementById("fm");if(m2)m2.textContent=j.message||j.error||""})}else{api("/api/p/reset",{method:"POST",body:JSON.stringify({identifier:id,code:document.getElementById("fc").value,password:document.getElementById("fp").value})}).then(function(j){if(j.ok){ST.forgot=0;ST.fstep=1;ST.kind="client";render();var e=document.getElementById("e");if(e){e.style.color="#0f6a43";e.textContent="Password changed. Sign in with the new one."}}else m.textContent=j.error||"Could not reset"})}}}
+function funnel(by){var ap=0,k;for(k in by)if(k!=="Job page seen"&&k!=="Needs review")ap+=by[k];var iv=(by["Interview"]||0)+(by["Offer"]||0),of=by["Offer"]||0,rj=by["Rejected"]||0,un=(by["Not submitted"]||0)+(by["Submit clicked, unconfirmed"]||0),rv=by["Needs review"]||0;var steps=[["Applications",ap,"#E53F25"],["Interview or offer",iv,"#0f6a43"],["Offer",of,"#0a4a2e"]];var m=Math.max(ap,1);var h=steps.map(function(s){return'<div class="fn"><span class="fl">'+s[0]+'</span><div class="ft"><i style="width:'+(s[1]/m*100)+'%;background:'+s[2]+'"></i></div><b>'+s[1]+'</b></div>'}).join("");return h+'<div class="fnote">'+rj+' rejected &middot; '+un+' unconfirmed &middot; '+Math.max(0,ap-iv-rj-un)+' awaiting a reply'+(rv?' · '+rv+' in review':'')+'</div>'}
+function heat(days){var map={};days.forEach(function(d){map[d[0]]=d[1]});var end=new Date();end.setHours(0,0,0,0);var start=new Date(end);start.setDate(end.getDate()-7*10+1);while(start.getDay()!==1)start.setDate(start.getDate()-1);var cols="",d=new Date(start),mx=1;days.forEach(function(x){if(x[1]>mx)mx=x[1]});while(d<=end){var col='<div class="hc">';for(var i=0;i<7;i++){var key=d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"),n=map[key]||0,fut=d>end;col+='<i title="'+key+': '+n+'" style="'+(fut?'visibility:hidden':n?'background:rgba(15,106,67,'+(0.3+0.7*n/mx)+')':'')+'"></i>';d.setDate(d.getDate()+1)}cols+=col+'</div>'}return'<div class="heat">'+cols+'</div><div class="small muted" style="margin-top:8px">Last 10 weeks, one square per day. Darker means more applications.</div>'}
+function matchBars(jobs){var rows=jobs.filter(function(j){return j.effort.matchPct!=null});if(!rows.length)return'<div class="muted small">No resume match computed yet.</div>';return rows.slice(0,6).map(function(j){var p=j.effort.matchPct;return'<div class="mb"><div class="mbt"><span>'+esc(j.company)+'</span><b>'+p+'%</b></div><div class="ft"><i style="width:'+p+'%;background:'+(p>=70?"#0f6a43":p>=40?"#a8650a":"#b3362a")+'"></i></div></div>'}).join("")+'<div class="small muted" style="margin-top:8px">Rules-based keyword match of the job description against the resume sent. Not an AI score.</div>'}
+function kwBlock(s){return'<div><div class="small muted" style="margin-bottom:6px">Shown in the resume</div>'+(s.kwMatched.length?s.kwMatched.map(function(k){return'<span class="chip">'+esc(k[0])+(k[1]>1?' &times;'+k[1]:'')+'</span>'}).join(""):'<span class="muted small">none recorded</span>')+'</div><div style="margin-top:12px"><div class="small muted" style="margin-bottom:6px">In job descriptions, not shown in the resume</div>'+(s.kwMissing.length?s.kwMissing.map(function(k){return'<span class="chip w">'+esc(k[0])+(k[1]>1?' &times;'+k[1]:'')+'</span>'}).join(""):'<span class="muted small">none recorded</span>')+'</div>'}
+function timeline(ev){return'<div class="tl">'+ev.map(function(e,i){var c=e.kind==="rejected"?"#b3362a":e.kind==="interview"||e.kind==="offer"?"#0f6a43":e.kind==="applied"?"#2b5b8a":"#9a9a93";return'<div class="tle"><i style="background:'+c+'"></i><div><b>'+esc(e.label)+'</b><span>'+fmt(e.at)+(e.detail?' · '+esc(e.detail):'')+'</span></div></div>'}).join("")+'</div>'}
+function gauge(p){if(p==null)return'<span class="muted">not computed</span>';var c=p>=70?"#0f6a43":p>=40?"#a8650a":"#b3362a";return'<div style="display:flex;align-items:center;gap:12px"><div class="ft" style="width:140px"><i style="width:'+p+'%;background:'+c+'"></i></div><b style="font-size:18px">'+p+'%</b></div>'}
+function detail(j,extra){if(!j)return'<div class="box empty">Select a job to see what was done for it.</div>';var e=j.effort,t=e.tailoring;
+var h='<div class="box pad"><div style="display:flex;gap:8px;align-items:center;margin-bottom:10px">'+scope(j)+stage(j.stage)+'</div><div style="font-size:18px;font-weight:600;letter-spacing:-.02em">'+esc(j.title)+'</div><div class="muted">'+esc(j.company)+'</div><div class="mono small muted" style="margin-top:6px">'+fmt(j.date)+(j.location?' · '+esc(j.location):'')+(j.jobId?' · id '+esc(j.jobId):'')+(j.receiptNo?' · '+esc(j.receiptNo):'')+'</div>'
++(j.missing&&j.missing.length?'<div class="small" style="margin-top:8px;color:#a8650a">Not captured: '+esc(j.missing.join(", "))+'</div>':'')+(j.applicant&&(j.applicant.email||j.applicant.phone)?'<div class="small muted" style="margin-top:6px">Form: '+esc(j.applicant.name||"name not on form")+' &middot; '+esc(j.applicant.email||"no email")+' &middot; '+esc(j.applicant.phone||"no phone")+(j.applicantSource?' <span title="read from the form\'s own inputs and their labels, not from page text">&middot; read from '+esc(j.applicantSource)+'</span>':'')+'</div>':'')+(!ST.sc&&ST.tab==="jobs"?'<div class="small" style="margin-top:8px"><a href="#" onclick="prepFor(\''+esc(j.company).replace(/'/g,"")+'\',\''+esc(j.titleKnown?j.title:"").replace(/'/g,"")+'\');return false">Prepare for an interview here</a></div>':'')+(ST.sc&&ST.tab==="client"?'<div class="small" style="margin-top:8px"><a href="#" onclick="editMeta(\''+j.id+'\');return false">'+(j.titleKnown?'Edit role / company':'Add the missing role / company')+'</a></div>':'')+'<h2 style="margin-top:22px">Timeline</h2>'+timeline(j.events);
+if(j.outcomes.length)h+='<h2 style="margin-top:22px">Employer outcome</h2>'+j.outcomes.map(function(o){return'<div style="border-left:2px solid var(--line);padding-left:12px;margin-bottom:8px"><b>'+esc(o.outcome)+'</b> <span class="muted small">· '+fmt(o.at)+' · source: '+esc(o.source)+'</span><div class="small" style="margin-top:3px">'+(o.notice?'Notice: &ldquo;'+esc(o.notice)+'&rdquo;':'<span class="muted">Reason not given.</span>')+'</div></div>'}).join("");
+h+='<h2 style="margin-top:22px">What Y-Axis did <span class="muted" style="font-weight:400">· captured data only</span></h2>'+kv([["How applied",esc(e.howApplied)+' on '+esc(e.site)],["Resume sent",resumeRow(j)],["Next step",nextRow(j)],["Tailored version",tailorRow(j)],["Resume match",gauge(e.matchPct)+'<div class="muted small" style="margin-top:4px">'+esc(e.matchNote)+'</div>'],["Skills matched",chips(e.keywordsMatched)],["Not shown in resume",chips(e.keywordsMissing,1)],["Resume changes",t?('+'+t.linesAdded+' / -'+t.linesRemoved+' lines'+(t.skillsEmphasised.length?'; emphasised '+esc(t.skillsEmphasised.join(", ")):'')):'<span class="muted">None recorded for this application</span>'],["Answers captured",e.answers],["Read from",sourcesLine(j)],["Confirmed by",signalLabel(e)],["Evidence",'<span class="small">'+esc(e.evidence)+'</span>']]);
+h+='<div style="margin-top:16px;display:flex;gap:14px" class="small">'+(j.proof.receipt?'<a href="'+esc(j.proof.receipt)+'" target="_blank">Receipt</a>':'')+(j.proof.pdf?'<a href="'+esc(j.proof.pdf)+'" target="_blank">PDF</a>':'')+(j.proof.screenshot?'<a href="'+esc(j.proof.screenshot)+'" target="_blank">Screenshot</a>':'')+(j.mails||[]).map(function(m){return'<a href="'+esc(m.url)+'" target="_blank">Email: '+esc(m.kind)+' ('+fmt(m.date)+')</a>'}).join("")+'</div></div>';return h+(extra||"")}
+function clientIdHere(){try{return (ST.data&&ST.data.client&&ST.data.client.id)||""}catch(e){return""}}
+function reconcileView(){var o=ST.ov;if(!o){api("/api/p/staff/overview").then(function(d){ST.ov=d;render()});return'<div class="box empty">Loading...</div>'}
+var cl=(o.clients||[]);var pick=ST.rcClient||((cl[0]&&cl[0].id)||"");
+var h='<div class="box pad" style="max-width:900px"><h2>Match a status letter against the captures</h2><p class="small muted" style="margin-top:0">Paste the letter\u2019s rows, one application per line. Nothing is written until you press Add on a row that has no capture, and a row added that way is marked as typed in by staff, never as captured.</p><label>Client</label><select id="rc-client">'+cl.map(function(c){return'<option value="'+esc(c.id)+'"'+(c.id===pick?' selected':'')+'>'+esc(c.name)+(c.sample?' (sample - test record)':'')+'</option>'}).join("")+'</select><div class="small muted" style="margin-top:4px">Every client is listed, including test records, which are marked sample.</div><label>Rows from the letter</label><textarea id="rc-text" rows="10" placeholder="Front Office Manager | Clermont Hotel Group | 09 Dec 2026"></textarea><div style="margin-top:12px"><button class="btn" onclick="doReconcile()">Match</button> <span id="rc-msg" class="small muted"></span></div><div id="rc-out" style="margin-top:18px">'+(ST.rcOut||'')+'</div></div>';return h}
+function doReconcile(){var cid=document.getElementById("rc-client").value;var text=document.getElementById("rc-text").value;ST.rcClient=cid;document.getElementById("rc-msg").textContent="Matching...";api("/api/p/staff/reconcile",{method:"POST",body:JSON.stringify({clientId:cid,text:text})}).then(function(r){if(r.error){document.getElementById("rc-msg").textContent=r.error;return}var pt=(r.period||{}).text||"";ST.rcRows=(r.rows||[]).map(function(x){return Object.assign({},x,{periodText:pt})});ST.rcOut=rcHtml(r);render()})}
+function rcHtml(r){var rows=r.rows||[],ex=r.extras||[];var h='<p class="small">Letter rows: <b>'+r.letterRows+'</b> \u00b7 matched to a capture: <b>'+r.matched+'</b> \u00b7 with no capture: <b>'+r.missing+'</b>'+(r.period&&r.period.text?' \u00b7 the letter covers '+esc(r.period.text):'')+'</p>';
+h+='<table><thead><tr><th>Employer</th><th>Role</th><th>Date</th><th>Capture</th><th></th></tr></thead><tbody>'+rows.map(function(x,i){var m=x.match;return'<tr><td class="t">'+esc(x.employer||"-")+'</td><td class="s">'+esc(x.role||"-")+'</td><td class="mono small muted">'+esc(x.date||"not in the letter")+'</td><td class="small">'+(m?'<b>'+esc(m.company||"")+'</b> \u00b7 '+esc(m.title||"")+'<div class="muted">'+esc(m.why||"")+'</div>':'<span class="dot" style="--c:#a8650a">no capture</span>')+'</td><td>'+(m?'':'<button class="btn ghost" onclick="addRec('+i+')">Add as typed in by staff</button>')+'</td></tr>'}).join("")+'</tbody></table>';
+if(ex.length)h+='<h3 style="margin:20px 0 8px">Captured applications the letter does not list</h3><div class="box"><table><thead><tr><th>Company</th><th>Role</th><th>Date</th></tr></thead><tbody>'+ex.map(function(x){return'<tr><td>'+esc(x.company||"-")+'</td><td>'+esc(x.title||"-")+'</td><td class="mono small muted">'+esc((x.date||"").slice(0,10))+'</td></tr>'}).join("")+'</tbody></table></div>';
+return h}
+function addRec(i){var cid=ST.rcClient;var row=(ST.rcRows||[])[i];if(!row)return;var body={clientId:cid,employer:row.employer,role:row.role,date:row.date||"",dateNote:row.date?"":("date taken from the period the letter covers"+(row.periodText?" ("+row.periodText+")":""))};api("/api/p/staff/reconcile-add",{method:"POST",body:JSON.stringify(body)}).then(function(r){if(r.error){document.getElementById("rc-msg").textContent=r.error;return}ST.ov=null;doReconcile()})}
+function sourcesLine(j){var s=j.fieldSources||{},cf=j.fieldConflicts||[];var parts=["name","email","phone","role","company","location"].filter(function(k){return s[k]}).map(function(k){return'<b>'+k+'</b> from '+esc(s[k])});if(!parts.length)return'<span class="muted small">Not recorded for this capture</span>';var h='<span class="small">'+parts.join(" \u00b7 ")+'</span>';if(cf.length){h+='<div class="small" style="margin-top:6px;color:#a8650a">'+cf.map(function(x){return'<b>'+esc(x.field)+'</b>: the form said \u201c'+esc(x.input)+'\u201d, the page said \u201c'+esc(x.pageText)+'\u201d. Kept the form\u2019s value ('+esc(x.note||"they differ")+').'}).join("<br>")+'</div>'}return h}
+function signalLabel(e){var c=(e||{}).confirmedBy,n=(e||{}).net||{};if(c==='network')return '<span class="small"><b>The site\u2019s own success response</b>'+(n.status?' <span class="mono">HTTP '+n.status+'</span>':'')+' <span class="muted">\u00b7 the application reached the site\u2019s server</span></span>';if(c==='both')return '<span class="small"><b>Both signals</b> <span class="muted">\u00b7 the site answered'+(n.status?' HTTP '+n.status:'')+' and the page changed</span></span>';if(c==='state')return '<span class="small">The page changed after the click <span class="muted">\u00b7 no server response was seen</span></span>';return '<span class="muted small">Not recorded for this capture</span>'}
+function resumeRow(j){var e=j.effort||{},v=j.resume||{},c=clientIdHere(),dl=c?'?client='+encodeURIComponent(c):'';
+ var f='<span class="mono small">'+esc(v.name||e.resumeFile)+'</span><br><span class="muted small">'+(e.resumeVersion?'version '+e.resumeVersion:'no version number recorded')+(e.resumeFingerprint?' \u00b7 fingerprint '+esc(e.resumeFingerprint):'')+'</span>';
+ if(v.kind==='uploaded'||e.resumeCopyStored){f+='<div style="margin-top:6px"><a class="btn sm" href="/api/resume/'+encodeURIComponent(j.id)+dl+'" target="_blank" rel="noopener">Download the file that was sent</a><div class="muted small" style="margin-top:4px">The exact file uploaded in the application form'+(v.size?' ('+Math.round(v.size/1024)+' KB)':'')+', stored against this application.</div></div>'}
+ else if(v.kind==='not-kept'){f+='<div class="muted small" style="margin-top:6px">The file sent was <b>'+esc(v.name)+'</b>. A copy was not kept: '+esc(v.why||'a copy was not kept')+'.</div>'}
+ else{f+='<div class="muted small" style="margin-top:6px">'+esc(v.why||'The file was not captured for this application, so there is nothing to download here.')+'</div>'}
+ return f}
+function nextRow(j){var n=j.next||{};return '<b>'+esc(n.what||"Not recorded")+'</b>'+(n.label?'<div class="muted small" style="margin-top:4px">'+esc(n.label)+'</div>':'')}
+function tailorRow(j){var t=j.tailored,c=clientIdHere(),q=c?'&client='+encodeURIComponent(c):'';
+ if(t&&t.ready){var h='<b>'+t.count+' line'+(t.count===1?'':'s')+' reworded</b> towards this job'+(t.jdCoveragePct!=null?' \u00b7 '+t.jdCoveragePct+'% of the skill terms in the ad now show':'')+(t.note?'<div class="muted small">'+esc(t.note)+'</div>':'');
+  h+='<div style="margin-top:6px;display:flex;gap:8px;flex-wrap:wrap"><a class="btn sm" href="/api/tailored/'+encodeURIComponent(j.id)+'?which='+(t.hasPdf?'pdf':'html')+q+'" target="_blank" rel="noopener">Open the tailored resume</a><button class="btn sm ghost" onclick="showDiff(\''+j.id+'\')">See what changed</button></div><div id="dif-'+j.id+'" class="small" style="margin-top:8px"></div>';
+  return h}
+ return '<span class="muted">Not built yet.</span> <button class="btn sm" onclick="buildTailor(\''+j.id+'\',this)">Build the tailored version</button><div class="muted small" style="margin-top:6px">Same facts as the resume that was sent, worded towards this job description, with every change shown.</div>'+(ST.tailErr&&ST.tailErr[j.id]?'<div class="small" style="margin-top:6px;color:#b3362a">'+esc(ST.tailErr[j.id])+'</div>':'')}
+function buildTailor(id,el){if(el){el.disabled=true;el.textContent="Building..."}var ep=ROLE==="staff"?"/api/p/staff/tailor":"/api/p/me/tailor";api(ep,{method:"POST",body:JSON.stringify({captureId:id,clientId:clientIdHere()})}).then(function(j){ST.tailErr=ST.tailErr||{};if(j.error){ST.tailErr[id]=j.error;if(ROLE==="staff")ST.note=esc(j.error)}else{delete ST.tailErr[id]}ST.data=null;ST.sc=null;render()})}
+function showDiff(id){var el=document.getElementById("dif-"+id);if(!el)return;if(el.innerHTML){el.innerHTML="";return}var j=((ST.data&&ST.data.jobs)||[]).filter(function(x){return x.id===id})[0]||{};var t=j.tailored||{};el.innerHTML=(t.changes||[]).map(function(ch){return '<div style="border-left:2px solid var(--line);padding:2px 0 2px 10px;margin-bottom:10px"><div class="muted small">was</div><div>'+esc(ch.before)+'</div><div class="muted small" style="margin-top:4px">now</div><div><b>'+esc(ch.after)+'</b></div>'+(ch.why?'<div class="muted small" style="margin-top:4px">'+esc(ch.why)+'</div>':'')+'</div>'}).join("")||'<div class="muted">No line needed rewording.</div>'}
+function realJobs(jobs){return jobs.filter(function(j){return j.real})}
+function effortStats(jobs){
+  var now=Date.now(),wk=now-7*864e5,mo=now-30*864e5;
+  var real=realJobs(jobs);           // a sample preview from the demo pages is not work done for this client
+  var samples=jobs.length-real.length;
+  var unnamed=real.filter(function(j){return !j.titleKnown}).length;   // a row with no role name is not a role put forward
+  real=real.filter(function(j){return j.titleKnown});
+  function within(list,since){return list.filter(function(j){var t=Date.parse(j.date||"");return !isNaN(t)&&t>=since})}
+  function companies(list){var m={};list.forEach(function(j){var c=(j.company||"").trim();if(c&&!/company not read/i.test(c))m[c.toLowerCase()]=1});return Object.keys(m).length}
+  var week=within(real,wk),month=within(real,mo);
+  var secs=0,timed=0,samples=[];
+  real.forEach(function(j){var s=(j.effort||{}).durationSeconds;if(s&&s>0){secs+=s;timed++;samples.push(s)}});
+  return {week:week,month:month,weekCos:companies(week),monthCos:companies(month),
+          seconds:secs,timed:timed,total:real.length,samples:samples,unnamed:unnamed};
+}
+function hms(secs){if(secs<60)return secs+"s";var m=Math.round(secs/60);if(m<60)return m+" min";return Math.floor(m/60)+"h "+(m%60)+"m"}
+
+function explainNumbers(jobs){
+  /* The numbers are honest but a client reads them as a verdict: nine roles put forward next to fifteen applications,
+     an average match of 23%, six at 0%. This says in words what each of those means and what happens next, without
+     changing a single number. */
+  if(!jobs||!jobs.length)return "";
+  var named=jobs.filter(function(j){return j.titleKnown}).length;
+  var scored=jobs.filter(function(j){return j.effort&&j.effort.matchPct!=null});
+  var zero=scored.filter(function(j){return j.effort.matchPct===0}).length;
+  var pct=scored.length?Math.round(scored.reduce(function(a,j){return a+j.effort.matchPct},0)/scored.length):null;
+  var lines=[];
+  if(named<jobs.length)lines.push("<b>"+named+" of "+jobs.length+" name the role.</b> The other "+(jobs.length-named)+" were filed from pages that never printed the role, so they are shown as an application filed with the role not captured rather than counted as a role put forward.");
+  if(pct!=null)lines.push("<b>A match of "+pct+"% is a keyword count, not a verdict on you.</b> It counts the skills the posting names that also appear in the resume that went out. A low number means the posting used different words, not that you cannot do the job."+(zero?" <b>"+zero+" of them are not scored</b> because the posting named none of the skills the checker recognises, so there was nothing to compare.":""));
+  lines.push("<b>What happens next.</b> Your consultant decides what to apply to and can tell you why a particular role was chosen. If a score looks wrong to you, ask about that job and you will get the posting, the resume that went out and the receipt behind it.");
+  return '<div style="border-top:1px solid var(--line2);margin:14px 0 0;padding-top:12px" class="small">'+lines.map(function(x){return '<p style="margin:0 0 8px">'+x+'</p>'}).join("")+'</div>';
+}
+function effortBlock(jobs){
+  var e=effortStats(jobs);
+  function tile(n,label,sub,range){
+    return '<button class="stat" style="text-align:left;border:0;background:none;padding:0;cursor:pointer" onclick="ST.effortRange=\''+range+'\';ST.tab=\'jobs\';render()" title="Open the applications this counts">'
+      +'<span>'+label+'</span><b>'+n+'</b><div class="small muted">'+sub+'</div></button>';
+  }
+  var h='<div class="box pad" style="margin-bottom:16px"><h2 style="margin-top:0">The work behind your applications</h2>'
+   +'<p class="small muted" style="margin-top:0">Counted from the applications we filed for you, each one with its receipt and screenshot. Press a number to see the applications behind it.</p>'
+   +explainNumbers(jobs)
+   +'<div class="stats" style="margin:0">'
+   +tile(e.week.length,'Roles in the last 7 days',e.weekCos+' compan'+(e.weekCos===1?'y':'ies'),'week')
+   +tile(e.month.length,'Roles in the last 30 days',e.monthCos+' compan'+(e.monthCos===1?'y':'ies'),'month')
+   +tile(e.total,'Roles put forward in all',e.week.length+' of them in the last 7 days','all');
+  if(e.timed>0){
+    h+='<div class="stat"><span>Time we spent applying</span><b>'+hms(e.seconds)+'</b><div class="small muted">measured on '+e.timed+' of '+e.total+' applications</div></div>';
+  }
+  h+='</div>';
+  if(!e.timed){
+    h+='<p class="small muted" style="margin:12px 0 0">No application has both a start and a submit time recorded, so there is no time figure here rather than an estimate.</p>';
+  }else{
+    /* the median, because one slow form would move an average: measured on the captures that hold both timestamps */
+    var med=(e.samples||[]).slice().sort(function(a,b){return a-b})[Math.floor(((e.samples||[]).length-1)/2)];
+    if(med!=null)h+='<p class="small muted" style="margin:12px 0 0">Measured on '+e.timed+' of the '+e.total+' applications that name a role, median '+hms(med)+' from the first field to the submit.</p>';
+  }
+  if(e.unnamed){
+    h+='<p class="small muted" style="margin:8px 0 0">'+(e.unnamed===1?'One application is':'%d applications are'.replace('%d',e.unnamed))+' not counted here because the page we captured never named the role.</p>';
+  }
+  h+='<p class="small muted" style="margin:8px 0 0">How many postings we read before choosing these is not recorded, so there is no number for it here.</p>';
+  return h+'</div>';
+}
+function clientView(r){if(!ST.data){api("/api/p/me/dashboard").then(function(d){ST.data=d;render()});
+  /* A cold server can take twenty seconds to answer. One plain sentence after a few seconds says so, and it goes
+     away with the rest of this markup when the data lands. */
+  r.innerHTML='<div class="page muted">Loading...</div><p class="small muted" id="slowload" style="display:none;margin-top:6px">The server is waking up. This usually takes about twenty seconds.</p>';
+  setTimeout(function(){var el=document.getElementById("slowload");if(el)el.style.display=""},4000);
+  return}
+var d=ST.data,s=d.summary,jobs=d.jobs,by=s.byStage,sel=jobs.filter(function(j){return j.id===ST.job})[0]||jobs[0],b="";
+var shown=jobs,rangeLabel="";
+if(ST.effortRange==="week"||ST.effortRange==="month"){var _since=Date.now()-(ST.effortRange==="week"?7:30)*864e5;
+  shown=realJobs(jobs).filter(function(j){var t=Date.parse(j.date||"");return j.titleKnown&&!isNaN(t)&&t>=_since});
+  rangeLabel=(ST.effortRange==="week"?"the last 7 days":"the last 30 days");
+  sel=shown.filter(function(j){return j.id===ST.job})[0]||shown[0];}
+else if(ST.effortRange==="all"){shown=realJobs(jobs).filter(function(j){return j.titleKnown});rangeLabel="all of them";}
+if(ST.tab==="overview"){b=effortBlock(jobs)+'<div class="box stats"><div class="stat"><span>Applications</span><b>'+s.total+'</b></div><div class="stat"><span>Applied, awaiting reply</span><b>'+(by["Applied"]||0)+'</b></div><div class="stat"><span>Interview or offer</span><b>'+((by["Interview"]||0)+(by["Offer"]||0))+'</b></div><div class="stat"><span>Rejected</span><b>'+(by["Rejected"]||0)+'</b></div></div>'
++'<div class="row2"><div class="box pad"><h2>Progress</h2>'+funnel(by)+'</div><div class="box pad"><h2>Where your applications stand</h2>'+stackbar(by)+'</div></div>'
++'<div class="row2"><div class="box pad"><h2>Activity</h2>'+heat(s.byDay)+'</div><div class="box pad"><h2>Applications per week</h2>'+weeks(s.byWeek)+'</div></div>'
++'<h2 style="margin:26px 0 12px">What Y-Axis did across your applications</h2><div class="box stats" style="margin-bottom:16px"><div class="stat"><span>With a filed receipt</span><b>'+s.withReceipt+'<small>/'+s.total+'</small></b></div><div class="stat"><span>With a screenshot</span><b>'+s.withShot+'<small>/'+s.total+'</small></b></div><div class="stat"><span>Average resume match</span><b>'+(s.matchAvg!=null?s.matchAvg+'%':'&ndash;')+'</b></div><div class="stat"><span>Resume files used</span><b>'+s.resumeVersions+'</b></div></div>'
++'<div class="row2"><div class="box pad"><h2>Resume match by application</h2>'+matchBars(jobs)+'</div><div class="box pad"><h2>Skills across your jobs</h2>'+kwBlock(s)+'</div></div>'
++'<h2 style="margin:26px 0 12px">Latest</h2>'+(jobs.length?clientCards(jobs.slice(0,4)):'<div class="box empty">No applications on file yet.</div>')+'<p class="small muted" style="margin-top:14px">Interview, rejection and offer appear only when your consultant logs them from the employer&rsquo;s message. Until then an application shows as Applied.</p>'}
+if(ST.tab==="jobs")b=(rangeLabel?'<div class="box pad" style="margin-bottom:12px"><span class="small">Showing <b>'+shown.length+'</b> real application'+(shown.length===1?'':'s')+' '+(rangeLabel==='all of them'?'in all':('from '+rangeLabel))+' with the role named, each with its proof and receipt behind it.</span> &middot; <a href="#" class="small" onclick="ST.effortRange=null;render();return false">show all '+jobs.length+'</a></div>':'')
+  +(shown.length?clientCards(shown)+'<p class="cnote">Each card opens the full record: the job as it was posted, why it matched, the resume that went out, the proof and the receipt.</p>':'<div class="box empty"><b style="display:block;color:var(--ink);margin-bottom:6px">Nothing in that period</b>No application was filed in the range you picked. <a href="#" onclick="ST.effortRange=null;render();return false">Show all applications</a>.</div>');
+if(ST.tab==="proofs")b=proofCards(jobs);
+if(ST.tab==="ask")b=askView(s);if(ST.tab==="setup")b=setupView();if(ST.tab==="notify")b=notifView();if(ST.tab==="gmail")b=gmailView();if(ST.tab==="prep")b=prepView();if(ST.tab==="account")b=accountView();
+r.innerHTML=shell([["overview","Overview"],["jobs","My applications"],["proofs","Proofs"],["ask","Ask"],["notify","Notifications"],["prep","Interview prep"],["gmail","Gmail"],["account","Account"]],{jobs:s.total,proofs:s.withReceipt},esc(d.client.name),{overview:"Overview",jobs:"My applications",proofs:"Proofs",ask:"Ask",notify:"Notifications",gmail:"Gmail",prep:"Interview prep",setup:"Extension",account:"Account"}[ST.tab],(d.client.targetRole?esc(d.client.targetRole)+' · ':'')+s.real+' real'+(s.sample?' · '+s.sample+' sample':''),b);if(ST.tab==="ask")wireAsk();if(ST.tab==="setup")wireSetup();if(ST.tab==="notify")wireNotif();if(ST.tab==="gmail")wireGmail();if(ST.tab==="prep")wirePrep();if(ST.tab==="account")wireAccount()}
+var SUGG=[["Why was I rejected?","Employer notice text only"],["How many applications do I have?","Counts by stage"],["Which resume was used?","File and version, as recorded"],["What skills matched?","Keyword match per job"],["What was my latest application?","Most recent capture"]];
+function msgHtml(m){if(m.me)return'<div class="msg me"><div class="b">'+esc(m.t)+'</div><span class="f">You &middot; '+m.at+'</span></div>';
+var c='';if(m.cites&&m.cites.length){c='<div class="cites"><span class="ct">Sources</span>'+m.cites.map(function(x,i){var lab=x.real?"REAL":"SAMPLE";return'<button class="cite '+(x.real?"r":"s")+'" data-m="'+m.id+'" data-c="'+i+'"><em>'+lab+'</em><b>'+esc(x.title)+'</b><span>'+esc(x.ref||"")+'</span></button>'}).join("")+'</div><div class="snip" id="sn'+m.id+'"></div>'}
+return'<div class="msg"><div class="av">Y</div><div class="bw"><div class="b'+(m.ok?"":" no")+'">'+esc(m.t)+'</div>'+c+'<span class="f">'+(m.mode==="ai"?'Worded by AI from your record, checked against the rules answer':'Rules-based answer')+' &middot; '+m.at+'</span></div></div>'}
+function askView(s){var msgs=ST.msgs||[];var body=msgs.length?msgs.map(msgHtml).join(""):'<div class="welcome"><div class="av big">Y</div><h3>Ask about your applications</h3><p>Ask about your own applications, or anything general about roles, visas, interviews and applying. Questions about your record are answered from what is on file for you. General questions are answered as advice, never as a fact about your applications.</p></div>';
+if(ST.busy)body+='<div class="msg"><div class="av">Y</div><div class="bw"><div class="b typing"><i></i><i></i><i></i></div></div></div>';
+var side='<div class="box pad aside"><h2>What I can answer</h2><div class="small" style="line-height:1.55">Your own record: <b>'+s.total+'</b> application'+(s.total===1?'':'s')+' on file, their status, receipts, proof and the resume sent with each. I read those, and I never guess at what is not there.</div><div class="small" style="margin-top:10px;line-height:1.55">Anything general about job hunting: roles, visas, interviews, how long employers take. Answered as advice.</div><h2 style="margin-top:22px">Try asking</h2>'+SUGG.map(function(q){return'<button class="sg2" data-q="'+esc(q[0])+'"><b>'+esc(q[0])+'</b><span>'+esc(q[1])+'</span></button>'}).join("")+'<div class="small muted" style="margin-top:14px;border-top:1px solid var(--line2);padding-top:12px">Ask where something came from and I will point you at the application.</div></div>';
+return'<div class="asksplit"><div class="box chatbox"><div class="chh"><div><b>Ask Y-Axis</b><span>&nbsp;about your record</span></div><span class="rb">'+'Your record &middot; or general advice'+'</span></div><div class="chat" id="chat">'+body+'</div><div class="comp"><input id="q" placeholder="Ask about your applications" autocomplete="off"><button class="btn" id="askb">Send</button></div></div>'+side+'</div>'}
+function nowT(){return new Date().toLocaleTimeString("en-IN",{hour:"2-digit",minute:"2-digit"})}
+function wireAsk(){var c=document.getElementById("chat");c.scrollTop=c.scrollHeight;setTimeout(function(){c.scrollTop=c.scrollHeight},60);function go(q){q=(q||document.getElementById("q").value).trim();if(!q||ST.busy)return;ST.msgs=ST.msgs||[];ST.msgs.push({me:1,t:q,at:nowT(),id:ST.msgs.length});ST.busy=1;render();api("/api/p/me/ask",{method:"POST",body:JSON.stringify({q:q})}).then(function(a){ST.busy=0;ST.msgs.push({t:a.answer||"",ok:!!a.answered,mode:a.mode,model:a.model,rules:a.rulesAnswer,cites:a.cites||[],at:nowT(),id:ST.msgs.length});render()})}
+document.getElementById("askb").onclick=function(){go()};var qi=document.getElementById("q");qi.onkeydown=function(e){if(e.key==="Enter")go()};if(!ST.busy)qi.focus();document.querySelectorAll(".sg2").forEach(function(b){b.onclick=function(){go(b.getAttribute("data-q"))}});
+document.querySelectorAll(".cite").forEach(function(b){b.onclick=function(){var m=ST.msgs[+b.getAttribute("data-m")],x=m.cites[+b.getAttribute("data-c")];if(x.jid){ST.tab="jobs";ST.job=x.jid;render()}else{var e=document.getElementById("sn"+m.id);e.innerHTML='<div class="snb"><span class="scope sample">SAMPLE</span> '+esc(x.snippet||"")+'<div class="small muted" style="margin-top:6px">'+esc(x.ref)+'</div></div>'}}})}
+
+function wireLogin(){var fg=document.getElementById("fg");if(fg)fg.onclick=function(e){e.preventDefault();ST.forgot=1;ST.fstep=1;render()};document.getElementById("sc").onclick=function(){ST.kind="client";render()};document.getElementById("ss").onclick=function(){ST.kind="staff";render()};function go(){api("/api/p/login",{method:"POST",body:JSON.stringify({kind:ST.kind,username:document.getElementById("u").value,password:document.getElementById("p").value})}).then(function(j){if(j.token){TOKEN=j.token;ROLE=j.role;ST.name=j.name;ST.admin=!!j.admin;try{localStorage.setItem("jssAdm",j.admin?"1":"")}catch(e){}sessionStorage.setItem("jssAdm",j.admin?"1":"");ST.tab="overview";var nx=new URLSearchParams(location.search).get("next");if(nx&&nx.charAt(0)==="/"&&nx.slice(0,2)!=="//"){try{localStorage.setItem("jssTok",TOKEN);localStorage.setItem("jssRole",ROLE);localStorage.setItem("jssName",j.name)}catch(e){}sessionStorage.setItem("jssTok",TOKEN);sessionStorage.setItem("jssRole",ROLE);sessionStorage.setItem("jssName",j.name);location.href=nx;return}try{localStorage.setItem("jssTok",TOKEN);localStorage.setItem("jssRole",ROLE);localStorage.setItem("jssName",j.name)}catch(e){}sessionStorage.setItem("jssTok",TOKEN);sessionStorage.setItem("jssRole",ROLE);sessionStorage.setItem("jssName",j.name);render()}else document.getElementById("e").textContent=j.error||"Sign-in failed"})}document.getElementById("go").onclick=go;document.getElementById("p").onkeydown=function(e){if(e.key==="Enter")go()}}
+function kv(rows){return'<div class="kv">'+rows.map(function(r){return'<div class="k">'+r[0]+'</div><div>'+r[1]+'</div>'}).join("")+'</div>'}
+function chips(a,w){return a.length?a.map(function(k){return'<span class="chip'+(w?" w":"")+'">'+esc(k)+'</span>'}).join(""):'<span class="muted">none / not recorded</span>'}
+
+
+
+function companyLooksLikeRole(co,roleKnown){
+  /* A capture whose role was never read sometimes lands the job's heading in the company field ("Associate Engineer",
+     "Product Operations Intern"). Printing that as the employer states something false, so it is withheld and the page
+     says the employer was not read. Only fires when the role is unknown and the words are role words, and never when
+     the string looks like a registered company. */
+  if(roleKnown)return false;
+  var s=String(co||"").trim();
+  if(!s)return false;
+  if(/\b(ltd|limited|pvt|private|inc|llp|corp|corporation|gmbh|plc|technologies|technology|solutions|services|systems|group|consulting|labs|software|infotech)\b/i.test(s))return false;
+  return /\b(engineer|engineering|manager|management|analyst|developer|designer|intern|internship|lead|consultant|specialist|executive|officer|architect|scientist|director|associate|coordinator|administrator|technician|supervisor|head)\b/i.test(s);
+}
+function cleanCompany(j){
+  /* a capture whose role was never read sometimes puts the job's own heading in the company field. When the
+     company equals the place or the role it is not a company name, and the card says so instead of printing it. */
+  var co=String(j.company||"").trim(),t=String(j.title||"").trim(),loc=String(j.location||"").trim(),city=String((j.sf||{}).city||"").trim();
+  if(!co||co==="company not read")return "";
+  var lc=co.toLowerCase();
+  if(t&&lc===t.toLowerCase())return "";
+  if(loc&&lc===loc.toLowerCase())return "";
+  if(city&&lc===city.toLowerCase())return "";
+  if(companyLooksLikeRole(co,!!j.titleKnown))return "";
+  /* a bare host is the site the form was on, not who is hiring */
+  if(/^[a-z0-9-]+(\.[a-z0-9-]+)+$/i.test(co)||/^www\./i.test(co))return "";
+  return co;
+}
+function placeLooksWrong(place,role,co){
+  /* A capture's place line sometimes holds the job's own heading, the site's host or the company name.
+     None of those is a place, so the card says the place was not stated instead of printing them. */
+  var p=String(place||"").trim(); if(!p)return true;
+  var lp=p.toLowerCase(), lr=String(role||"").trim().toLowerCase(), lc=String(co||"").trim().toLowerCase();
+  if(lr&&(lp===lr||lr.indexOf(lp)>=0||lp.indexOf(lr)>=0))return true;
+  if(lc&&lp===lc)return true;
+  if(/^[a-z0-9-]+(\.[a-z0-9-]+)+$/i.test(p)||/^www\./i.test(p))return true;
+  if(p.split(/\s+/).length>5||p.length>42)return true;
+  return false;
+}
+function clientCard(j){
+  var role=j.titleKnown&&j.title?j.title:"";
+  var co=cleanCompany(j);
+  var sf=j.sf||{},e=j.effort||{};
+  var rawPlace=(j.location||sf.city||"").split(",").slice(0,2).join(", ");
+  var place=placeLooksWrong(rawPlace,role,co)?"":rawPlace;
+  var facts="";
+  facts+='<i>'+esc(place||"place not stated")+'</i>';
+  if(sf.workType)facts+='<i>'+esc(sf.workType)+'</i>';
+  if(sf.salary)facts+='<i>'+esc(sf.salary)+'</i>';
+  var p=e.matchPct;
+  /* a 0 is not "you fit nothing", it is "the posting named no skill the checker recognises". A bare
+     circle reads as a verdict, so an unscored match is said in words on the card as it is on the record. */
+  var ring=p==null?"":(p===0?'<div class="cring ns" title="the posting named no skill the checker recognises, so there was nothing to compare">not scored</div>':'<div class="cring '+(p>=70?"hi":p>=40?"mid":"")+'">'+p+'%</div>');
+  return '<a class="ccard" href="/application.html?id='+encodeURIComponent(j.id)+'">'+
+    '<div class="ch"><div class="cr"><b>'+(role?esc(role):'<span style="color:var(--ink3)">Application filed, role not captured</span>')+'</b>'+
+    '<span>'+(co?esc(co):"company not read from the page")+'</span></div>'+ring+'</div>'+
+    '<div class="cf">'+facts+'</div>'+
+    '<div class="cb">'+stage(j.stage)+'<span class="mono" style="color:var(--ink3)">'+(j.receiptNo?esc(j.receiptNo):"no receipt")+'</span><span>'+fmt(j.date)+'</span><span class="go">Open &rarr;</span></div></a>';
+}
+function clientCards(jobs){
+  if(!jobs.length)return '<div class="box empty"><b style="display:block;color:var(--ink);margin-bottom:6px">No applications on file yet</b>Nothing has been filed for you so far. When your consultant submits an application, it appears here with its proof.</div>';
+  return '<div class="ccards">'+jobs.map(clientCard).join("")+'</div>';
+}
+
+function proofCard(j){
+  var role=j.titleKnown&&j.title?j.title:"";
+  var co=cleanCompany(j);
+  var shot=j.proof&&j.proof.screenshot;
+  var thumb=shot?'<span class="pthumb"><img src="'+esc(shot)+'" alt="" loading="lazy" onerror="this.style.display=\'none\';this.parentNode.innerHTML=\'<span class=&quot;pscope&quot;>'+scope(j).replace(/"/g,'&quot;')+'</span><span class=&quot;pnone&quot;><b>This screenshot file is gone</b>the record says one was saved, but the file is no longer on the server. The receipt is the proof</span>\'"><span class="pscope">'+scope(j)+'</span></span>'
+    :'<span class="pthumb"><span class="pscope">'+scope(j)+'</span><span class="pnone"><b>No screenshot was saved</b>'+(j.effort&&j.effort.shotWhy?esc(j.effort.shotWhy):"no screenshot was recorded with this capture")+'. The receipt below is the proof.</span></span>';
+  var facts='';
+  facts+='<i'+(j.receiptNo?'':' class="d"')+'>'+(j.receiptNo?esc(j.receiptNo):"no receipt issued")+'</i>';
+  facts+='<i>'+fmt(j.date)+'</i>';
+  if(!shot)facts+='<i class="d">screenshot missing</i>';
+  return '<a class="pcard" href="/application.html?id='+encodeURIComponent(j.id)+'">'+thumb+
+    '<div class="pbody"><div class="pr">'+(role?esc(role):'<span style="color:var(--ink3)">Application filed, role not captured</span>')+'</div>'+
+    '<div class="pc">'+(co?esc(co):"company not read from the page")+'</div>'+
+    '<div class="pmeta">'+facts+'</div>'+
+    '<div class="pfoot">'+stage(j.stage)+'<span class="go">Open the proof &rarr;</span></div></div></a>';
+}
+function proofCards(jobs){
+  if(!jobs.length)return '<div class="box empty"><b style="display:block;color:var(--ink);margin-bottom:6px">No proofs on file yet</b>A proof is filed the moment an application is submitted: the screenshot the site showed, the receipt number, and the answers that went out. Nothing has been filed for you yet.</div>';
+  var withShot=jobs.filter(function(j){return j.proof&&j.proof.screenshot}).length;
+  var withRc=jobs.filter(function(j){return j.receiptNo}).length;
+  return '<p class="plead">Every application, with the screen it was filed on. <b>'+withShot+' of '+jobs.length+'</b> have a saved screenshot and <b>'+withRc+' of '+jobs.length+'</b> have a receipt number. Each one opens the same record as My applications: the proof, the receipt, the resume that went out and what happens next.</p>'+
+    '<div class="pgrid">'+jobs.map(proofCard).join("")+'</div>';
+}
+function jobTable(jobs){if(!jobs.length)return'<div class="box empty">No applications on file yet.</div>';return'<div class="box"><table><thead><tr><th>Company</th><th>Status</th><th>Date</th><th></th></tr></thead><tbody>'+jobs.map(function(j){return'<tr class="click'+(ST.job===j.id?" sel":"")+'" onclick="ST.job=\''+j.id+'\';render()"><td><div class="t">'+esc(j.company)+'</div><div class="s">'+esc(j.title)+'</div>'+(j.next&&j.next.what?'<div class="small muted" style="margin-top:3px">'+esc(j.next.what)+(j.next.label?' <span style="white-space:nowrap">'+esc(j.next.label)+'</span>':'')+'</div>':'')+'</td><td>'+stage(j.stage)+'</td><td class="mono small muted" style="white-space:nowrap">'+fmt(j.date)+'</td><td>'+scope(j)+'</td></tr>'}).join("")+'</tbody></table></div>'}
+
+
+
+function notifView(){var t=ST.tg;if(!t){api("/api/p/me/telegram").then(function(x){ST.tg=x;render()});return'<div class="box empty">Loading...</div>'}
+var M=[["each","Every update","A message for each new application and each employer update logged by your consultant."],["half","Half-day summary","One summary at 09:00 and one at 21:00 (India time)."],["daily","Daily summary","One summary at 09:00 (India time)."],["off","Off","No Telegram messages."]];
+var h='<div class="box pad" style="max-width:640px"><h2>Telegram notifications</h2>';
+if(!t.enabled)return h+'<p class="small muted">Telegram is not switched on for this server yet. The owner has to add the bot token first.</p></div>';
+if(!t.linked){h+='<p class="small muted" style="margin-top:0">Link your Telegram once. Press the button, open the link, and press Start in Telegram. The code is valid for 15 minutes.</p><button class="btn" id="tgl">Link Telegram</button><div id="tgc" class="small" style="margin-top:14px"></div>'}
+else{h+='<p class="small" style="margin-top:0"><span class="scope real">LINKED</span> '+esc(t.linkedAs||"Telegram chat")+'</p>'+M.map(function(m){return'<label style="display:flex;gap:10px;align-items:flex-start;margin:12px 0;font-size:14px;color:var(--ink)"><input type="radio" name="tgm" value="'+m[0]+'" style="width:auto;margin-top:4px"'+(t.mode===m[0]?' checked':'')+'><span><b>'+m[1]+'</b><div class="small muted">'+m[2]+'</div></span></label>'}).join("")+'<div style="margin-top:16px"><button class="btn ghost" id="tgt">Send a test message</button> <button class="btn ghost" id="tgu">Unlink</button></div><div id="tgmsg" class="small muted" style="margin-top:10px"></div>'}
+return h+'<p class="small muted" style="margin-top:18px">Messages only repeat what is in your own record on this dashboard. Nothing is guessed or added.</p></div>'}
+function wireNotif(){var l=document.getElementById("tgl");if(l)l.onclick=function(){api("/api/p/me/telegram/link",{method:"POST",body:"{}"}).then(function(j){var e=document.getElementById("tgc");if(j.code)e.innerHTML='<a class="btn" href="'+esc(j.link)+'" target="_blank">Open Telegram</a><div class="muted" style="margin-top:8px">Or send this to @'+esc(j.bot)+': <span class="mono">/start '+esc(j.code)+'</span></div><div class="muted" style="margin-top:8px"><a href="#" id="tgr">I pressed Start, refresh</a></div>';else e.textContent=j.error||"Could not make a code";var r=document.getElementById("tgr");if(r)r.onclick=function(ev){ev.preventDefault();ST.tg=null;render()}})};
+document.querySelectorAll("input[name=tgm]").forEach(function(r){r.onchange=function(){api("/api/p/me/telegram/mode",{method:"POST",body:JSON.stringify({mode:r.value})}).then(function(j){ST.tg=j.error?ST.tg:j;document.getElementById("tgmsg").textContent=j.error||"Saved."})}});
+var t=document.getElementById("tgt");if(t)t.onclick=function(){api("/api/p/me/telegram/test",{method:"POST",body:"{}"}).then(function(j){document.getElementById("tgmsg").textContent=j.ok?"Sent. Check Telegram.":(j.error||"Failed")})};
+var u=document.getElementById("tgu");if(u)u.onclick=function(){api("/api/p/me/telegram/unlink",{method:"POST",body:"{}"}).then(function(j){ST.tg=j;render()})}}
+/* An open dashboard tab hands the extension a sign-in whenever the extension asks for one, so a lapsed session
+   no longer sends anyone to Setup. The token is minted for whoever is signed in here (client or staff) and passed
+   by message; it is never written into this page's storage, so a client-facing page holds no credential. */
+window.addEventListener("message",function(e){
+  if(!e.data||e.data.__yaxWantToken!==1)return;
+  if(e.origin!==location.origin)return;
+  if(!TOKEN)return;
+  api(ROLE==="staff"||ROLE==="admin"?"/api/p/staff/ext-token":"/api/p/me/ext-token",{method:"POST"}).then(function(r){
+    if(!r||!r.token)return;
+    try{window.postMessage({__yaxSignIn:1,token:r.token,name:r.name||ST.name||"",origin:location.origin},location.origin)}catch(err){}
+  });
+});
+function extSignIn(){var m=document.getElementById("extmsg");m.textContent="Asking the server...";api("/api/p/staff/ext-token",{method:"POST"}).then(function(r){if(!r.token){m.textContent=r.error||"Could not get a token.";return}
+var done=false;function onAck(e){if(!e.data||e.data.__yaxSignedIn!==1)return;done=true;window.removeEventListener("message",onAck);m.innerHTML="The extension is signed in as <b>"+esc(e.data.name||r.name||"")+"</b>. Check the popup before you capture: it shows whose name every capture files under."}
+window.addEventListener("message",onAck);window.postMessage({__yaxSignIn:1,token:r.token,name:r.name||"",origin:location.origin},location.origin);
+setTimeout(function(){if(!done){window.removeEventListener("message",onAck);m.innerHTML="No answer from the extension. Is it installed and enabled in this browser? Install it from the step below, then press this again."}},2500)})}
+function extVersion(){api("/api/p/extension-version").then(function(r){var el=document.getElementById("extver");if(!el)return;if(r&&r.version)el.innerHTML="The zip this page serves carries <b class='mono'>v"+esc(r.version)+"</b>. The version actually installed in this browser is on the popup header - check it there before you trust a fix.";else el.textContent="The version of the zip could not be read just now"+(r&&r.error?" ("+r.error+")":"")+". Download it again from the link below and check the popup header."})}
+function extView(){setTimeout(extVersion,0);return'<div class="box pad" style="max-width:720px"><h2>Y-Axis capture extension (staff only)</h2><p class="small muted" id="extver" style="margin:0 0 8px">The zip this page serves carries the version below. The version actually installed in this browser is on the popup header.</p><div class="box" style="border-color:#cfe3d6;background:#f6fbf8;margin:12px 0"><b>Sign the extension in</b><div class="small muted" style="margin:6px 0 10px">The extension keeps its own sign-in. Press this once and it takes the sign-in from this page, so nobody has to type a password into the popup. The site sign-in on its own does not sign the extension in: they are two different credentials.</div><button class="btn" onclick="extSignIn()">Sign the extension in</button><div id="extmsg" class="small" style="margin-top:8px"></div></div><div class="kv"><div class="k">1. Download</div><div><a href="/extension.zip">y-axis-capture-extension.zip</a><div class="small muted">Unzip it. In Chrome open chrome://extensions, switch on Developer mode, choose Load unpacked, pick the unzipped y-axis-capture folder. Pin the red Y icon.</div></div><div class="k">2. Sign in</div><div>Open the extension setup page (it opens after install, or click the icon, then Setup). Sign in with your staff username and password.<div class="small muted">Server: <span class="mono">'+esc(location.origin)+'</span></div></div><div class="k">3. Pick the client</div><div>Click the icon and choose the client under <b>Working on client</b>. It stays chosen until you change it, and the page shows "Working on &lt;name&gt;".</div><div class="k">4. Apply for them</div><div>Apply as usual. The extension saves a screenshot, the page address and the visible answers to that client\'s record. Switch clients in the popup when you move to the next person.</div></div><p class="small muted" style="margin-bottom:0">Clients do not use the extension. They only see their own dashboard.</p></div>'}
+function setupView(){return'<div class="box empty">The capture extension is used by Y-Axis staff only.</div>'}
+function setupViewOld(){var u=ST.setup;if(!u){api("/api/p/me/setup").then(function(x){ST.setup=x;render()});return'<div class="box empty">Loading...</div>'}
+var srv=u.server||location.origin;
+return'<div class="split"><div class="box pad"><h2>Connect the Y-Axis capture extension</h2><div class="kv"><div class="k">1. Download</div><div><a href="/extension.zip">y-axis-capture-extension.zip</a><div class="small muted">Unzip it. In Chrome open chrome://extensions, switch on Developer mode, choose Load unpacked, pick the unzipped folder.</div></div><div class="k">2. Sign in</div><div>Open the extension setup page and sign in with your Y-Axis username <b class="mono">'+esc(u.username)+'</b> and the password you were given.<div class="small muted">Server: <span class="mono">'+esc(srv)+'</span></div></div><div class="k">3. Apply as usual</div><div>When you submit a job application, the extension saves a screenshot, the page address and the visible answers to your own record here. It never reads passwords or cookies.</div></div></div><div class="box pad"><h2>Your resume</h2><p class="small muted" style="margin-top:0">The extension always records the resume file name and a fingerprint. A copy of the resume file is stored on the server only if you allow it.</p><label style="display:flex;gap:10px;align-items:center;margin:0;font-size:14px;color:var(--ink)"><input type="checkbox" id="rc" style="width:auto"'+(u.resumeConsent?' checked':'')+'> Store a copy of my resume file</label><div id="rcm" class="small muted" style="margin-top:10px">'+(u.resumeConsent?"On: copies are stored.":"Off: only the file name and fingerprint are kept.")+'</div><div class="fnote" style="margin-top:16px">'+u.captures+' application'+(u.captures===1?'':'s')+' captured so far.</div></div></div>'}
+function wireSetup(){var c=document.getElementById("rc");if(c)c.onchange=function(){api("/api/p/me/consent",{method:"POST",body:JSON.stringify({resumeConsent:c.checked})}).then(function(x){ST.setup.resumeConsent=x.resumeConsent;document.getElementById("rcm").textContent=x.resumeConsent?"On: copies are stored.":"Off: only the file name and fingerprint are kept."})}}
+function cvBox(){return'<div class="box pad" style="max-width:640px;margin-bottom:16px"><h2 style="margin-top:0">Start from the client&rsquo;s CV</h2><p class="small muted" style="margin-top:0">Upload the CV as a PDF. The fields below are filled from what the CV says, and each one shows the line it came from so you can check it. Nothing is guessed: a field the CV does not support stays empty and is marked as needing the candidate. You correct everything before saving.</p><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><input id="cvf" type="file" accept="application/pdf,.pdf" style="max-width:300px"><button class="btn sm" id="cvgo">Read the CV</button><span id="cvmsg" class="small muted"></span></div><div id="cvout"></div></div>'}
+var CV_FIELDS=[["name","Full name"],["email","Email"],["phone","Phone"],["targetRole","Current role"],["targetCountry","Country"],["skills","Skills"]];
+function cvFill(j){
+  var f=(j&&j.fields)||{};
+  function set(id,v,ev){var el=document.getElementById(id);if(!el)return;
+    var cur=String(el.value||"").trim();
+    if(!cur){el.value=(v==null?"":v);el.style.borderColor=(v==null||v===""?"":"#bfdccd")}
+    var line=document.getElementById("ev-"+id);if(!line){line=document.createElement("div");line.id="ev-"+id;line.className="small muted";line.style.marginTop="2px";el.parentNode.insertBefore(line,el.nextSibling)}
+    line.textContent=ev?("from the CV: "+ev+(cur?" (the value in the box stays: a person put it there)":"")):""}
+  set("nn",f.name?f.name.value:"",f.name?f.name.evidence:"");set("ne",f.email?f.email.value:"",f.email?f.email.evidence:"");set("np",f.phone?f.phone.value:"",f.phone?f.phone.evidence:"");
+  set("nu",j.username||"","");set("nr",f.targetRole?f.targetRole.value:"",f.targetRole?f.targetRole.evidence:"");set("nc",f.targetCountry?f.targetCountry.value:"",f.targetCountry?f.targetCountry.evidence:"");
+  set("nsk",f.skills&&f.skills.value?f.skills.value.join(", "):"",f.skills?f.skills.evidence:"");
+  var re=document.getElementById("nre");if(re&&j.text)re.value=j.text.slice(0,6000);
+  var h='<div style="margin-top:14px"><div class="small" style="color:#0f6a43"><b>Read from the CV.</b> '+(j.chars||0)+' characters of text'+(j.pages?' on '+j.pages+' page'+(j.pages===1?'':'s'):'')+'. Check each value against the line beside it.</div><table style="margin-top:8px"><thead><tr><th>Field</th><th>Value</th><th>Where the CV says it</th></tr></thead><tbody>';
+  for(var i=0;i<CV_FIELDS.length;i++){var k=CV_FIELDS[i][0],lab=CV_FIELDS[i][1],x=f[k]||{};var v=x.value,has=(k==="skills")?(v&&v.length>0):(v!==null&&v!==undefined&&v!=="");if(k==="skills"&&has)v=v.join(", ");var ev=x.evidence||"";
+    h+='<tr><td class="small"><b>'+lab+'</b></td><td class="small">'+(has?'<span class="mono" style="font-size:11px">'+esc(String(v))+'</span>':'<span class="chip w">needs the candidate</span>')+'</td><td class="small muted" style="max-width:280px">'+(ev?esc(ev):esc(x.note||""))+'</td></tr>'}
+  h+='</tbody></table>';
+  var E=j.employers||[];if(E.length){h+='<div class="small" style="margin-top:14px"><b>Employers in the CV</b><table style="margin-top:6px"><thead><tr><th>Title</th><th>Company</th><th>Dates</th><th>Place</th></tr></thead><tbody>'+E.map(function(e){return'<tr><td class="small">'+esc(e.title||"?")+'</td><td class="small">'+esc(e.company||"")+'</td><td class="mono small">'+esc((e.start||"")+" - "+(e.end||""))+'</td><td class="small">'+esc(e.location||"")+'</td></tr>'}).join("")+'</tbody></table></div>'}
+  var D=j.education||[];if(D.length){h+='<div class="small" style="margin-top:12px"><b>Education in the CV</b><table style="margin-top:6px"><thead><tr><th>Qualification</th><th>Institution</th><th>Dates</th></tr></thead><tbody>'+D.map(function(e){return'<tr><td class="small">'+esc(e.qualification||"")+'</td><td class="small">'+esc(e.institution||"")+'</td><td class="mono small">'+esc(e.dates||"")+'</td></tr>'}).join("")+'</tbody></table></div>'}
+  if((j.notes||[]).length)h+='<div class="small muted" style="margin-top:10px">'+j.notes.map(esc).join(" ")+'</div>';
+  h+='</div>';
+  var out=document.getElementById("cvout");if(out)out.innerHTML=h;
+}
+function readCv(){
+  var el=document.getElementById("cvf"),msg=document.getElementById("cvmsg"),out=document.getElementById("cvout");
+  var f=el&&el.files&&el.files[0];
+  if(out)out.innerHTML="";
+  if(!f){if(msg)msg.textContent="Choose a PDF first.";return}
+  if(!/\.pdf$/i.test(f.name)&&f.type!=="application/pdf"){if(msg)msg.textContent="That is not a PDF. Upload the CV as a PDF.";return}
+  if(f.size>8*1024*1024){if(msg)msg.textContent="That PDF is "+Math.round(f.size/1048576)+" MB. The limit is 8 MB.";return}
+  if(msg)msg.textContent="Reading the CV...";
+  var rd=new FileReader();
+  rd.onload=function(){
+    var b64=String(rd.result).split(",")[1]||"";
+    ST.cvPdf={name:f.name,data:b64};
+    api("/api/p/staff/cv-parse",{method:"POST",body:JSON.stringify({filename:f.name,data:b64})}).then(function(j){
+      if(!j||j.error){if(msg)msg.textContent=j&&j.error?j.error:"Could not read the CV.";return}
+      if(!j.chars){if(msg)msg.textContent="This PDF has no text layer, so there is nothing to read from it. Nothing has been filled. Ask the candidate for a text-based PDF or their Word file, or type the details in below.";return}
+      cvFill(j);var miss=(j.missing||[]);if(msg)msg.textContent="Filled from "+f.name+". "+(miss.length?"Needs the candidate, left empty: "+miss.join(", ")+".":"Every field was found in the CV.")+" Correct anything that is wrong before saving.";
+    }).catch(function(e){if(msg)msg.textContent="Could not read the CV: "+e.message});
+  };
+  rd.onerror=function(){if(msg)msg.textContent="Could not open that file."};
+  rd.readAsDataURL(f);
+}
+function newClientView(){var r=ST.newRes,h="",pf=ST.prefill||{};if(pf.cap)h+='<div class="box pad" style="border-color:#e6d3a3;background:#fdf8ea;margin-bottom:16px"><div class="small"><b>Creating from capture '+esc(pf.cap)+'.</b> Details below are exactly what the form showed (edit if wrong). After saving, this capture is attached to the new client, and every other held capture with the same email or phone is attached too (matched by rules, basis shown on Needs review).</div></div>';
+if(r)h='<div class="box pad" style="border-color:#bfdccd;background:#f4faf6;margin-bottom:16px"><h2>Client created. Give them these details now.</h2><div class="kv"><div class="k">Name</div><div>'+esc(r.name)+'</div><div class="k">Username</div><div class="mono">'+esc(r.username)+'</div><div class="k">Password</div><div class="mono">'+esc(r.password)+'</div><div class="k">Dashboard</div><div class="mono">'+esc(r.server||location.origin)+'</div></div><p class="small muted" style="margin:12px 0 0">The password is shown once and stored only as a hash. If it is lost, use Reset password on the Clients tab.</p></div>';
+if(ST.note)h+=noteBox(ST.note);
+if(ST.pwFor)h+='<div class="box pad" style="margin-bottom:16px;border-color:#e6d3a3;background:#fdf8ea"><b>Set a password for '+esc(ST.pwFor)+'</b><div class="muted small" style="margin:4px 0 8px">Type the password they should use. Only its hash is stored, they are signed out everywhere, and it is never shown again.</div><div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><input id="pwset" type="password" autocomplete="new-password" placeholder="new password (8+)" style="max-width:220px"><button class="btn sm" onclick="setPwSave()">Save password</button><a href="#" onclick="setPwStart(\'\');return false">cancel</a></div></div>';
+return h+cvBox()+'<div class="box pad" style="max-width:640px"><h2>New client account</h2><label>Full name</label><input id="nn" value="'+esc(pf.name||"")+'"><label>Email</label><input id="ne" type="email" value="'+esc(pf.email||"")+'"><label>Phone (optional)</label><input id="np" value="'+esc(pf.phone||"")+'"><label>Username</label><input id="nu" value="'+esc(pf.user||"")+'" placeholder="letters, numbers, . _ -"><label>Password (leave empty to generate one)</label><input id="nw" type="text" autocomplete="off"><label>Target role (optional)</label><input id="nr"><label>Target country (optional)</label><input id="nc"><label>Skills (comma separated, used for the resume match)</label><input id="nsk"><label>Resume text (paste, used for the resume match)</label><textarea id="nre" rows="4"></textarea><label style="display:flex;gap:10px;align-items:center;margin-top:16px;font-size:14px;color:var(--ink)"><input type="checkbox" id="nrc" style="width:auto"'+(ST.newRecConsent?' checked':'')+'> The client agreed to have their job applications recorded</label><label style="display:flex;gap:10px;align-items:center;margin-top:8px;font-size:14px;color:var(--ink)"><input type="checkbox" id="nk" style="width:auto"'+(ST.newConsent?' checked':'')+'> The client also allowed storing a copy of their resume file</label><div id="ner" class="small" style="color:var(--red);min-height:20px;margin-top:8px"></div><button class="btn" id="nsave">Create client</button></div>'}
+var NEW_TYPED={nn:"name",ne:"email",np:"phone",nr:"targetRole",nc:"targetCountry",nsk:"skills"};
+function newTypedKeys(){var out=[];Object.keys(NEW_TYPED).forEach(function(id){var el=document.getElementById(id);if(el&&String(el.value||"").trim()&&ST.newTyped&&ST.newTyped[NEW_TYPED[id]])out.push(NEW_TYPED[id])});return out}
+function wireNew(){ST.newTyped=ST.newTyped||{};Object.keys(NEW_TYPED).forEach(function(id){var el=document.getElementById(id);if(!el)return;el.oninput=function(){ST.newTyped[NEW_TYPED[id]]=1}});
+var nkEl=document.getElementById("nk");if(nkEl)nkEl.onchange=function(){ST.newConsent=!!this.checked};
+var nrcEl=document.getElementById("nrc");if(nrcEl)nrcEl.onchange=function(){ST.newRecConsent=!!this.checked};
+var cg=document.getElementById("cvgo");if(cg)cg.onclick=readCv;var b=document.getElementById("nsave");if(!b)return;b.onclick=function(){function v(i){return document.getElementById(i).value}api("/api/p/staff/clients",{method:"POST",body:JSON.stringify({name:v("nn"),email:v("ne"),phone:v("np"),username:v("nu"),password:v("nw"),targetRole:v("nr"),targetCountry:v("nc"),resumeConsent:!!((document.getElementById("nk")||{}).checked||ST.newConsent),recordConsent:!!((document.getElementById("nrc")||{}).checked||ST.newRecConsent),fromCapture:(ST.prefill||{}).cap||"",skills:v("nsk"),resume:v("nre"),resumePdf:(ST.cvPdf||{}).data||"",resumeName:(ST.cvPdf||{}).name||"",typed:newTypedKeys()})}).then(function(j){if(j.ok){ST.newRes=j;ST.prefill=null;ST.ov=null;ST.newDone=1;ST.newTyped={};ST.newConsent=0;ST.newRecConsent=0;ST.note=(j.attached&&j.attached.length?"<b>"+j.attached.length+" held capture(s) attached automatically</b>: "+j.attached.map(function(a){return esc(a.id)+" (matched on "+esc(a.basis)+(a.value?": "+esc(a.value):"")+", rules only)"}).join("; ")+". Their client page and dashboard now show them.":"No held captures matched this person's email or phone.")+(j.suggested&&j.suggested.length?" <b>Name-only look-alikes, not attached:</b> "+j.suggested.map(function(a){return esc(a.id)+" (form name: "+esc(a.name)+")"}).join(", ")+". Confirm them on Needs review.":"");render()}else document.getElementById("ner").textContent=j.error||"Could not create"})}}
+function setPwStart(id){ST.pwFor=id||"";render()}
+function setPwSave(){var el=document.getElementById("pwset"),v=el?el.value:"",id=ST.pwFor;if(!id)return;if(v.length<8){ST.note="Use at least 8 characters for the password.";render();return}api("/api/p/staff/client-action",{method:"POST",body:JSON.stringify({id:id,action:"set-password",password:v})}).then(function(j){ST.pwFor="";ST.note=j.ok?"Password set for <b>"+esc(id)+"</b>. They are signed out everywhere; sign in with the new one.":esc(j.error||"failed");render()})}
+function cAct(id,act,nm){if(act==="reset-password"){var who=nm||(ST.cname&&ST.cname[id])||(function(){var cs=(ST.ov&&ST.ov.clients)||[];for(var i=0;i<cs.length;i++){if(cs[i].id===id)return cs[i].name||cs[i].username||id;}return "the client "+id;})();if(!confirm("Reset the password for "+who+"?\n\nThis sets a new password for "+who+" and signs every session of theirs out at once: their client login, every browser they are signed in on, and the extension. They cannot get back in until they use the new password.\n\nContinue?"))return;}if(act==="revoke-tokens"&&!confirm("Sign this client out of every browser and extension?"))return;api("/api/p/staff/client-action",{method:"POST",body:JSON.stringify({id:id,action:act})}).then(function(j){if(!j.ok){ST.note=esc(j.error||"failed")}else if(j.password)ST.note="New password for <b>"+esc(id)+"</b>: <span class=\"mono\">"+esc(j.password)+"</span> (shown once)";else if(j.token)ST.note="Extension token for <b>"+esc(id)+"</b> (valid 90 days, paste into the extension setup page):<div class=\"mono\" style=\"word-break:break-all;margin-top:6px;font-size:11px\">"+esc(j.token)+"</div>";else ST.note="Signed out everywhere: "+esc(id);ST.tab="new";ST.newRes=null;render()})}
+function staffView(r){if(!ST.ov){api("/api/p/staff/overview").then(function(d){ST.ov=d;render()});r.innerHTML='<div class="page muted">Loading...</div>';return}
+var o=ST.ov,b="";
+if(ST.tab==="overview")b=delPanel()+archivedBox()+'<div id="archivealarm"></div><div class="box"><table><thead><tr><th>Client</th><th>Applications</th><th>Applied</th><th>Interview / offer</th><th>Rejected</th><th>Apps to review</th><th>Last activity</th><th>Account</th><th></th></tr></thead><tbody>'+o.clients.map(function(c){ST.cname=ST.cname||{};ST.cname[c.id]=c.name||c.username||c.id;var y=c.summary.byStage;return'<tr><td><span class="t">'+esc(c.name)+'</span> &nbsp;<span class="scope '+(c.sample?"sample":"real")+'">'+(c.sample?"SAMPLE":"REAL")+'</span></td><td>'+c.summary.total+'</td><td>'+(y["Applied"]||0)+'</td><td>'+((y["Interview"]||0)+(y["Offer"]||0))+'</td><td>'+(y["Rejected"]||0)+'</td><td>'+(c.needsReview?'<span class="dot" style="--c:#a8650a">'+c.needsReview+'</span>':'<span class="muted">0</span>')+'</td><td class="mono small muted">'+(c.lastActivity?fmt(c.lastActivity):"none")+'</td><td class="small">'+(c.username?'<span class="mono">'+esc(c.username)+'</span><div class="muted">'+(c.baseResume&&c.baseResume.fileName?('<span class="mono" style="font-size:11px;word-break:break-all" title="'+esc(c.baseResume.fileName)+' &middot; sha256 '+esc(c.baseResume.sha256||"")+' &middot; uploaded '+esc(c.baseResume.uploadedAt||"")+'">'+esc(c.baseResume.fileName)+'</span><div class="muted">base resume &middot; v'+esc(String(c.baseResume.version||1))+'</div>'):'<div class="muted">no base resume yet</div>')+(c.resumeConsent?"":'<div class="muted">resume copy off</div>')+'</div><div style="margin-top:4px"><a href="#" onclick="cAct(\''+c.id+'\',\'reset-password\');return false">Reset password</a> &middot; <a href="#" onclick="setPwStart(\''+c.id+'\');return false">Set password</a> &middot; <a href="#" onclick="cAct(\''+c.id+'\',\'ext-token\');return false">Extension token</a> &middot; <a href="#" onclick="cAct(\''+c.id+'\',\'revoke-tokens\');return false">Sign out everywhere</a> &middot; <a href="#" onclick="editClient(\''+c.id+'\');return false">Edit</a> &middot; <a href="#" onclick="delStart(\''+c.id+'\');return false" style="color:#b3362a">Delete</a></div>':'<span class="muted">no login</span>')+'</td><td><button class="btn ghost" onclick="openClient(\''+c.id+'\')">Open</button></td></tr>'}).join("")+'</tbody></table></div><p class="small muted" style="margin-top:14px">Sample clients are listed here too, marked SAMPLE: a test record never hides from the person who made it. They are left out of the counts, and a client&rsquo;s board never includes their rows.</p>';
+if(ST.tab==="review")b=mailReviewHtml(o)+(o.review.length?'<div class="box"><table><thead><tr><th>Capture</th><th>Status</th><th>Why / who the form says</th><th>Client</th><th>Date</th></tr></thead><tbody>'+o.review.map(function(x){var un=x.clientId==="unassigned",dt=x.detected||{},who="";if(un){who='<div style="margin-top:6px"><b>Form says:</b> '+esc(dt.name||"name not on form")+' &middot; <span class="mono">'+esc(dt.email||"no email")+'</span> &middot; <span class="mono">'+esc(dt.phone||"no phone")+'</span></div><div class="muted" style="margin-top:4px">Held, not matched: no registered client has this email or phone (rules only, no AI).</div>'+(x.account?'<div class="small" style="margin-top:4px">Signed-in account: <b>'+esc(x.account)+'</b></div>':'')+(x.suggest||[]).map(function(s){return'<div style="margin-top:6px;color:#a8650a">Suggestion: <b>'+esc(s.name)+'</b> &mdash; '+esc(s.basis)+'. Not applied. <a href="#" onclick="confirmSug(\''+x.id+'\',\''+s.id+'\');return false">Confirm it is them</a></div>'}).join("")+'<div style="margin-top:8px"><button class="btn ghost" onclick="fromCap(\''+x.id+'\')">Create client from this capture</button></div><div style="margin-top:8px;display:flex;gap:8px;align-items:center"><select id="as-'+x.id+'" style="max-width:220px">'+o.clients.filter(function(c){return !c.sample}).map(function(c){return'<option value="'+esc(c.id)+'">'+esc(c.name)+'</option>'}).join("")+'</select><button class="btn ghost" onclick="assignCap(\''+x.id+'\')">Assign to this client</button></div><div style="margin-top:8px"><button class="btn ghost" onclick="delCap(\''+x.id+'\')">Remove</button> <span class="muted small">deletes the capture and its files; cannot be undone</span></div>'}return'<tr id="rr-'+x.id+'"><td><div class="t">'+esc(x.company||"company not read")+'</div><div class="s">'+esc(x.title||"role not captured")+' &middot; <a href="#" onclick="editMeta(\''+x.id+'\');return false">edit</a></div></td><td><span class="dot" style="--c:#a8650a">'+esc(x.status.replace("_"," "))+'</span></td><td class="small muted">'+esc(x.why.join("; "))+who+'<div style="margin-top:6px">'+(!un?'<a href="#" onclick="unassignCap(\''+x.id+'\');return false">Unassign</a> &middot; ':'')+'<a href="#" onclick="delCap(\''+x.id+'\');return false">Remove</a></div>'+'<div id="rn-'+x.id+'" class="small" style="margin-top:6px;color:#0f6a43">'+esc(x.note||"")+'</div></td><td>'+esc(x.clientName||(un?"Unassigned":x.clientId))+'</td><td class="mono small muted">'+fmt(x.date)+'</td></tr>'}).join("")+'</tbody></table></div>':'<div class="box empty">Nothing needs review.</div>')+((o.autoMatched||[]).length?'<h3 style="margin:22px 0 8px">Attached by rules</h3><div class="box"><table><thead><tr><th>Capture</th><th>Attached to</th><th>Match basis</th></tr></thead><tbody>'+o.autoMatched.map(function(x){var m=x.match||{};return'<tr><td><div class="t">'+esc(x.company||"company not read")+'</div><div class="s">'+esc(x.title||"job not read")+'</div></td><td>'+esc(x.clientName)+'</td><td class="small">'+esc(m.basis||"")+(m.value?': <span class="mono">'+esc(m.value)+'</span>':"")+'<div class="muted">'+esc(m.how||"rules")+(m.auto?", automatic":"")+'</div></td></tr>'}).join("")+'</tbody></table></div>':'')+'<p class="small" style="margin-top:14px"><a href="#" onclick="loadSample();return false">Load sample interview data (Redbus, labelled SAMPLE) for a demo</a></p><p class="small muted" style="margin-top:14px">Matching is by rules: an equal email or phone attaches a capture; a name alone only makes a suggestion that you confirm.</p>';
+if(ST.tab==="client"){if(!ST.sc)b='<div class="box empty">Open a client from the Clients tab.</div>';else{var jobs=ST.sc.jobs,sel=jobs.filter(function(j){return j.id===ST.job})[0]||jobs[0];b='<div class="split"><div>'+jobTable(jobs)+'</div><div>'+detail(sel,sel?outForm(sel):"")+'</div></div>'}}
+if(ST.tab==="measure")b=measureView();if(ST.tab==="reconcile")b=reconcileView();if(ST.tab==="people")b=peopleView();if(ST.tab==="person")b=personView();if(ST.tab==="new")b=newClientView();if(ST.tab==="ext")b=extView();if(ST.tab==="account")b=accountView();if(ST.tab==="staff")b=staffAdminView();if(ST.tab==="board")b=boardView();if(ST.tab==="jobs")b=jobsPaneView();if(ST.tab==="edit")b=editClientView();r.innerHTML=shell([["overview","Clients"],["people","Staff jobs"],["new","Create client"],["review","Needs review"],["reconcile","Reconcile"],["measure","Measurement"],["ext","Extension"],["client","Client detail"]].concat([["board","Work board"]]).concat(ST.admin?[["staff","Staff"]]:[]).concat([["account","Account"]]),{overview:o.clients.length,review:o.review.length+(o.mailReview||[]).length},"Staff",{overview:"Clients",people:"Staff jobs",person:esc(ST.person||"Staff jobs"),"new":"Create client",ext:"Extension",review:"Needs review",reconcile:"Reconcile a status letter",client:esc(ST.sc?ST.sc.client:"Client detail"),staff:"Staff accounts",board:"Work board",jobs:"Jobs board",measure:"Measurement",edit:esc((ST.edit&&ST.edit.name)||"Edit client"),account:"Account"}[ST.tab],o.capturesTotal+' captures · '+o.unassigned+' unassigned · '+o.outcomes+' employer outcomes logged',b);if(ST.tab==="new"){if(ST.newDone){ST.newTyped={};ST.newDone=0}wireNew()}if(ST.tab==="account")wireAccount();if(ST.tab==="staff")wireStaffAdmin();if(ST.tab==="board")wireBoard();if(ST.tab==="edit")wireEdit();mountJobs()}
+var JOBFRAME=null;
+function jobsPaneView(){return'<div id="jobsslot" style="min-height:60vh"></div>'}
+function jobsHost(){
+  var host=document.getElementById("jobshost");
+  if(!host){
+    host=document.createElement("div");host.id="jobshost";
+    host.style.cssText="position:fixed;z-index:30;display:none;overflow:hidden;background:#faf9f6;border-radius:12px;border:1px solid #e8e8e4";
+    var c=(typeof clientIdHere==="function")?clientIdHere():"";
+    JOBFRAME=document.createElement("iframe");JOBFRAME.id="jobsframe";JOBFRAME.title="Jobs board";
+    JOBFRAME.src="/jobs.html?embed=1"+(c?"&client="+encodeURIComponent(c):"");
+    JOBFRAME.style.cssText="width:100%;height:100%;border:0;display:block";
+    host.appendChild(JOBFRAME);document.body.appendChild(host);
+  }
+  return host;
+}
+/* The board is one page with its own filters, page and scroll. Moving it in and out of the page tree would
+   reload it and lose all three, so it lives in one host that is positioned over the main pane while the
+   Jobs board tab is open and hidden the rest of the time. */
+function mountJobs(){
+  var host=jobsHost(),on=(ST.tab==="jobs");
+  if(!on){host.style.display="none";return}
+  var page=document.getElementById("jobsslot")||document.querySelector(".page");
+  if(!page){host.style.display="none";return}
+  var r=page.getBoundingClientRect();
+  host.style.display="block";
+  host.style.top=Math.max(8,r.top)+"px";
+  host.style.left=Math.max(8,r.left)+"px";
+  host.style.width=Math.max(320,r.width)+"px";
+  host.style.height=Math.max(360,window.innerHeight-Math.max(8,r.top)-14)+"px";
+}
+window.addEventListener("resize",function(){if(ST&&ST.tab==="jobs")mountJobs()});
+function boardView(){return'<div class="box pad" style="max-width:640px"><h2>Agent work board</h2><p class="small muted" style="margin-top:0">The board where the apply agent shows each job, who is eligible, the answers it needs and what is ready to review. It runs as its own service next to this dashboard and opens in a new tab.</p><button class="btn" id="wbo">Open the work board</button><div id="wbm" class="small muted" style="margin-top:10px"></div></div>'}
+function wireBoard(){var b=document.getElementById("wbo");if(b)b.onclick=function(){api("/api/p/staff/workboard").then(function(j){if(j.url)window.open(j.url,"_blank");else document.getElementById("wbm").textContent="The work board is not connected on this server yet (WORKBOARD_KEY is not set)."})}}
+function accountView(){var st=ROLE==="staff";return'<div class="box pad" style="max-width:520px"><h2>Change password</h2><p class="small muted" style="margin-top:0">'+(st?'12 or more characters. You are signed out on other devices.':'8 or more characters. You are signed out on other devices and in the extension, and sign in again with the new one.')+'</p><label>Current password</label><input id="ao" type="password" autocomplete="current-password"><label>New password</label><input id="an" type="password" autocomplete="new-password"><div id="am" class="small muted" style="min-height:20px;margin-top:8px"></div><button class="btn" id="asv">Change password</button></div>'}
+/* The proof store is the one thing that can vanish without anyone noticing: a restart empties the disk and a
+   silent restore leaves the database claiming files that are not there. Staff see it on the dashboard instead. */
+function archiveCheck(){
+  if(ROLE!=="staff"&&ROLE!=="admin")return;
+  var box=document.getElementById("archivealarm");
+  if(!box)return;
+  api("/api/p/staff/mem",{}).then(function(m){
+    var r=(m&&m.restore)||{};
+    if(r.alarm){
+      box.innerHTML='<div class="box pad" style="border-color:#e0b4ae;background:#fdf2f1;color:#8c2f26;margin-bottom:14px"><b>Proof archive problem.</b> '+esc(r.alarm)+' <a href="#" onclick="archiveFix();return false">Try the restore now</a></div>';
+    }else if(r.ran){
+      box.innerHTML='<div class="box pad" style="border-color:#cfe3d6;background:#f4faf6;color:#2f6b46;margin-bottom:14px">Proof archive intact: '+esc(String(r.filesOnDisk||0))+' file(s) on disk, '+esc(String(r.blobRows||0))+' stored. Last restore '+esc(String(r.restored||0))+' file(s).</div>';
+    }
+  }).catch(function(){});
+}
+function archiveFix(){
+  api("/api/p/staff/mem?restore=1",{}).then(function(m){
+    var r=(m&&m.restore)||{};
+    alert(r.alarm?("Still short: "+r.alarm):("Restored "+(r.restored||0)+" file(s)."));
+    render();
+  });
+}
+/* The proving-run sheet: what each application cost in effort and in money, and what the page allowed.
+   Exportable, because this is the artefact a budget conversation is argued from. */
+function measureView(){
+  var h='<div class="box pad" style="margin-bottom:14px"><h2 style="margin-top:0">Measurement</h2><p class="small muted">One row per application: the site and whether the fill was allowed, the fields the page asked for against the ones that were filled, how long it took, and what it cost in model calls. Anything not recorded says so in words.</p><a class="btn sm" href="/api/p/staff/evidence?format=csv" onclick="return dlEvidence(event)">Download the sheet (CSV)</a></div><div id="mtbl" class="box pad">Loading...</div>';
+  setTimeout(function(){
+    api("/api/p/staff/evidence",{}).then(function(j){
+      var el=document.getElementById("mtbl"); if(!el)return;
+      var rows=(j&&j.rows)||[];
+      if(!rows.length){el.innerHTML='<p class="muted">Nothing recorded yet.</p>';return}
+      el.innerHTML='<p class="small muted">'+rows.length+' application(s), newest first. '+(j.note||"")+'</p><table><thead><tr><th>Date</th><th>Client</th><th>Site</th><th>Role</th><th>Fill</th><th>Fields</th><th>Took</th><th>Model</th><th>Receipt</th></tr></thead><tbody>'+
+        rows.slice(0,200).map(function(r){return'<tr><td class="mono small">'+esc(r.date)+'</td><td class="small">'+esc(r.client)+'</td><td class="small mono">'+esc(r.site)+'</td><td class="small">'+esc(r.role||"")+'<div class="muted">'+esc(r.company||"")+'</div></td><td class="small">'+esc(r.fill)+(r.fillWhy?'<div class="muted small">'+esc(r.fillWhy)+'</div>':'')+'</td><td class="small">'+esc(String(r.fieldsFilled))+' / '+esc(String(r.fieldsAsked))+(r.fieldsNote?'<div class="muted small">'+esc(r.fieldsNote)+'</div>':'')+'</td><td class="small">'+esc(String(r.durationSeconds))+'</td><td class="small">'+esc(r.modelNote||"")+'</td><td class="mono small">'+esc(r.receiptNo||"")+'</td></tr>'}).join("")+'</tbody></table>';
+    }).catch(function(e){var el=document.getElementById("mtbl");if(el)el.textContent="Could not load the sheet: "+e.message});
+  },30);
+  return h;
+}
+function dlEvidence(ev){
+  ev.preventDefault();
+  fetch("/api/p/staff/evidence?format=csv",{headers:{Authorization:"Bearer "+TOKEN}}).then(function(r){return r.blob()}).then(function(b){
+    var u=URL.createObjectURL(b),a=document.createElement("a");a.href=u;a.download="yaxis-evidence.csv";document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(u)},4000);
+  }).catch(function(){});
+  return false;
+}
+function wireAccount(){var b=document.getElementById("asv");if(!b)return;b.onclick=function(){api(ROLE==="staff"?"/api/p/staff/password":"/api/p/me/password",{method:"POST",body:JSON.stringify({old:document.getElementById("ao").value,new:document.getElementById("an").value})}).then(function(j){var m=document.getElementById("am");if(j.ok){TOKEN=j.token;try{localStorage.setItem("jssTok",TOKEN)}catch(e){}sessionStorage.setItem("jssTok",TOKEN);m.style.color="#0f6a43";m.textContent="Password changed."}else{m.style.color="var(--red)";m.textContent=j.error||"Could not change"}})}}
+function staffAdminView(){if(!ST.sa){api("/api/p/staff/accounts").then(function(x){ST.sa=x;render()});return'<div class="box empty">Loading...</div>'}
+var n=(ST.sNote?noteBox(ST.sNote,'border-color:#bfdccd;background:#f4faf6'):'');
+return n+'<div class="box" style="margin-bottom:16px"><table><thead><tr><th>Name</th><th>Username</th><th>Role</th><th>Status</th><th></th></tr></thead><tbody>'+(ST.sa.builtin||[]).map(function(u){return'<tr><td><span class="t">Built-in admin</span></td><td class="mono">'+esc(u)+'</td><td>admin</td><td class="small muted">set in server settings</td><td></td></tr>'}).join("")+ST.sa.accounts.map(function(a){return'<tr><td><span class="t">'+esc(a.name)+'</span><div class="small muted">'+esc(a.email||"")+'</div></td><td class="mono">'+esc(a.username)+'</td><td>'+esc(a.role)+'</td><td class="small">'+(a.active?"active":"deactivated")+'</td><td class="small"><a href="#" onclick="sAct(\''+a.username+'\',\'reset-password\');return false">Reset password</a> &middot; <a href="#" onclick="sAct(\''+a.username+'\',\''+(a.active?"deactivate":"activate")+'\');return false">'+(a.active?"Deactivate":"Activate")+'</a> &middot; <a href="#" onclick="sAct(\''+a.username+'\',\'set-role\',\''+(a.role==="admin"?"staff":"admin")+'\');return false">Make '+(a.role==="admin"?"staff":"admin")+'</a></td></tr>'}).join("")+'</tbody></table></div><div class="box pad" style="max-width:520px"><h2>Add a staff member</h2><label>Full name</label><input id="sn"><label>Email (optional)</label><input id="se"><label>Username</label><input id="su" placeholder="letters, numbers, . _ -"><label>Password (empty = generate one, 12+ characters)</label><input id="sp" type="text" autocomplete="off"><label>Role</label><select id="sr"><option value="staff">Staff: manage clients and outcomes</option><option value="admin">Admin: also manages staff</option></select><div id="sm" class="small" style="color:var(--red);min-height:20px;margin-top:8px"></div><button class="btn" id="ssv">Create staff account</button></div>'}
+function wireStaffAdmin(){var b=document.getElementById("ssv");if(!b)return;b.onclick=function(){function v(i){return document.getElementById(i).value}api("/api/p/staff/accounts",{method:"POST",body:JSON.stringify({name:v("sn"),email:v("se"),username:v("su"),password:v("sp"),role:v("sr")})}).then(function(j){if(j.ok){ST.sa=null;ST.sNote="Created <b>"+esc(j.name)+"</b> ("+esc(j.role)+"). Username <span class=\"mono\">"+esc(j.username)+"</span>, password <span class=\"mono\">"+esc(j.password)+"</span> (shown once). Send it privately.";render()}else document.getElementById("sm").textContent=j.error||"Could not create"})}}
+function sAct(u,act,role){if(act==="reset-password"&&!confirm("Reset this person's password? They are signed out everywhere."))return;if(act==="deactivate"&&!confirm("Deactivate this account? They are signed out now."))return;api("/api/p/staff/account-action",{method:"POST",body:JSON.stringify({username:u,action:act,role:role})}).then(function(j){ST.sa=null;ST.sNote=j.ok?(j.password?"New password for <b>"+esc(u)+"</b>: <span class=\"mono\">"+esc(j.password)+"</span> (shown once)":"Done: "+esc(act)+" for <b>"+esc(u)+"</b>."):esc(j.error||"failed");render()})}
+function fromCap(id){var x=ST.ov.review.filter(function(r){return r.id===id})[0],dt=x.detected||{};ST.prefill={cap:id,name:dt.name||"",email:dt.email||"",phone:dt.phone||"",user:(dt.email||dt.name||"").split("@")[0].toLowerCase().replace(/[^a-z0-9._-]/g,"")};ST.newRes=null;ST.note="";ST.tab="new";render()}
+function editMeta(cap){var t=prompt("Job title (leave empty to keep as is):","");var c=prompt("Company (leave empty to keep as is):","");if(!t&&!c)return;api('/api/p/staff/capture-meta',{method:'POST',body:JSON.stringify({captureId:cap,title:t||"",company:c||""})}).then(function(r){if(r&&r.error){alert(r.error);return}ST.ov=null;if(ST.sc&&ST.scid)openClient(ST.scid);else render()})}
+function gmailView(){if(window._gmailMsg){ST.gmailMsg=window._gmailMsg;window._gmailMsg=null;ST.gm=null}var g=ST.gm;if(!g){api("/api/p/me/gmail").then(function(x){ST.gm=x;render()});return'<div class="box empty">Loading...</div>'}
+var msg={connected:"Gmail connected. Reading your mail now; results show here in a minute.",declined:"You did not allow access, so nothing was connected.",error:"Could not connect Gmail. Try again.",scope:"Google did not give read access, so nothing was connected."}[ST.gmailMsg||""]||"";
+var h='<div class="box pad" style="max-width:700px"><h2>Connect Gmail (optional)</h2>'+(msg?'<p class="small" style="color:#a8650a">'+esc(msg)+'</p>':'');
+if(!g.configured)return h+'<p class="small muted">Gmail connect is not switched on for this server yet. The owner has to finish the Google setup first.</p></div>';
+if(!g.connected)h+='<p class="small muted" style="margin-top:0">Lets Y-Axis read your inbox, <b>read-only</b>, to find application confirmations and employer replies (interview, shortlisted, rejected, offer) and add them to your record as proof. It cannot send, delete or change mail. We never see your Gmail password; Google asks you directly. You can disconnect any time.</p><button class="btn" id="gmc">Connect Gmail</button>';
+else{var c=g.counts||{};h+='<p class="small" style="margin-top:0"><span class="scope real">CONNECTED</span> '+esc(g.email)+'</p><div class="small muted">Last read: '+(g.lastSync?fmt(g.lastSync):"not yet")+'. Applications matched from mail: '+c.applied+' &middot; stage updates from mail: '+c.stageUpdates+' &middot; waiting for your consultant to check: '+c.needsReview+'</div>'+(g.lastError?'<div class="small" style="color:#b3362a;margin-top:6px">'+esc(g.lastError)+'</div>':'')+'<div style="margin-top:14px"><button class="btn ghost" id="gms">Read my mail now</button> <button class="btn ghost" id="gmd">Disconnect</button></div><div id="gmm" class="small muted" style="margin-top:8px"></div>'
++'<h2 style="margin-top:22px">Recent emails used</h2>'+((g.recent||[]).length?'<table><tbody>'+g.recent.map(function(m){return'<tr><td><div class="t">'+esc(m.company||"company not stated")+' &middot; '+esc(m.kind)+'</div><div class="s">'+esc(m.subject)+'</div></td><td class="small muted">'+({outcome:"stage updated",attached:"matched to your application",created:"application added from mail",review:"consultant will check",info:"noted",dismissed:"dismissed"}[m.state]||esc(m.state))+'</td><td class="mono small muted">'+fmt(m.date)+'</td></tr>'}).join("")+'</tbody></table>':'<div class="small muted">None yet.</div>')}
+return h+'<p class="small muted" style="margin-top:18px">Only emails about your own applications are kept (an excerpt, not the whole mail); everything else is dropped. An AI reads the email text to sort it, and the server checks the quoted sentence and the company really are in the email. Anything unsure goes to your consultant to check. Nothing is guessed.</p></div>'}
+function wireGmail(){var c=document.getElementById("gmc");if(c)c.onclick=function(){api("/api/p/me/gmail/connect",{method:"POST",body:"{}"}).then(function(j){if(j.url)location.href=j.url;else alert(j.error||"Could not start")})};
+var s=document.getElementById("gms");if(s)s.onclick=function(){api("/api/p/me/gmail/sync",{method:"POST",body:"{}"}).then(function(){document.getElementById("gmm").textContent="Reading your mail. Refresh in a minute.";setTimeout(function(){ST.gm=null;ST.data=null;render()},45000)})};
+var x=document.getElementById("gmd");if(x)x.onclick=function(){if(!confirm("Disconnect Gmail? Google access is removed."))return;var p=confirm("Also delete the email excerpts stored for you? OK = delete them, Cancel = keep them as proof.");api("/api/p/me/gmail/disconnect",{method:"POST",body:JSON.stringify({purge:p})}).then(function(){ST.gm=null;ST.data=null;render()})}}
+function gmReview(x,mailId,act,kind){var sel=document.getElementById("gr-"+mailId),k=document.getElementById("gk-"+mailId);api("/api/p/staff/gmail-resolve",{method:"POST",body:JSON.stringify({mailId:mailId,action:act,captureId:sel?sel.value:"",kind:k?k.value:""})}).then(function(r){if(r&&r.error){alert(r.error);return}ST.ov=null;ST.sc=null;render()})}
+function mailReviewHtml(o){var L=o.mailReview||[];if(!L.length)return"";return'<h3 style="margin:6px 0 8px">Emails to check ('+L.length+')</h3>'+L.map(function(m){var opts=m.candidates.map(function(c){return'<option value="'+esc(c.id)+'">'+esc(c.label)+'</option>'}).join("");return'<div class="box pad" style="margin-bottom:10px"><div class="small muted">'+esc(m.clientName)+' &middot; '+fmt(m.date)+'</div><div class="t">'+esc(m.subject)+'</div><div class="small muted">From '+esc(m.from)+'</div><div class="small" style="margin-top:6px">AI reads this as <b>'+esc(m.kind)+'</b>'+(m.company?' at <b>'+esc(m.company)+'</b>':'')+(m.role?' ('+esc(m.role)+')':'')+'. Why it is here: '+esc(m.reason||"needs a person")+'.</div>'+(m.quote?'<div class="small" style="margin-top:6px">Sentence used: &ldquo;'+esc(m.quote)+'&rdquo;</div>':'')+'<div class="small" style="margin-top:6px"><a href="'+esc(m.url)+'" target="_blank">Open the email excerpt</a></div><div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap;align-items:center">'+(opts?'<select id="gr-'+m.id+'" style="max-width:300px">'+opts+'</select>':'')+'<select id="gk-'+m.id+'" style="max-width:150px">'+["applied","shortlisted","interview","rejected","offer","other_update"].map(function(k){return'<option'+(k===m.kind?' selected':'')+'>'+k+'</option>'}).join("")+'</select>'+(opts?'<button class="btn ghost" onclick="gmReview(this,\''+m.id+'\',\'apply\')">Apply to this application</button>':'')+(m.company?'<button class="btn ghost" onclick="gmReview(this,\''+m.id+'\',\'create\')">Add as new application</button>':'')+'<button class="btn ghost" onclick="gmReview(this,\''+m.id+'\',\'dismiss\')">Dismiss</button></div></div>'}).join("")}
+function prepView(){var q=ST.prepQ||{company:"",role:""},p=ST.prep;
+var h='<div class="box pad" style="max-width:760px"><h2>Interview prep</h2><p class="small muted" style="margin-top:0">Type the company and role. You get three separate lists, each labelled with where it comes from. Nothing is made up to look like company data.</p><div style="display:flex;gap:8px;flex-wrap:wrap"><input id="pc" placeholder="Company, e.g. Redbus" value="'+esc(q.company)+'" style="max-width:240px"><input id="pr" placeholder="Role, e.g. APM" value="'+esc(q.role)+'" style="max-width:240px"><button class="btn" id="pg">Get prep</button></div><div id="pm" class="small muted" style="margin-top:8px"></div>';
+if(p){h+='<h3 style="margin:18px 0 6px">1. Shared by earlier Y-Axis clients</h3><div class="small muted">Anonymised, shared with the client&rsquo;s consent.</div>'+(p.shared.length?p.shared.map(function(n){return'<div style="margin:8px 0">'+(n.sample?'<span class="scope sample">SAMPLE</span> ':'<span class="scope real">REAL</span> ')+'<b>'+esc(n.role||"role not stated")+'</b>'+(n.round?' &middot; '+esc(n.round):'')+(n.mine?' <span class="muted small">(yours'+(n.shared?', shared':', private')+')</span>':'')+'<ul>'+n.questions.map(function(x){return'<li>'+esc(x)+'</li>'}).join("")+'</ul></div>'}).join(""):'<div class="small">None shared yet for this company.</div>')
++'<h3 style="margin:18px 0 6px">2. Public interview reviews</h3><div class="small muted">Found through web search. Each line comes from a linked page. We do not copy or scrape those sites.</div>'+(p.public.length?'<ul>'+p.public.map(function(it){return'<li>'+esc(it.q)+' <span class="small muted">&middot; '+it.sources.map(function(s){return'<a href="'+esc(s.url)+'" target="_blank" rel="noopener">'+esc(s.title)+'</a>'}).join(", ")+'</span></li>'}).join("")+'</ul>':'<div class="small">No sourced questions found right now'+(p.publicError?' ('+esc(p.publicError)+')':'')+'.</div>')+'<div class="small" style="margin-top:6px">Open the reviews yourself: '+p.links.map(function(l){return'<a href="'+esc(l[1])+'" target="_blank" rel="noopener">'+esc(l[0])+'</a>'}).join(" &middot; ")+'</div>'
++'<h3 style="margin:18px 0 6px">3. General practice</h3><div class="small muted">'+esc(p.generalHow)+'. Not from this company.</div><ul>'+p.general.map(function(x){return'<li>'+esc(x)+'</li>'}).join("")+'</ul><div class="small muted">Nothing here promises what you will be asked.</div>'}
+h+='<h3 style="margin:22px 0 6px">Help the next client</h3><div class="small muted">Add the questions you were asked. Your name is never shown; emails and phone numbers are removed.</div><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><input id="sc" placeholder="Company" style="max-width:200px"><input id="sr" placeholder="Role" style="max-width:200px"><input id="sn" placeholder="Round (optional)" style="max-width:160px"></div><textarea id="sq" rows="4" placeholder="One question per line" style="width:100%;margin-top:8px"></textarea><label style="display:flex;gap:8px;align-items:center;margin:8px 0;font-size:14px"><input type="checkbox" id="ss" style="width:auto"> Share anonymously with other Y-Axis clients</label><button class="btn ghost" id="sb">Save</button> <span id="sm" class="small muted"></span></div>';return h}
+function wirePrep(){var g=document.getElementById("pg");if(g)g.onclick=function(){var c=document.getElementById("pc").value.trim(),r=document.getElementById("pr").value.trim();if(!c)return;ST.prepQ={company:c,role:r};document.getElementById("pm").textContent="Looking... this can take up to half a minute.";api("/api/p/me/prep?company="+encodeURIComponent(c)+"&role="+encodeURIComponent(r)).then(function(x){if(x.error){document.getElementById("pm").textContent=x.error;return}ST.prep=x;render()})};
+var b=document.getElementById("sb");if(b)b.onclick=function(){api("/api/p/me/prep/share",{method:"POST",body:JSON.stringify({company:document.getElementById("sc").value,role:document.getElementById("sr").value,round:document.getElementById("sn").value,questions:document.getElementById("sq").value,share:document.getElementById("ss").checked})}).then(function(x){document.getElementById("sm").textContent=x.error||"Saved. Thank you.";if(!x.error){document.getElementById("sq").value=""}})}}
+function prepFor(co,role){ST.prepQ={company:co,role:role};ST.prep=null;ST.tab="prep";render()}
+function loadSample(){api("/api/p/staff/prep-sample",{method:"POST",body:"{}"}).then(function(r){alert(r.added?"Sample Redbus questions added, labelled SAMPLE.":"Sample data is already loaded.")})}
+function rowNote(id,t,ok){var el=document.getElementById('rn-'+id);if(!el)return;el.style.color=ok?'#0f6a43':'#b3362a';el.textContent=t}
+function rowBusy(id,on){var row=document.getElementById('rr-'+id);if(!row)return;Array.prototype.forEach.call(row.querySelectorAll('button,select'),function(b){b.disabled=on})}
+function findReview(id){return ((ST.ov&&ST.ov.review)||[]).filter(function(x){return x.id===id})[0]||null}
+function refreshOverview(){return api('/api/p/staff/overview').then(function(d){ST.ov=d;render()})}
+function capAction(cap,path,body,okText,applyNow){
+  rowBusy(cap,true);rowNote(cap,'Saving...',true);
+  return api(path,{method:'POST',body:JSON.stringify(body)}).then(function(r){
+    if(r&&r.error){rowBusy(cap,false);rowNote(cap,r.error,false);return}
+    if(ST.ov){ if(applyNow)applyNow(ST.ov); var x=findReview(cap); if(x)x.note=okText; render(); }
+    refreshOverview();
+  }).catch(function(){rowBusy(cap,false);rowNote(cap,'Could not reach the server. Nothing changed.',false)});
+}
+function delCap(cap){
+  capAction(cap,'/api/p/staff/capture-delete',{captureId:cap},'Removed.',function(o){o.review=(o.review||[]).filter(function(x){return x.id!==cap});o.capturesTotal=Math.max(0,(o.capturesTotal||0)-1)})}
+function assignCap(cap){var sel=document.getElementById('as-'+cap);if(!sel||!sel.value)return;var name=(sel.options[sel.selectedIndex]||{}).textContent||sel.value;
+  capAction(cap,'/api/p/staff/assign',{captureId:cap,clientId:sel.value},'Assigned to '+name+'.',function(o){var x=findReview(cap);if(x){x.clientId=sel.value;x.clientName=name;x.suggest=[]}if(sel.value==='unassigned'){o.unassigned=(o.unassigned||0)+1}else{o.unassigned=Math.max(0,(o.unassigned||0)-1)}})}
+function confirmSug(cap,cid){var name='';Array.prototype.forEach.call(document.querySelectorAll('#as-'+cap+' option'),function(op){if(op.value===cid)name=op.textContent});
+  capAction(cap,'/api/p/staff/assign',{captureId:cap,clientId:cid,fromSuggestion:true},'Confirmed and assigned'+(name?' to '+name:'')+'.',function(o){var x=findReview(cap);if(x){x.clientId=cid;x.clientName=name||cid;x.suggest=[]}o.unassigned=Math.max(0,(o.unassigned||0)-1)})}
+function unassignCap(cap){capAction(cap,'/api/p/staff/assign',{captureId:cap,clientId:'unassigned'},'Unassigned. It is back in Needs review for placement.',function(o){var x=findReview(cap);if(x){x.clientId='unassigned';x.clientName='Unassigned'}o.unassigned=(o.unassigned||0)+1})}
+var SF_LABELS=[["jobLink","Job Link"],["jobName","Job Name"],["domain","Domain"],["country","Country"],["state","State"],["city","City"],["jssIndustry","JSS Industry"],["industry","Industry"],["expiryDate","Expiry Date"],["salaryType","Salary Type"],["salary","Salary"],["companyEmail","Company Email ID"],["jobDescription","Job Description"],["employmentType","Employment Type"],["visaSponsorship","Visa sponsorship"],["skills","Skills Required"],["expMin","Work Experience Min"],["expMax","Work Experience Max"],["occupationCode","Occupation Code"],["workType","Work Type"],["capturedAt","Job captured date"],["createdBy","Job Created By"],["htaCta","HTA-CTA"],["province","Province"]];
+var SF_CONSULTANT=["domain","companyEmail","occupationCode","htaCta"];
+var SF_REASON={industry:"company name lookup",jssIndustry:"company name lookup",visaSponsorship:"the ad said nothing, so No",expiryDate:"capture date + 30 days",createdBy:"the staff member who filed it",state:"derived from the city",country:"derived from the city"};
+function pfToggle(id){ST.pfopen=(ST.pfopen===id?null:id);render()}
+function openPerson(u){ST.person=u;ST.pers=null;ST.pfopen=null;ST.tab="person";render()}
+function sfCell(k,v,rev){if(k==="skills")return v&&v.length?v.map(function(x){return'<span class="chip">'+esc(x)+'</span>'}).join(""):'<span class="muted">not on the page</span>';if(k==="jobLink")return v?'<a class="mono small" href="'+esc(v)+'" target="_blank" rel="noopener">'+esc(v)+'</a>':'<span class="muted">not recorded</span>';if(k==="jobDescription")return v?'<details><summary class="small">'+esc(v.slice(0,120))+(v.length>120?' &hellip;':'')+'</summary><div class="small" style="white-space:pre-wrap;max-height:300px;overflow:auto;margin-top:6px">'+esc(v)+'</div></details>':'<span class="muted">not on the page</span>';if(k==="capturedAt")return v?'<span class="mono small">'+esc(String(v).slice(0,10))+'</span>':'<span class="muted">not recorded</span>';if(v)return'<span class="small">'+esc(v)+'</span>'+(rev?' <span class="chip w">review</span>':'');return'<span class="muted">'+(SF_CONSULTANT.indexOf(k)>=0?'empty - for the consultant':'not on the page')+'</span>'}
+function sfGrid(sf,match){var s=sf||{},rev=s.review||[];var rows=SF_LABELS.map(function(x){return'<div class="k">'+x[1]+'</div><div>'+sfCell(x[0],s[x[0]],rev.indexOf(x[0])>=0)+'</div>'});
+if(match&&(match.pct!=null||(match.matched||[]).length||(match.missing||[]).length)){var mm='<div class="small">'+(match.pct!=null?'<b>'+match.pct+'%</b> of the skills this ad names are in the resume':'No percentage: the ad named none of the skills on the checker list')+'<div style="margin-top:6px">Matched: '+((match.matched||[]).map(function(k){return'<span class="chip">'+esc(k)+'</span>'}).join("")||'<span class="muted">none</span>')+'</div><div style="margin-top:6px">Not in the resume: '+((match.missing||[]).map(function(k){return'<span class="chip w">'+esc(k)+'</span>'}).join("")||'<span class="muted">none</span>')+'</div><div class="muted" style="margin-top:6px">'+esc(match.resumeSource||'resume source not recorded')+(match.resumeFile?' ('+esc(match.resumeFile)+')':'')+'. '+esc(match.basis||'')+'</div></div>';rows.unshift('<div class="k">Resume match</div><div>'+mm+'</div>')}if(rev.length)rows.unshift('<div class="k">Assumed, not read from the page</div><div class="small">'+rev.map(function(k){var lab="";SF_LABELS.forEach(function(x){if(x[0]===k)lab=x[1]});return'<span class="chip w">'+esc(lab||k)+'</span> '+esc(SF_REASON[k]||"filled by rule")}).join(" &middot; ")+'<div class="muted" style="margin-top:4px">Check these before they go to Salesforce.</div></div>');return'<div class="kv">'+rows.join("")+'</div>'}
+function peopleView(){if(!ST.ppl){api("/api/p/staff/people").then(function(d){ST.ppl=d;render()});return'<div class="box empty">Loading...</div>'}var P=ST.ppl.people||[];if(!P.length)return'<div class="box empty">No staff member has filed an application yet.</div>';var h='<p class="small muted" style="margin-top:0">Open a staff member to see the jobs that person applied to, with what each job page showed next to the client it was for.</p><div class="box"><table><thead><tr><th>Staff member</th><th>Account</th><th>Applications</th><th>Entered by hand</th><th>Jobs logged</th><th>Clients</th><th></th></tr></thead><tbody>'+P.map(function(p){var cl=(p.clientList||[]).map(function(c){return esc(c.name)+' ('+c.captures+')'}).join(", ");return'<tr><td><span class="t">'+esc(p.name)+'</span><div class="s">'+esc(p.username)+'</div></td><td class="small">'+esc(p.role)+(p.active===false?' <span class="muted">(deactivated)</span>':'')+'</td><td>'+p.captures+'</td><td>'+(p.manual||0)+'</td><td>'+(p.jobs||0)+'</td><td class="small">'+(cl||'<span class="muted">none</span>')+'</td><td class="small"><a href="#" onclick="openPerson(\''+esc(p.username)+'\');return false">Open</a></td></tr>'}).join("")+'</tbody></table></div>';if(ST.ppl.capturesWithoutStaff)h+=noteBox(ST.ppl.capturesWithoutStaff+' older captures were filed before the extension recorded who filed them.','background:#fff');return h}
+function personView(){if(!ST.pers){api("/api/p/staff/person?id="+encodeURIComponent(ST.person||"")).then(function(d){ST.pers=d;render()});return'<div class="box empty">Loading...</div>'}var d=ST.pers,J=d.jobs||[];if(!J.length)return'<div class="box empty">'+esc(d.name)+' has no application on file yet.</div>';var h='<p class="small muted" style="margin-top:0"><b>'+esc(d.name)+'</b> filed '+(d.applications||0)+' application'+((d.applications||0)===1?'':'s')+', entered '+(d.manual||0)+' by hand and logged '+(d.logged||0)+' job'+((d.logged||0)===1?'':'s')+'. An application is proof of a submission, with the screenshot and receipt. One entered by hand is a record the consultant typed in, marked as such. A logged job is only the record of a job page. Press a row for every field the page showed.</p><div class="box"><table><thead><tr><th>Client</th><th>Job</th><th>Where</th><th>Industry</th><th>Salary</th><th>Experience</th><th>Match</th><th>Date</th><th>Type / status</th></tr></thead><tbody>'+J.map(function(j){var s=j.sf||{},rev=s.review||[],open=ST.pfopen===j.id;var place=[s.city,s.state,s.country].filter(Boolean).filter(function(x,i,a){return a.findIndex(function(y){return y.toLowerCase()===x.toLowerCase()})===i}).join(", ");var ind=[s.jssIndustry,s.industry].filter(Boolean).join(" / ");var ex=(s.expMin||s.expMax)?((s.expMin||"?")+(s.expMax?"-"+s.expMax:"+")+" yrs"):"";var row='<tr class="click'+(open?" sel":"")+'" onclick="pfToggle(\''+j.id+'\')"><td><div class="t">'+esc(j.client||"Unassigned")+'</div><div class="s">'+(j.real?"REAL":"SAMPLE")+'</div></td><td><div class="t">'+esc(s.jobName||j.title)+'</div><div class="s">'+esc(s.company||j.company)+'</div></td><td class="small">'+(esc(place)||'<span class="muted">not on the page</span>')+'</td><td class="small">'+(esc(ind)||'<span class="muted">empty</span>')+(rev.length?' <span class="chip w">review</span>':'')+'</td><td class="small">'+(esc([s.salary,s.salaryType].filter(Boolean).join(" "))||'<span class="muted">not on the page</span>')+'</td><td class="small">'+(esc(ex)||'<span class="muted">not on the page</span>')+'</td><td class="small">'+(j.match&&j.match.pct!=null?('<b>'+j.match.pct+'%</b>'):'<span class="muted">-</span>')+'</td><td class="mono small muted">'+fmt(j.date)+'</td><td>'+(j.kind==="job"?stage("Job logged"):j.kind==="manual"?stage("Entered by hand"):stage(j.stage))+'</td></tr>';if(open)row+='<tr><td colspan="9" style="background:#fbfdfb">'+(j.kind==="manual"?'<div class="small" style="margin-bottom:8px;color:#a8650a"><b>Entered by hand</b> on '+fmt(j.date)+(j.manualHow?' ('+esc(j.manualHow)+')':'')+'. No screenshot or confirmation page was captured, so this is not proof of a submission.</div>':j.kind==="job"?'<div class="small muted" style="margin-bottom:8px">Job record, logged by hand on '+fmt(j.date)+'. No application behind it.</div>':'<div class="small muted" style="margin-bottom:8px">Salesforce fields for this application, as captured on '+fmt(j.date)+'.</div>')+sfGrid(s,j.match)+'</td></tr>';return row}).join("")+'</tbody></table></div>';return h}
+function editClient(id){ST.editId=id;ST.edit=null;ST.editLive=null;ST.editTyped={};ST.tab="edit";api("/api/p/staff/client-edit?id="+encodeURIComponent(id)).then(function(d){ST.edit=d;render()})}
+function fld(id,label,val,ph,key){return '<label>'+esc(label)+'<input id="'+id+'" value="'+esc(val||'')+'" placeholder="'+esc(ph||'')+'" oninput="editTyped(\''+(key||'')+'\')"></label>'}
+function editTyped(k){if(!k)return;ST.editTyped=ST.editTyped||{};ST.editTyped[k]=1}
+function editClientView(){var d=ST.edit;if(!d)return '<div class="box empty">Loading the client…</div>';var b=d.baseResume||{};var hand=(d.handEdited||[]);
+ var h='<div class="box pad" style="max-width:820px"><h2 style="margin-top:0">Edit '+esc(d.name)+'</h2>'
+ +'<p class="small muted" style="margin-top:0">Upload a resume and the parser fills what it can read. Every field below can be typed over, and a field you type is marked as yours: a later upload will not overwrite it.</p>'
+ +'<div style="margin:10px 0 16px;padding:12px;border:1px dashed var(--line);border-radius:8px"><b class="small">Base resume on record</b>'
+ +'<div class="small muted" style="margin-top:4px">'+(b.fileName?esc(b.fileName)+' &middot; version '+b.version+' &middot; sha256 '+esc(b.sha256)+' &middot; '+esc(b.source||''):'no base resume on file')+'</div>'
+ +'<div style="margin-top:10px"><input type="file" id="edfile" accept="application/pdf"><span id="edmsg" class="small muted" style="margin-left:10px"></span></div></div>'
+ +fld("ed-name","Name",d.name,"","name")+fld("ed-email","Email",d.email,"","email")+fld("ed-phone","Phone",d.phone,"","phone")
+ +fld("ed-role","Target role",d.targetRole,"","targetRole")+fld("ed-country","Target country",d.targetCountry,"","targetCountry")
+ +fld("ed-skills","Skills (comma separated)",(d.skills||[]).join(", "),"","skills")
+ +'<div class="small muted" style="margin-top:6px">Typed by hand so far: '+(hand.length?esc(hand.join(", ")):'nothing yet')+'</div>'
+ +'<div style="margin-top:16px;display:flex;gap:12px;align-items:center"><button class="btn" onclick="saveEdit()">Save</button><a href="#" class="small" onclick="ST.tab=\'overview\';render();return false">Back to clients</a><span id="edsave" class="small"></span></div></div>'
+ +editLiveView();return h}
+function editLiveView(){var L=ST.editLive;if(!L)return '';var s=L.summary||{},by=s.byStage||{};
+ return '<div class="box pad" style="max-width:820px;margin-top:16px"><h2 style="margin-top:0">Their live view, as saved</h2>'
+ +'<div class="small muted" style="margin-bottom:10px">'+esc(typeof L.client==='string'?L.client:((L.client||{}).name||''))+' &middot; '+(s.total||0)+' application'+((s.total||0)===1?'':'s')+' &middot; applied '+(by["Applied"]||0)+' &middot; interview or offer '+((by["Interview"]||0)+(by["Offer"]||0))+' &middot; rejected '+(by["Rejected"]||0)+'</div>'
+ +'<table><thead><tr><th>Company</th><th>Role</th><th>State</th><th>Date</th></tr></thead><tbody>'+((L.jobs||[]).slice(0,5).map(function(j){return '<tr><td>'+esc(j.company)+'</td><td>'+esc(j.title)+'</td><td>'+esc(j.stage)+'</td><td class="mono small muted">'+esc((j.date||'').slice(0,10))+'</td></tr>'}).join('')||'<tr><td colspan="4" class="muted small">No applications on their record.</td></tr>')+'</tbody></table></div>'}
+function wireEdit(){var f=document.getElementById("edfile");if(!f)return;f.onchange=function(){var file=f.files&&f.files[0];if(!file)return;var m=document.getElementById("edmsg");m.textContent="Reading and parsing "+file.name+"…";var rd=new FileReader();rd.onload=function(){var b64=String(rd.result||"").split(",")[1]||"";var map={name:"ed-name",email:"ed-email",phone:"ed-phone",targetRole:"ed-role",targetCountry:"ed-country",skills:"ed-skills"},vals={};Object.keys(ST.editTyped||{}).forEach(function(k){var el=document.getElementById(map[k]);if(el)vals[k]=el.value});api("/api/p/staff/client-resume",{method:"POST",body:JSON.stringify({id:ST.editId,filename:file.name,data:b64,typed:Object.keys(ST.editTyped||{}),values:vals})}).then(function(j){if(j.error){m.textContent=j.error;return}ST.editNote="Parsed "+j.chars+" characters ("+j.extractor+"). Filled: "+((j.filled||[]).join(", ")||"nothing")+". Kept as you typed it: "+((j.keptHandEdited||[]).join(", ")||"none")+". Base resume now version "+((j.baseResume||{}).version)+".";api("/api/p/staff/client-edit?id="+encodeURIComponent(ST.editId)).then(function(d){ST.edit=d;render();var m2=document.getElementById("edmsg");if(m2)m2.textContent=ST.editNote})})};rd.readAsDataURL(file)}}
+function saveEdit(){function v(id){var e=document.getElementById(id);return e?e.value:""}
+ var body={id:ST.editId,fields:{name:v("ed-name"),email:v("ed-email"),phone:v("ed-phone"),targetRole:v("ed-role"),targetCountry:v("ed-country"),skills:v("ed-skills")}};
+ api("/api/p/staff/client-edit",{method:"POST",body:JSON.stringify(body)}).then(function(j){if(j.error){alert(j.error);return}
+  api("/api/p/staff/client?id="+encodeURIComponent(ST.editId)).then(function(L){ST.editLive=L;api("/api/p/staff/client-edit?id="+encodeURIComponent(ST.editId)).then(function(d){ST.edit=d;ST.ov=null;render();var m=document.getElementById("edsave");if(m)m.textContent="Saved: "+((j.changed||[]).join(", ")||"nothing changed")+"."})})})}
+function delStart(id){api("/api/p/staff/client-counts?id="+encodeURIComponent(id)).then(function(c){if(c&&c.error){alert(c.error);return}ST.del=c;ST.delTyped="";render()})}
+function delPanel(){var d=ST.del;if(!d)return"";return '<div class="box pad" style="border-color:#b3362a;margin-bottom:16px"><h2 style="margin-top:0;color:#b3362a">Delete '+esc(d.name)+'</h2>'
+ +'<p class="small" style="margin-top:0">The account comes off every list and is signed out everywhere. Their evidence is not shredded: <b>'+d.jobs+'</b> application'+(d.jobs===1?"":"s")+', <b>'+d.captures+'</b> capture'+(d.captures===1?"":"s")+', <b>'+d.receipts+'</b> receipt'+(d.receipts===1?"":"s")+' and <b>'+d.resumes+'</b> resume version'+(d.resumes===1?"":"s")+' stay on disk, and come back if you restore the record.'+(d.review?' <b>'+d.review+'</b> review row'+(d.review===1?"":"s")+' for them move to Unassigned in Needs review, not deleted.':'')+'</p>'
+ +'<p class="small muted" style="margin-top:0">Type the client name exactly to confirm: <b>'+esc(d.name)+'</b></p>'
+ +'<input id="delname" value="" placeholder="'+esc(d.name)+'" style="max-width:360px" oninput="delCheck(this.value)">'
+ +'<div style="margin-top:12px;display:flex;gap:12px;align-items:center"><button class="btn" id="delgo" disabled onclick="delGo()" style="background:#b3362a;border-color:#b3362a">Delete this client</button><a href="#" class="small" onclick="ST.del=null;render();return false">Cancel</a><span id="delwhy" class="small muted"></span></div></div>'}
+function delCheck(v){ST.delTyped=v;var b=document.getElementById("delgo"),w=document.getElementById("delwhy");var ok=String(v||"").trim()===String((ST.del&&ST.del.name)||"").trim();if(b)b.disabled=!ok;if(w)w.textContent=ok?"":"Type the name exactly as it is written above.";}
+function delGo(){var d=ST.del;if(!d)return;if(String(ST.delTyped||"").trim()!==String(d.name||"").trim())return;api("/api/p/staff/client-action",{method:"POST",body:JSON.stringify({id:d.id,action:"archive"})}).then(function(j){if(j&&j.error){alert(j.error);return}ST.del=null;ST.ov=null;ST.arch=null;ST.showArchived=false;render()})}
+function archToggle(){if(ST.showArchived){ST.showArchived=false;ST.arch=null;render();return}api("/api/p/staff/overview?archived=1").then(function(d){ST.arch=d;ST.showArchived=true;render()})}
+function archivedBox(){var h='<p class="small" style="margin:0 0 10px"><a href="#" onclick="archToggle();return false">'+(ST.showArchived?"Hide archived clients":"Archived clients")+'</a></p>';if(!ST.showArchived||!ST.arch)return h;var rows=ST.arch.clients||[];return h+'<div class="box" style="margin-bottom:16px"><table><thead><tr><th>Archived client</th><th>Archived on</th><th>Applications</th><th></th></tr></thead><tbody>'+(rows.length?rows.map(function(c){return '<tr><td>'+esc(c.name)+'</td><td class="mono small muted">'+esc(String(c.archivedAt||"").slice(0,10)||"not recorded")+'</td><td>'+((c.summary||{}).total||0)+'</td><td><button class="btn ghost" onclick="restoreClient(\''+esc(c.id)+'\')">Restore</button></td></tr>'}).join(""):'<tr><td colspan="4" class="muted small">No archived clients.</td></tr>')+'</tbody></table></div>'}
+function restoreClient(id){api("/api/p/staff/client-action",{method:"POST",body:JSON.stringify({id:id,action:"restore"})}).then(function(j){if(j&&j.error){alert(j.error);return}ST.arch=null;ST.showArchived=false;ST.ov=null;render()})}
+function openClient(id){api("/api/p/staff/client?id="+encodeURIComponent(id)).then(function(d){ST.sc=d;ST.scid=id;ST.job=null;ST.tab="client";render()})}
+function outForm(j){return'<div class="box pad" style="margin-top:16px"><h2>Log an employer outcome</h2><div class="small muted">Only what the employer actually sent. With no notice text, the dashboard shows &ldquo;reason not given&rdquo;.</div><label>Outcome</label><select id="oc"><option value="rejected">Rejected</option><option value="interview">Interview</option><option value="offer">Offer</option><option value="withdrawn">Withdrawn</option></select><label>Employer notice text (optional)</label><textarea id="nt" rows="3"></textarea><label>Source</label><input id="src" placeholder="e.g. email from recruiter, 6 Dec"><div style="margin-top:14px"><button class="btn" onclick="logOut(\''+j.id+'\')">Save outcome</button> <span id="om" class="small muted"></span></div></div>'}
+function logOut(id){api("/api/p/staff/outcome",{method:"POST",body:JSON.stringify({captureId:id,outcome:document.getElementById("oc").value,noticeText:document.getElementById("nt").value,source:document.getElementById("src").value})}).then(function(j){if(j.ok){ST.ov=null;openClient(ST.scid)}else document.getElementById("om").textContent=j.error})}
+if(location.hash)ST.tab=location.hash.slice(1);
+(function(){var t=(new URLSearchParams(location.search).get("tab")||"").toLowerCase();
+ var ok={overview:1,jobs:1,proofs:1,ask:1,notify:1,prep:1,gmail:1,account:1};
+ if(ok[t]&&ROLE!=="staff")ST.tab=t;})();
+render();
+</script></body></html>

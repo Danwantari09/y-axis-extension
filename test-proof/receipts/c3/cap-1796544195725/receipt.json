@@ -1,0 +1,81 @@
+{
+ "receipt": {
+  "role": null,
+  "company": null,
+  "matched": [],
+  "gaps": [
+   "solidworks",
+   "fea",
+   "gd&t",
+   "cad",
+   "lean",
+   "six sigma",
+   "sap",
+   "project management",
+   "requirements"
+  ],
+  "pct": 0,
+  "jdFound": true,
+  "resume_suggestions": [],
+  "client_message": "Hi Rohit, proof of your application: submitted on 06 Dec 2026, 13:33 at localhost:8000 (Apply - Contoso Test). Job description terms found: 9. In the resume: 0 (0%). We keep the confirmation on file. The job asked for things not shown in your resume: solidworks, fea, gd&t, cad, lean, six sigma, sap, project management, requirements. Tell us if you have real experience in any of them.",
+  "note": "Job description terms found: 9. In the resume: 0 (0%).",
+  "mode": "template",
+  "model": null,
+  "id": "rcp-1796544195732",
+  "captureId": "cap-1796544195725",
+  "clientId": "c3",
+  "createdAt": "2026-12-06T13:33:15+0530",
+  "receiptNo": "JSS-2026-0005"
+ },
+ "capture": {
+  "id": "cap-1796544195725",
+  "clientId": "c3",
+  "kind": "confirmation",
+  "url": "http://localhost:8000/testpages/noconfirm.html",
+  "title": "Apply - Contoso Test",
+  "time": "2026-12-06T08:03:15.158Z",
+  "fields": [
+   {
+    "label": "Full name",
+    "value": "Rohit Sample",
+    "type": "text"
+   },
+   {
+    "label": "Email",
+    "value": "rohit.sample@example.com",
+    "type": "email"
+   },
+   {
+    "label": "Phone",
+    "value": "+91 90000 10003",
+    "type": "tel"
+   },
+   {
+    "label": "Current location",
+    "value": "Delhi",
+    "type": "text"
+   }
+  ],
+  "screenshot": null,
+  "trigger": "auto",
+  "resumeFile": "",
+  "evidence": "submit clicked (submit event), no confirmation page seen within 20 s - unconfirmed; no screenshot: the tab was not on screen at capture time",
+  "meta": {
+   "jobTitle": "Mechanical Design Engineer",
+   "company": "Northwind Machines (Demo)",
+   "jobId": "NW-2041"
+  },
+  "unconfirmed": true,
+  "shotCheck": {
+   "ok": false,
+   "how": "none",
+   "detail": "no screenshot was taken"
+  },
+  "proofLink": "http://localhost:8000/testpages/noconfirm.html",
+  "job": {
+   "url": "http://127.0.0.1:8000/demo/job.html",
+   "title": "Mechanical Design Engineer - Northwind Machines (Demo)",
+   "pageText": "DEMO PORTAL / FICTIONAL COMPANY / NOTHING YOU TYPE LEAVES THIS COMPUTER\nNorthwind Machines\nCareers\n\nPune, India \u00b7 Full time \u00b7 Posted 3 days ago \u00b7 Job ID NW-2041\n\nMechanical Design Engineer\n\nNorthwind Machines builds packaging machines for food plants. You will join the design team that takes a machine from concept to the shop floor.\n\nResponsibilities\nDesign fixtures and assemblies in SolidWorks and release drawings with GD&T.\nRun FEA checks on brackets and frames before release.\nLead Lean and Six Sigma improvements on the assembly line.\nWork with purchasing on materials in SAP.\nRequirements\nB.E. or B.Tech in Mechanical Engineering.\n3+ years in machine design. CAD and project management experience.\nPneumatics knowledge is a plus.\n\nApply for this job"
+  }
+ }
+}

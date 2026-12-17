@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Client chat · Y-Axis Client Status</title>
+<link rel="stylesheet" href="assets/fonts.css"><link rel="stylesheet" href="assets/mulish.css"><link rel="stylesheet" href="assets/premium.css"><link rel="icon" href="assets/yaxis-logo.png">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body data-page="chat" data-shell="app">
+<div class="ribbon">Y-Axis Client Status <span>Demo build</span> &nbsp;/&nbsp; <b>Every item is labelled SAMPLE or REAL</b></div>
+<div class="app">
+<aside class="side" id="nav"></aside>
+<main class="main">
+<div class="pagehead"><div>
+  <p class="crumb">Client / Chat</p>
+  <h1>Client chat</h1>
+  <p class="sub">What a client would see on their phone. Messages appear here only after a consultant approves them. Telegram-style mock-up; WhatsApp is the planned channel. Real sending is not built.</p>
+</div><div style="min-width:260px;"><label style="margin-top:0;">Client</label><select id="pick"></select></div></div>
+<div class="phone"><div class="phone-bar"><b id="who"></b><span class="mono small">SAMPLE CHAT</span></div><div class="phone-body" id="msgs"></div>
+<div class="phone-foot mono small">Mock-up. Nothing is sent to anyone.</div></div>
+<p class="small muted" style="margin-top:10px;">Queue from other pages: approve a digest in the Proof Library, or a reply on Replies Inbox. <a href="#" id="clear">Clear queued messages</a></p>
+<div class="wrap" id="footer" style="max-width:none; padding:0;"></div>
+</main>
+</div>
+<script src="assets/data.js"></script>
+<script src="assets/proof-data.js"></script>
+<script src="assets/case.js"></script>
+<script src="assets/app.js"></script>
+<script src="assets/chat.js"></script>
+</body>
+</html>

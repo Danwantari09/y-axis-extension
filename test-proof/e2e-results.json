@@ -1,0 +1,162 @@
+[
+ [
+  "Extension loaded (service worker running)",
+  true,
+  "pcjnaojdpcdbnhdkgcjbdkgglccikjfe"
+ ],
+ [
+  "Options page saves token + blocked list",
+  true,
+  "127.0.0.1"
+ ],
+ [
+  "Popup loads client list after setup saved a backend URL",
+  true,
+  "None - auto-detect only, Arjun (sample), Meera (sample), Rohit (sample)"
+ ],
+ [
+  "Self-test rows green (except 'a capture exists' before any capture)",
+  true,
+  "10 rows"
+ ],
+ [
+  "S1 auto capture after submit (no click)",
+  true,
+  "cap-1796544023998"
+ ],
+ [
+  "S1 filed under the right client (auto-detected)",
+  true,
+  "c1"
+ ],
+ [
+  "S1 screenshot saved and checked",
+  true,
+  "{'ok': True, 'how': 'heuristic', 'detail': 'looks like a real page image (39344 bytes)'}"
+ ],
+ [
+  "S1 evidence: submit seen then confirmation",
+  true,
+  "submit seen (submit event) then confirmation page"
+ ],
+ [
+  "S1 answers kept, password/csrf NOT stored",
+  true,
+  "8 fields"
+ ],
+ [
+  "S1 resume fingerprinted + copied (consent on)",
+  true,
+  "{\"name\": \"Arjun_Sample_resume.pdf\", \"stored\": true, \"path\": \"data/resumes/c1/cap-1796544023998_v1_Arjun_Sample_resume.pdf\"}"
+ ],
+ [
+  "S1 job meta read from page",
+  true,
+  "{\"jobTitle\": \"Mechanical Design Engineer\", \"company\": \"Northwind Machines (Demo)\", \"jobId\": \"NW-2041\", \"reference\": \"NW-44023\", \"confirmationText\": \"Application received\"}"
+ ],
+ [
+  "S1 receipt generated",
+  true,
+  "1 receipts"
+ ],
+ [
+  "S2 duplicate within 10 min is not filed twice",
+  true,
+  "0 new"
+ ],
+ [
+  "S3 Rohit auto-detected",
+  true,
+  "c3"
+ ],
+ [
+  "S3 no consent -> fingerprint only, no file copy",
+  true,
+  "fingerprint only - resumeConsent is off on this client's profile"
+ ],
+ [
+  "S4 unknown applicant filed under unassigned",
+  true,
+  "unassigned"
+ ],
+ [
+  "S5 weak match: pill asks which client",
+  true,
+  "Which client is this for? Meera (sample) Job Search Studio"
+ ],
+ [
+  "S6 blocked site: nothing auto-filed",
+  true,
+  ""
+ ],
+ [
+  "S6 blocked site: client asked to capture by hand",
+  true,
+  "{\"client\": \"Meera (sample)\", \"status\": \"waiting for manual capture\", \"time\": \"2026-12-06T08:01:19.259Z\", \"title\": \"Appli"
+ ],
+ [
+  "S6 manual capture on blocked site saved for Meera",
+  true,
+  "c2 manual"
+ ],
+ [
+  "S7 page that still shows a form is NOT auto-captured (by design)",
+  true,
+  ""
+ ],
+ [
+  "S7 test confirmation page captured",
+  true,
+  "cap-1796544098062"
+ ],
+ [
+  "S7 hand capture read identity from the page; first-name-only match asks, not guesses",
+  true,
+  "{\"emails\": [\"arjun@sample.example\"], \"files\": [], \"names\": [\"Arjun Sample\"], \"phones\": []}"
+ ],
+ [
+  "S7 no password / card / csrf / OTP stored",
+  true,
+  "[{\"label\": \"Full name\", \"value\": \"Arjun Sample\", \"type\": \"text\"}, {\"label\": \"Email\", \"value\": \"arjun@sample.example\", \"type\": \"text\"}, {\"label\": \"Curr"
+ ],
+ [
+  "S7b hand capture identifies client from the form it collects (Meera's email)",
+  true,
+  "c2"
+ ],
+ [
+  "S8 unconfirmed submit filed after ~20 s",
+  true,
+  "submit clicked (submit event), no confirmation page seen within 20 s - unconfirmed"
+ ],
+ [
+  "S8 filed for Meera, query string stripped",
+  true,
+  "http://localhost:8000/testpages/noconfirm.html"
+ ],
+ [
+  "S9 search box submit is not filed as an application",
+  true,
+  "0 new"
+ ],
+ [
+  "S10 tab switched: filed without a wrong screenshot",
+  true,
+  "submit clicked (submit event), no confirmation page seen within 20 s - unconfirmed; no screenshot: the tab was not on screen at capture time"
+ ],
+ [
+  "S11 server down: capture queued in the extension",
+  true,
+  "queue=1"
+ ],
+ [
+  "S11 server back: queued capture delivered",
+  true,
+  "delivered=1 queue=0"
+ ],
+ [
+  "Portal data: Arjun's entries only under c1",
+  true,
+  ""
+ ]
+]

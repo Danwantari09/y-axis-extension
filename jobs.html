@@ -1,0 +1,480 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Jobs · Y-Axis</title>
+<style>
+:root{--ink:#1b1b19;--mut:#6c6c64;--line:#e5e3dc;--bg:#faf9f6;--red:#c4342a;--green:#2f6b46;--amber:#8a6d1f;--blue:#2c5d8a}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+header{display:flex;align-items:center;justify-content:space-between;padding:16px 26px;border-bottom:1px solid var(--line);background:#fff}
+.brand{font-weight:700}.brand i{color:var(--red);font-style:normal}
+.skin{font-size:12px;border:1px solid var(--line);border-radius:999px;padding:3px 10px;color:var(--mut);margin-left:10px}
+nav a{color:var(--mut);text-decoration:none;margin-left:18px;font-size:14px}
+main{max-width:1240px;margin:0 auto;padding:24px 20px 70px}
+h1{font-size:23px;margin:0 0 2px}
+.sub{color:var(--mut);font-size:14px;margin:0 0 18px}
+.wrap{display:grid;grid-template-columns:220px 1fr;gap:22px}
+@media(max-width:860px){.wrap{grid-template-columns:1fr}}
+.rail{background:#fff;border:1px solid var(--line);border-radius:12px;padding:8px;height:max-content}
+.rail button{display:flex;justify-content:space-between;width:100%;text-align:left;border:0;background:none;padding:9px 11px;border-radius:8px;font:inherit;font-size:14px;cursor:pointer;color:var(--ink)}
+.rail button:hover{background:#f6f5f1}
+.rail button.on{background:#fdf2f1;color:var(--red);font-weight:600}
+.rail .n{color:var(--mut);font-size:13px}
+.filters{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+select,input[type=search],input[type=text],input[type=url]{padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:#fff;font-size:14px;font-family:inherit}
+input[type=search]{min-width:240px}
+.note{background:#fdf8ea;border:1px solid #e6d3a3;border-radius:10px;padding:11px 13px;font-size:14px;color:var(--amber);margin-bottom:12px}
+.flash{background:#f1f8f3;border:1px solid #cfe3d6;border-radius:10px;padding:10px 13px;font-size:14px;color:var(--green);margin-bottom:12px}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:14px}
+.card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:16px 16px 13px;display:flex;flex-direction:column;gap:11px}
+.card .top{display:flex;align-items:flex-start;gap:12px}
+.card .who{min-width:0;flex:1}
+.card h2{font-size:16.5px;line-height:1.25;margin:0 0 3px;font-weight:650;overflow-wrap:anywhere}
+.card .co{color:var(--mut);font-size:13.5px}
+.score{flex:none;text-align:center;min-width:62px}
+.score .ring{width:62px;height:62px;border-radius:50%;display:flex;align-items:center;justify-content:center;border:3px solid var(--line);font-weight:750;font-size:21px;letter-spacing:-.5px;color:var(--mut)}
+.score .ring.hi{border-color:#9ecdb0;color:var(--green);background:#f3faf6}
+.score .ring.mid{border-color:#e3cf9b;color:var(--amber);background:#fdf9ee}
+.score .ring.lo{border-color:#e2ddd2;color:var(--mut);background:#fbfaf7}
+.score .lbl{font-size:10.5px;letter-spacing:.07em;text-transform:uppercase;color:var(--mut);margin-top:4px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:2px 0 10px}
+.chip{font-size:11.5px;padding:3px 9px;border-radius:999px;background:#f1f6f2;color:#1c5137;border:1px solid #dbe9df}
+.chip.more{background:transparent;color:var(--mut);border-color:var(--line)}
+.chip.none{background:transparent;color:var(--mut);border-color:var(--line)}
+.tag.blocked{background:#fdf3e6;color:#8a5a12;border:1px solid #ecd6ae}
+.tag.sample{background:#f3f0ea;color:#6c6c64;border:1px solid #ded9cd;letter-spacing:.04em}
+.facts{display:flex;flex-wrap:wrap;gap:6px}
+.fact{font-size:12.5px;color:var(--ink);background:#f6f5f1;border:1px solid var(--line);border-radius:7px;padding:3px 8px}
+.fact.dim{color:var(--mut)}
+.foot{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:auto;padding-top:3px}
+.tag{display:inline-block;padding:3px 9px;border-radius:999px;font-size:12px;border:1px solid var(--line);color:var(--mut);background:#fbfaf7;white-space:nowrap}
+.tag.seen{border-color:#dfe3ea;background:#f5f7fa;color:var(--blue)}
+.tag.applied{border-color:#cfe3d6;background:#f4faf6;color:var(--green)}
+.tag.shortlisted{border-color:#e6d3a3;background:#fdf8ea;color:var(--amber)}
+.tag.went-to-apply{border-color:#e6d3a3;background:#fdf8ea;color:var(--amber)}
+a.apply{display:inline-block;background:var(--ink);color:#fff;text-decoration:none;font-size:13px;font-weight:600;padding:7px 15px;border-radius:9px}
+.nolink{font-size:12.5px;color:var(--mut)}
+a.proof{font-size:12.5px;color:var(--mut);text-decoration:underline;text-underline-offset:2px}
+button.link{border:0;background:none;padding:0;color:var(--blue);font:inherit;font-size:13px;cursor:pointer;text-decoration:underline}
+button.pg{padding:7px 12px;border:1px solid var(--line);background:#fff;border-radius:8px;cursor:pointer}
+button.pg:disabled{opacity:.45;cursor:default}
+.pager{display:flex;gap:10px;align-items:center;margin-top:18px;font-size:14px}
+.empty{padding:26px;background:#fff;border:1px solid var(--line);border-radius:12px;color:var(--mut)}
+details.more{font-size:12.5px;color:var(--mut);border-top:1px dashed var(--line);padding-top:9px}
+details.more summary{cursor:pointer}
+details.more div{margin-top:5px}
+details.more .kv{color:var(--ink)}
+form.edit{display:flex;flex-direction:column;gap:8px;border-top:1px dashed var(--line);padding-top:10px}
+form.edit[hidden]{display:none}   /* the attribute loses to the display rule above without this, and every card shows its form */
+form.edit label{font-size:11.5px;letter-spacing:.05em;text-transform:uppercase;color:var(--mut);display:flex;flex-direction:column;gap:3px}
+form.edit input{width:100%;text-transform:none;letter-spacing:0;font-size:14px;color:var(--ink)}
+form.edit .acts{display:flex;gap:8px;align-items:center}
+form.edit button[type=submit]{background:var(--ink);color:#fff;border:0;border-radius:8px;padding:7px 13px;font:600 13px inherit;cursor:pointer}
+form.edit button[type=button]{background:#fff;border:1px solid var(--line);border-radius:8px;padding:7px 12px;font:inherit;font-size:13px;cursor:pointer}
+form.edit .msg{font-size:12.5px;color:var(--red)}
+.embed header{display:none}
+.embed h1{display:none}
+.embed main{padding-top:10px}
+.embed h1{font-size:19px}
+.dlg{position:fixed;inset:0;background:rgba(27,27,25,.42);display:flex;align-items:center;justify-content:center;padding:20px;z-index:50}
+.dlg .pane{background:#fff;border:1px solid var(--line);border-radius:14px;padding:18px;max-width:440px;width:100%;box-shadow:0 18px 50px rgba(0,0,0,.18)}
+.dlg h3{margin:0 0 4px;font-size:16px}
+.dlg p{margin:0 0 10px;color:var(--mut);font-size:13.5px}
+.dlg textarea{width:100%;min-height:76px;font:inherit;font-size:14px;padding:9px 10px;border:1px solid var(--line);border-radius:9px;resize:vertical}
+.dlg .acts{display:flex;gap:8px;justify-content:flex-end;margin-top:12px}
+.dlg button{font:inherit;font-size:13.5px;border-radius:9px;padding:8px 14px;cursor:pointer;border:1px solid var(--line);background:#fff;color:var(--ink)}
+.dlg button.go{background:var(--ink);color:#fff;border-color:var(--ink);font-weight:600}
+</style></head>
+<body>
+<header>
+  <div class="brand"><i>Y</i> AXIS <span class="skin" id="skin">jobs</span></div>
+  <nav><a href="/dashboard.html">Dashboard</a><a href="/jobs.html">Jobs</a></nav>
+</header>
+<main>
+  <h1>Jobs</h1>
+  <p class="sub" id="sub">Loading…</p>
+  <div class="wrap">
+    <aside class="rail" id="rail"></aside>
+    <section>
+      <div class="filters">
+        <input type="search" id="q" placeholder="Search the description">
+        <select id="country"><option value="">Any country</option></select>
+        <select id="city"><option value="">Any city</option></select>
+        <select id="mode"><option value="">Any work mode</option></select>
+        <select id="band"><option value="">Any experience</option></select>
+        <select id="salary"><option value="">Any pay band</option></select>
+        <select id="since"><option value="">Any date</option><option value="24h">Posted in 24 hours</option><option value="7d">Posted in 7 days</option><option value="30d">Posted in 30 days</option></select>
+        <select id="source"><option value="">Any source</option></select>
+        <select id="state"><option value="">Any state</option><option value="seen">Seen</option><option value="went-to-apply">Started an application</option><option value="applied">Applied</option><option value="shortlisted">Shortlisted</option><option value="blocked">Blocked (waiting on a person)</option></select>
+      </div>
+      <div id="flash"></div>
+      <div id="note"></div>
+      <div id="list" class="cards"></div>
+      <div class="pager"><button class="pg" id="prev">Previous</button><span id="pg" class="mut"></span><button class="pg" id="next">Next</button></div>
+    </section>
+  </div>
+</main>
+<script>
+var EMBED = new URLSearchParams(location.search).get("embed") === "1";
+var state = { page: 1, size: 24, family: "" };
+var JOBS = [], STAFF = false;
+function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]; }); }
+function tok() { try { return localStorage.getItem("jssTok") || sessionStorage.getItem("jssTok") || ""; } catch (e) { return ""; } }
+function realUrl(u) { return /^https?:\/\/[^\s]+$/i.test(String(u || "").trim()) ? String(u).trim() : ""; }
+function rel(iso) {
+  if (!iso) return "";
+  var d = new Date(iso);
+  if (isNaN(d.getTime())) return "";
+  var days = Math.floor((Date.now() - d.getTime()) / 86400000);
+  if (days <= 0) return "today";
+  if (days === 1) return "yesterday";
+  if (days < 30) return days + " days ago";
+  return d.toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
+}
+function fill(id, vals, label) {
+  var el = document.getElementById(id), keep = el.value;
+  el.innerHTML = '<option value="">' + label + "</option>";
+  (vals || []).forEach(function (v) { var o = document.createElement("option"); o.value = v.value || v; o.textContent = v.text || v; el.appendChild(o); });
+  if (keep) el.value = keep;
+}
+function stateTag(r) {
+  var st = r.state || "seen";
+  /* "seen" only means nobody applied through this row. On a client's own board that is not a state of their
+     application, so it is left off rather than shown as if they had done something. */
+  if (!STAFF && st === "seen") return "";
+  if (st === "blocked") {
+    /* blocked is its own thing, with the reason, and never dressed up as an application: nothing was sent */
+    var why = (r.blocked && (r.blocked.reason || r.blocked.kind)) || "needs a person";
+    return '<span class="tag blocked" title="' + esc(why) + '">Blocked: ' + esc(why) + "</span>";
+  }
+  var text = { "seen": "Seen", "applied": "Applied", "shortlisted": "Shortlisted", "went-to-apply": STAFF ? "went to apply" : "Started an application" }[st] || st;
+  return '<span class="tag ' + esc(st) + '">' + esc(text) + "</span>";
+}
+function rail(f) {
+  var order = f.familyOrder || [], counts = f.families || {}, html = "";
+  html += '<button class="' + (state.family === "" ? "on" : "") + '" data-fam=""><span>All roles</span><span class="n">' + (f.total || 0) + "</span></button>";
+  order.forEach(function (k) {
+    var n = counts[k] || 0;
+    if (!n) return;
+    var label = k.charAt(0).toUpperCase() + k.slice(1);
+    html += '<button class="' + (state.family === k ? "on" : "") + '" data-fam="' + esc(k) + '"><span>' + esc(label) + '</span><span class="n">' + n + "</span></button>";
+  });
+  document.getElementById("rail").innerHTML = html;
+  Array.prototype.forEach.call(document.querySelectorAll("#rail button"), function (b) {
+    b.onclick = function () { state.family = b.getAttribute("data-fam"); state.page = 1; load(); };
+  });
+}
+function proofHref(r) {
+  /* the proof of an application is the capture page: the receipt number, the screenshot the site showed,
+     the answers that went out and the resume that went with them. A card that says "applied" has to lead
+     to it, or the person has to take the claim on trust. */
+  var apps = r.applications || [];
+  for (var k = 0; k < apps.length; k++) {
+    if (apps[k] && apps[k].captureId) return "/capture.html?id=" + encodeURIComponent(apps[k].captureId);
+  }
+  return "";
+}
+function card(r, i) {
+  var title = r.displayTitle || r.title || "";
+  var company = r.company || "";
+  var head = title || company || "Role";
+  /* every fact on the card is read from the posting. What the posting does not say is said as "not stated"
+     rather than left out, so a card never looks fuller or emptier than the page it came from. */
+  var facts = [];
+  if (r.location) facts.push('<span class="fact">' + esc(r.location) + "</span>");
+  if (r.country && String(r.location || "").toLowerCase().indexOf(String(r.country).toLowerCase()) === -1) {
+    facts.push('<span class="fact">' + esc(r.country) + "</span>");
+  }
+  if (r.workMode) facts.push('<span class="fact dim">' + esc(r.workMode) + "</span>");
+  if (r.salaryParsed && r.salaryParsed.label) facts.push('<span class="fact">' + esc(r.salaryParsed.label) + "</span>");
+  if (r.experienceAsked) facts.push('<span class="fact dim">' + esc(r.experienceAsked) + " asked</span>");
+  if (r.postedIso) facts.push('<span class="fact dim">posted ' + esc(rel(r.postedIso)) + "</span>");
+  /* what the posting did not state is one quiet line, not four empty chips */
+  var unstated = [];
+  if (!(r.salaryParsed && r.salaryParsed.label)) unstated.push("pay");
+  if (!r.experienceAsked) unstated.push("experience");
+  if (!r.postedIso) unstated.push("a posting date");
+  var unstatedLine = unstated.length
+    ? '<div class="small muted">the posting did not state ' + unstated.join(", ").replace(/, ([^,]*)$/, " or $1") + "</div>"
+    : "";
+  var link = realUrl(r.applyUrl) || realUrl(r.url);
+  var action = "";
+  /* an example posting is a stand-in so the screen is not empty: it never carries an Apply link */
+  if (r.state === "blocked") {
+    action = stateTag(r) + (link ? '<a class="apply" href="' + esc(link) + '" target="_blank" rel="noopener" data-i="' + i + '">Finish it</a>' : '<span class="nolink">link not captured</span>') +
+      (STAFF ? '<button class="link" data-clearblock="' + i + '" title="clear the block and put this back on the board">Sorted by hand: clear the block</button>' : "");
+  } else if (r.applied) action = stateTag(r) + (proofHref(r) ? '<a class="proof" href="' + esc(proofHref(r)) + '">Proof of application</a>' : "");
+  else if (r.example) action = stateTag(r) + '<span class="nolink">sample posting, not a live vacancy</span>';
+  else if (link) action = stateTag(r) + '<a class="apply" href="' + esc(link) + '" target="_blank" rel="noopener" data-i="' + i + '">Apply</a>';
+  else action = stateTag(r) + '<span class="nolink">posting link not captured</span>';
+  var h = '<article class="card" data-i="' + i + '">' +
+    '<div class="top"><div class="who"><h2>' + esc(head) + (r.example ? ' <span class="tag sample">SAMPLE</span>' : "") + "</h2>" +
+    (title ? '<div class="co">' + esc(company || (r.companyReadAsRole ? "employer not recorded (the page's title was in the employer box)" : "company not recorded")) + "</div>" : '<div class="co">role name not captured</div>') +
+    "</div>" + (STAFF ? "" : '<div class="score" id="fit-' + i + '"><div class="ring">…</div><div class="lbl">match</div></div>') + "</div>" +
+    (facts.length ? '<div class="facts">' + facts.join("") + "</div>" : "") + unstatedLine +
+    (STAFF ? "" : '<div class="chips" id="skills-' + i + '"></div>') +
+    '<div class="foot">' + action + (STAFF ? '<button class="link" data-edit="' + i + '">Open to edit</button>' : "") + "</div>" +
+    (STAFF ? staffMore(r, i) : "") + "</article>";
+  return h;
+}
+function staffMore(r, i) {
+  var apps = r.applications || [];
+  var proof = apps.map(function (a) {
+    var label = esc(a.receiptNo || a.captureId || "");
+    if (!label) return "";
+    return (a.captureId ? '<a href="/capture.html?id=' + encodeURIComponent(a.captureId) + '">' + label + "</a>" : label) +
+           (a.clientId ? " · " + esc(a.clientId) : "");
+  }).filter(Boolean);
+  var routes = r.fieldRoutes || {};
+  var filled = Object.keys(routes).map(function (k) { return esc(k) + " via " + esc(routes[k]); });
+  var missing = r.missing || [];
+  var edited = r.edited && r.edited.length ? '<div class="kv">corrected by a person: ' + esc(r.edited.join(", ")) + (r.editedBy ? " (" + esc(r.editedBy) + ")" : "") + "</div>" : "";
+  return '<details class="more"><summary>Proof and fill detail</summary>' +
+    (proof.length ? '<div class="kv">proof: ' + proof.join(" · ") + "</div>" : '<div class="kv">no receipt on this row</div>') +
+    (filled.length ? "<div>" + filled.join("<br>") + "</div>" : "<div>nothing filled by the extension yet</div>") +
+    (missing.length ? "<div>still missing: " + esc(missing.join(", ")) + "</div>" : "<div>every field the board uses is filled</div>") +
+    (r.url ? '<div class="kv" style="overflow-wrap:anywhere">' + esc(r.url) + "</div>" : "") + edited + "</details>" +
+    editForm(r, i);
+}
+function editForm(r, i) {
+  function f(k, label, ph) {
+    return '<label>' + esc(label) + '<input name="' + k + '" value="' + esc(r[k] || "") + '" placeholder="' + esc(ph || "") + '"></label>';
+  }
+  return '<form class="edit" hidden data-form="' + i + '">' +
+    f("title", "Role", "the role's name") + f("company", "Company", "who is hiring") +
+    f("location", "Where", "city, country") + f("salary", "Pay", "as the posting states it") +
+    f("url", "Posting address", "https://…") +
+    '<div class="acts"><button type="submit">Save</button>' +
+    (r.state === "blocked" ? '<button type="button" data-clearblock="' + i + '">Clear the block and put this back to ' + (r.applied ? "applied" : "seen") + '</button>' : "") +
+    '<button type="button" data-hide="' + i + '">Posting is dead: take it off the board</button><button type="button" data-cancel="' + i + '">Cancel</button><span class="msg"></span></div>' +
+    "</form>";
+}
+function load() {
+  var p = new URLSearchParams({ page: state.page, size: state.size });
+  if (state.family) p.set("fam", state.family);
+  var qs = new URLSearchParams(location.search);
+  ["skin", "client"].forEach(function (k) { if (qs.get(k)) p.set(k, qs.get(k)); });
+  ["q", "country", "city", "mode", "band", "salary", "since", "source", "state"].forEach(function (k) {
+    var v = document.getElementById(k).value.trim(); if (v) p.set(k, v);
+  });
+  var t = tok();
+  fetch("/api/p/jobs?" + p.toString(), { cache: "no-store", headers: t ? { Authorization: "Bearer " + t } : {} })
+    .then(function (r) { if (r.status === 401) throw new Error("Sign in on the dashboard first, then come back."); return r.json(); })
+    .then(function (j) {
+      if (j && j.error) throw new Error(j.error);
+      var f = j.facets || {};
+      STAFF = j.skin === "staff";
+      document.body.className = (STAFF ? "staff" : "") + (EMBED ? " embed" : "");
+      document.getElementById("skin").textContent = STAFF ? "staff view" : "client view";
+      document.querySelector("h1").textContent = STAFF ? "Jobs" : "Find jobs";
+      var navLink = document.querySelector('header nav a[href="/jobs.html"]');
+      if (navLink && !STAFF) navLink.textContent = "Find jobs";
+      document.title = (STAFF ? "Jobs" : "Find jobs") + " · Y-Axis";
+      rail(f);
+      fill("country", f.countries, "Any country");
+      fill("city", (f.cities || {})[document.getElementById("country").value] || [], "Any city");
+      fill("mode", f.modes, "Any work mode");
+      fill("band", f.bands, "Any experience");
+      fill("salary", f.salaryBands, "Any pay band");
+      fill("source", f.sources, "Any source");
+      document.getElementById("sub").textContent = j.total + (j.total === 1 ? " job" : " jobs") +
+        (state.family ? " in " + state.family : "") + " · page " + j.page + " of " + j.pages;
+      document.getElementById("pg").textContent = "page " + j.page + " of " + j.pages;
+      document.getElementById("prev").disabled = j.page <= 1;
+      document.getElementById("next").disabled = j.page >= j.pages;
+      var chosen = ["country", "city", "mode", "band", "salary", "since", "source", "state"].filter(function (k) { return document.getElementById(k).value; });
+      var note = "";
+      JOBS = j.jobs || [];
+      if (!JOBS.length && chosen.length) note = "No job in the catalogue matches " + chosen.map(function (k) { return document.getElementById(k).selectedOptions[0].textContent; }).join(", ") + ". The catalogue only holds pages somebody has opened or applied to, so it can be empty for a filter that is real.";
+      else if (!JOBS.length) note = STAFF
+        ? "The catalogue is empty. It fills itself from job pages opened in the extension and from company career pages."
+        : "No job in the catalogue fits your profile yet. A card only appears when the posting names the company and the place, so nothing is shown here rather than a card that cannot say who is hiring or where.";
+      document.getElementById("note").innerHTML = note ? '<div class="note">' + esc(note) + "</div>" : "";
+      if (!JOBS.length) { document.getElementById("list").innerHTML = ""; return; }
+      document.getElementById("list").innerHTML = JOBS.map(card).join("");
+      wireEdits();
+      scoreVisible();
+    }).catch(function (e) { document.getElementById("sub").textContent = e.message; });
+}
+function wireEdits() {
+  Array.prototype.forEach.call(document.querySelectorAll("button[data-edit]"), function (b) {
+    b.onclick = function () {
+      var i = b.getAttribute("data-edit"), f = document.querySelector('form[data-form="' + i + '"]');
+      if (!f) return;
+      f.hidden = !f.hidden;
+      if (!f.hidden) { var el = f.querySelector("input"); if (el) el.focus(); }
+    };
+  });
+  Array.prototype.forEach.call(document.querySelectorAll("button[data-cancel]"), function (b) {
+    b.onclick = function () { var f = b.closest("form"); if (f) f.hidden = true; };
+  });
+  Array.prototype.forEach.call(document.querySelectorAll("button[data-clearblock]"), function (b) {
+    b.onclick = function () {
+      var i = b.getAttribute("data-clearblock"), job = JOBS[+i] || {};
+      var f = b.closest("form"), msg = f ? f.querySelector(".msg") : null;
+      if (msg) msg.textContent = "Clearing\u2026";
+      fetch("/api/p/job-blocked", { method: "POST", headers: Object.assign({ "Content-Type": "application/json" }, tok() ? { Authorization: "Bearer " + tok() } : {}),
+        body: JSON.stringify({ id: job.id, kind: "" }) })
+        .then(function (r) { return r.json().then(function (x) { return { s: r.status, b: x }; }); })
+        .then(function (o) {
+          if (!o.b || !o.b.ok) { if (msg) msg.textContent = (o.b && o.b.error) || "Could not clear the block"; return; }
+          document.getElementById("flash").innerHTML = '<div class="flash">Block cleared. ' + esc(o.b.title || "This job") +
+            " is back to " + esc(o.b.state || "seen") + ' and can be applied to again.</div>';
+          load();
+        }).catch(function () { if (msg) msg.textContent = "Could not reach the server"; });
+    };
+  });
+  Array.prototype.forEach.call(document.querySelectorAll("form.edit"), function (f) {
+    f.onsubmit = function (ev) {
+      ev.preventDefault();
+      var i = f.getAttribute("data-form"), job = JOBS[+i] || {}, msg = f.querySelector(".msg");
+      var fields = {};
+      ["title", "company", "location", "salary", "url"].forEach(function (k) { var el = f.querySelector('[name="' + k + '"]'); if (el) fields[k] = el.value.trim(); });
+      var u = fields.url;
+      if (u && !/^https?:\/\//i.test(u)) { msg.textContent = "The posting address must start with http:// or https://"; return; }
+      msg.textContent = "Saving…";
+      fetch("/api/p/staff/jobs-edit", { method: "POST", headers: Object.assign({ "Content-Type": "application/json" }, tok() ? { Authorization: "Bearer " + tok() } : {}),
+        body: JSON.stringify({ id: job.id, fields: fields }) })
+        .then(function (r) { return r.json().then(function (b) { return { s: r.status, b: b }; }); })
+        .then(function (o) {
+          if (!o.b || !o.b.ok) { msg.textContent = (o.b && o.b.error) || "Could not save"; return; }
+          document.getElementById("flash").innerHTML = '<div class="flash">Saved. ' + esc(o.b.row && o.b.row.displayTitle || "The row") + " now reads the corrected value.</div>";
+          load();
+        }).catch(function () { msg.textContent = "Could not reach the server"; });
+    };
+  });
+}
+function scoreVisible() {
+  /* the score belongs to the client deciding what to apply to. The staff board is an admin board: it does not
+     render the ring, and it does not ask for the number either, so there is nothing to leak into a screenshot. */
+  if (STAFF || !JOBS.length) return;
+  var t = tok(), qs = new URLSearchParams(location.search);
+  var asked = qs.get("client") || "";
+  // a score is one client's resume against one job, so staff rows are scored against their own client
+  var groups = {};
+  JOBS.forEach(function (r, i) {
+    /* a client's score is their own resume against the job; the server reads the account from the session,
+       so the placeholder only has to make the request go out */
+    var cid = asked || (STAFF ? ((r.clients || [])[0] || "") : "me");
+    if (!cid) return;
+    (groups[cid] = groups[cid] || []).push(r.id);
+  });
+  var cids = Object.keys(groups);
+  if (!cids.length) { unscoreable(); return; }
+  var got = {};
+  var left = cids.length;
+  cids.forEach(function (cid) {
+    var url = "/api/p/jobs-fit?ids=" + encodeURIComponent(groups[cid].join(",")) + "&client=" + encodeURIComponent(cid);
+    fetch(url, { cache: "no-store", headers: t ? { Authorization: "Bearer " + t } : {} })
+      .then(function (r) { return r.json(); })
+      .then(function (o) { (o.scores || []).forEach(function (s) { got[s.jobId] = s; }); })
+      .catch(function () {})
+      .then(function () { if (--left === 0) paint(got); });
+  });
+}
+function unscoreable() {
+  JOBS.forEach(function (r, i) {
+    var el = document.getElementById("fit-" + i);
+    if (!el) return;
+    el.innerHTML = "";
+  });
+}
+/* the matched skills are the point of the card, so a handful by name and the rest counted */
+var CHIP_MAX = 6;
+/* a word the job page uses as a heading is not a skill the resume hit. Kept here so it also cleans the scores
+   already cached against the old list. */
+var NOT_A_SKILL = /^(requirements?|responsibilit(y|ies)|qualifications?|skills?|experience|benefits?|about( us)?|role|the role|team|description|job description|apply|overview|what you.ll do|nice to have|good to have)$/i;
+function realSkills(list) {
+  return (list || []).filter(function (k) { return k && !NOT_A_SKILL.test(String(k).trim()); });
+}
+function paint(got) {
+  JOBS.forEach(function (r, i) {
+    var el = document.getElementById("fit-" + i);
+    var sk = document.getElementById("skills-" + i);
+    var s = got[r.id];
+    if (sk) {
+      var m = realSkills(s && s.matched);
+      if (!m.length) {
+        sk.innerHTML = (s && s.pct == null)
+          ? '<span class="chip none">no skill in this posting matches the resume by name</span>'
+          : "";
+      } else {
+        var shown = m.slice(0, CHIP_MAX);
+        var more = m.length - shown.length;
+        sk.innerHTML = shown.map(function (k) { return '<span class="chip">' + esc(k) + "</span>"; }).join("") +
+          (more > 0 ? '<span class="chip more">and ' + more + " more</span>" : "");
+      }
+    }
+    if (!el) return;
+    if (!s || s.pct == null) { el.innerHTML = ""; return; }
+    var cls = s.pct >= 70 ? "hi" : (s.pct >= 40 ? "mid" : "lo");
+    el.innerHTML = '<div class="ring ' + cls + '">' + s.pct + '</div><div class="lbl">match</div>';
+  });
+}
+document.getElementById("country").onchange = function () { state.page = 1; load(); };
+["q", "city", "mode", "band", "salary", "since", "source", "state"].forEach(function (k) {
+  document.getElementById(k).addEventListener(k === "q" ? "input" : "change", function () { state.page = 1; load(); });
+});
+// The reason is asked for in the page itself: a native prompt is auto-dismissed in an in-app browser,
+// which made the button look broken. Escape or Cancel returns null and nothing is hidden.
+function askWhy(def) {
+  return new Promise(function (resolve) {
+    var wrap = document.createElement("div");
+    wrap.className = "dlg";
+    wrap.innerHTML = '<div class="pane" role="dialog" aria-modal="true" aria-labelledby="dlgt">' +
+      '<h3 id="dlgt">Take this posting off the board</h3>' +
+      '<p>The reason is kept with the record, so it is clear why it went.</p>' +
+      '<textarea id="dlgwhy" placeholder="why it is coming off"></textarea>' +
+      '<div class="acts"><button type="button" id="dlgno">Cancel</button>' +
+      '<button type="button" class="go" id="dlgyes">Take it off the board</button></div></div>';
+    document.body.appendChild(wrap);
+    var ta = wrap.querySelector("#dlgwhy");
+    ta.value = def || "";
+    ta.focus();
+    ta.select();
+    var closed = false;
+    function done(v) { if (closed) return; closed = true; wrap.remove(); resolve(v); }
+    wrap.querySelector("#dlgno").onclick = function () { done(null); };
+    wrap.querySelector("#dlgyes").onclick = function () { done(ta.value.trim()); };
+    wrap.addEventListener("keydown", function (e) {
+      if (e.key === "Escape") { e.preventDefault(); done(null); }
+      if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) { e.preventDefault(); done(ta.value.trim()); }
+    });
+    wrap.addEventListener("click", function (e) { if (e.target === wrap) done(null); });
+  });
+}
+document.addEventListener("click", function (ev) {
+  var hb = ev.target.closest ? ev.target.closest("button[data-hide]") : null;
+  if (hb) {
+    var hi2 = hb.getAttribute("data-hide"), hr = JOBS[+hi2] || {};
+    askWhy("the posting no longer opens").then(function (why) {
+      if (why === null) return;
+      fetch("/api/p/job-hide", { method: "POST", headers: Object.assign({ "Content-Type": "application/json" }, tok() ? { Authorization: "Bearer " + tok() } : {}),
+        body: JSON.stringify({ id: hr.id, hidden: true, why: why }) })
+        .then(function (r) { return r.json(); })
+        .then(function (o) { if (!o.ok) { alert(o.error || "could not take it off the board"); return; } load(); })
+        .catch(function () { alert("could not reach the server"); });
+    });
+    return;
+  }
+  var a = ev.target.closest ? ev.target.closest("a.apply") : null;
+  if (!a) return;
+  var i = a.getAttribute("data-i"), job = JOBS[+i] || {}, t = tok(), qs = new URLSearchParams(location.search);
+  if (!job.id) return;
+  fetch("/api/p/jobs-intent", { method: "POST", headers: Object.assign({ "Content-Type": "application/json" }, t ? { Authorization: "Bearer " + t } : {}),
+    body: JSON.stringify({ jobId: job.id, url: a.getAttribute("href"), clientId: qs.get("client") || "" }) }).catch(function () {});
+});
+document.getElementById("prev").onclick = function () { if (state.page > 1) { state.page--; load(); } };
+document.getElementById("next").onclick = function () { state.page++; load(); };
+// the filters can arrive in the address, so a link to the board can carry them and the dashboard can bring
+// someone back to the board they left, on the same filter and the same page
+(function () {
+  var qs = new URLSearchParams(location.search);
+  ["q", "country", "city", "mode", "band", "salary", "since", "source", "state"].forEach(function (k) {
+    var v = qs.get(k); if (v) { var el = document.getElementById(k); if (el) el.value = v; }
+  });
+  var pg = parseInt(qs.get("page") || "1", 10); if (pg > 1) state.page = pg;
+  var fam = qs.get("fam") || ""; if (fam) state.family = fam;
+})();
+load();
+</script>
+</body></html>

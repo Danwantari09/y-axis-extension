@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Client Status Agent · Y-Axis Client Status</title>
+<link rel="stylesheet" href="assets/fonts.css"><link rel="stylesheet" href="assets/mulish.css"><link rel="stylesheet" href="assets/premium.css"><link rel="icon" href="assets/yaxis-logo.png">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body data-page="agent" data-shell="app">
+<div class="ribbon">Y-Axis Client Status <span>Demo build</span> &nbsp;/&nbsp; <b>Every item is labelled SAMPLE or REAL</b></div>
+<div class="app">
+<aside class="side" id="nav"></aside>
+<main class="main">
+
+<div class="pagehead">
+  <div>
+    <p class="crumb">Team / Client Status Agent</p>
+    <h1 id="ph-title">Client status agent</h1>
+    <p class="sub">Plain rules flag the case. The agent re-reads the events, explains why, and drafts the client update. A consultant approves before anything goes out.</p>
+  </div>
+  <div style="min-width:260px;">
+    <label style="margin-top:0;">Agent mode</label>
+    <div id="mode-badge" class="mono small">checking...</div>
+  </div>
+</div>
+
+<div class="agent-grid">
+  <div class="ag-cases">
+    <p class="kicker">Cases</p>
+    <div id="case-list"></div>
+  </div>
+  <div class="ag-case">
+    <div id="case-detail"></div>
+  </div>
+  <div class="ag-panel">
+    <div id="agent-panel"></div>
+  </div>
+</div>
+
+<div class="wrap" style="max-width:none; padding:0;">
+<div class="tscroll" style="margin-top:18px;"><table>
+  <thead><tr><th>Part</th><th>Produced by</th><th style="text-align:right;">Rule</th></tr></thead>
+  <tbody>
+    <tr><td>Status and flags (on track / watch / stalling / critical)</td><td class="muted">Plain rules on the case record, shown above</td><td style="text-align:right;"><span class="tag">Not AI</span></td></tr>
+    <tr><td>Explanation, client update draft, consultant note</td><td class="muted">The agent (LLM) reads the case events and writes the words</td><td style="text-align:right;"><span class="tag acc">Consultant approves</span></td></tr>
+    <tr><td>Sending the update to the client</td><td class="muted">Nobody, in this demo. Approving only logs it below</td><td style="text-align:right;"><span class="tag">Demo sends nothing</span></td></tr>
+    <tr><td>All clients, companies and numbers</td><td class="muted">Sample data written for this concept</td><td style="text-align:right;"><span class="tag">Not real</span></td></tr>
+  </tbody>
+</table></div>
+<p class="small muted mt-16" style="font-family:var(--mono);">Principle: AI drafts, a consultant reviews. AI never decides. Where the record has no data, the agent says so instead of guessing.</p>
+</div>
+
+<div class="wrap" id="footer" style="max-width:none; padding:0;"></div>
+</main>
+</div>
+<script src="assets/data.js"></script>
+<script src="assets/app.js"></script>
+<script src="assets/agent.js"></script>
+</body>
+</html>

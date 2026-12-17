@@ -1,0 +1,13 @@
+2026-12-06 08:03:24  INFO  queued capture sent - Application received (offline test)
+2026-12-06 08:03:21  ERROR  capture queued (server unreachable) - Failed to fetch · Application received (offline test)
+2026-12-06 08:03:15  INFO  capture saved - cap-1796544195725 · Apply - Contoso Test
+2026-12-06 08:03:15  INFO  submit without confirmation - http://localhost:8000/testpages/noconfirm.html
+2026-12-06 08:02:16  INFO  capture saved - cap-1796544136616 · Apply - Contoso Test
+2026-12-06 08:02:15  INFO  submit without confirmation - http://localhost:8000/testpages/noconfirm.html
+2026-12-06 08:01:47  INFO  capture saved - cap-1796544107645 · Apply - Contoso Test
+2026-12-06 08:01:38  INFO  capture saved - cap-1796544098062 · Application received - Sample GmbH E
+2026-12-06 08:01:25  INFO  capture saved - cap-1796544084993 · Application received - Northwind Machines (Demo)
+2026-12-06 08:01:06  INFO  capture saved - cap-1796544066980 · Application received - Northwind Machines (Demo)
+2026-12-06 08:00:56  INFO  capture saved - cap-1796544056557 · Application received - Northwind Machines (Demo)
+2026-12-06 08:00:40  INFO  duplicate skipped - http://localhost:8000/demo/submit · c1
+2026-12-06 08:00:24  INFO  capture saved - cap-1796544023998 · Application received - Northwind Machines (Demo)

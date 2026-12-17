@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html><head><meta charset="UTF-8"><link rel="stylesheet" href="popup.css"></head>
+<body>
+<div class="h"><img src="yaxis-logo.png" alt="Y-Axis"><em id="ver">version</em></div>
+<div class="state" id="state"><span class="dot" id="dot"></span><b id="stext">Watching</b></div>
+<p class="fine" id="sub">Detects a submitted application and saves the proof by itself. No button needed.</p>
+<label id="onpage">On this page</label><div id="auto" class="rc s">Checking...</div>
+<div id="diag" class="fine" style="margin:2px 0 8px">Checking the page and the sign-in...</div>
+<div id="held" class="fine" style="display:none;margin:0 0 10px;padding:8px 10px;border:1px solid #e6d3a3;background:#fdf8ea;border-radius:8px">
+  <div id="heldn" style="margin-bottom:6px"></div>
+  <button id="sendnow">Send held captures now</button>
+</div>
+<label id="clabel">Working on client <span class="s">(every capture files here)</span></label><select id="client"></select>
+<label class="chk"><input type="checkbox" id="watch" checked> Watch for applications</label>
+<label>Needs your attention</label>
+<div id="recent" class="recent"></div>
+<div id="resumeask" class="fine" style="display:none;margin:0 0 10px;padding:9px 10px;border:1px solid #e6d3a3;background:#fdf8ea;border-radius:8px">
+  <div id="ra-msg" style="margin-bottom:6px"></div>
+  <button id="ra-base">Use the base resume</button>
+  <button id="ra-up">Upload the one used here</button>
+  <a href="#" id="ra-skip" class="fine">skip</a>
+  <input id="ra-file" type="file" accept=".pdf,.doc,.docx" style="display:none">
+</div>
+<button id="go">Capture this page now</button>
+<div id="msg" class="msg"></div>
+<div id="authrow" style="display:none;margin-top:10px">
+  <button id="signout">Sign out</button>
+  <button id="switchuser">Sign in as a different person</button>
+</div>
+<div id="signedout" style="display:none;margin-top:10px;border-top:1px solid #e3e3dd;padding-top:10px">
+  <div id="so-msg" class="fine" style="margin:0 0 8px"></div>
+  <label>Server</label><input id="so-url" placeholder="https://yaxis-status.onrender.com">
+  <label>Username</label><input id="so-un" autocomplete="username">
+  <label>Password</label><input id="so-pw" type="password" autocomplete="current-password">
+  <button id="so-go">Sign in</button>
+  <div id="so-err" class="msg"></div>
+</div>
+<p class="fine links"><a href="#" id="st">Self-test &amp; logs</a> · <a href="#" id="opt">Setup</a></p>
+<p class="fine">Saves a screenshot, page address (no query string), title and the visible answers to a file on this computer. Never passwords, cookies or session data. The one file it ever reads is the resume uploaded in the form: always fingerprinted (name + SHA-256), copied and stored only when that client's profile has resume-storage consent on.</p>
+<script src="popup.js"></script>
+</body></html>

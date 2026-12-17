@@ -1,0 +1,71 @@
+/* client portal shell */
+.p-top { display: flex; align-items: center; gap: 18px; padding: 16px 30px; border-bottom: 1px solid var(--line); background: var(--bg); }
+.p-top .brand { text-decoration: none; }
+.p-top-note { font-size: 10.5px; letter-spacing: 0.14em; color: var(--ink2); }
+.p-who { margin-left: auto; font-size: 13.5px; font-weight: 500; }
+.p-who a { color: var(--accent-ink); font-weight: 600; }
+.p-main { max-width: 1120px; margin: 0 auto; padding: 34px 30px 60px; }
+
+.p-h1 { font-family: var(--disp); font-size: 2.5rem; letter-spacing: -0.025em; line-height: 1.12; margin: 0 0 12px; }
+.p-h1 span { color: var(--accent); }
+.p-sub { color: var(--ink2); max-width: 620px; font-size: 15px; margin: 0; }
+.p-fine { font-size: 12px; color: var(--ink2); margin-top: 14px; }
+
+.p-login { display: flex; justify-content: center; padding-top: 30px; }
+.p-login-card { background: var(--panel); border: 1px solid var(--line); border-radius: 22px; box-shadow: var(--shadow); padding: 36px 40px; max-width: 640px; width: 100%; }
+.p-clist { display: flex; flex-direction: column; gap: 10px; margin-top: 22px; }
+.p-cbtn { display: flex; align-items: center; gap: 14px; text-align: left; background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 14px 18px; cursor: pointer; font-family: var(--body); transition: transform .18s ease, box-shadow .18s ease, border-color .18s ease; }
+.p-cbtn b { font-size: 15px; }
+.p-cbtn .mono { font-size: 11.5px; color: var(--ink2); flex: 1; }
+.p-cbtn:hover { transform: translateY(-2px); box-shadow: var(--shadow); border-color: var(--accent); }
+
+.p-hero { margin-bottom: 22px; }
+.p-grouprow { display: flex; align-items: center; gap: 8px; margin: 4px 0 18px; }
+.p-grouplabel { font-size: 10.5px; letter-spacing: 0.14em; color: var(--ink2); margin-right: 6px; }
+.p-group { margin-bottom: 26px; }
+.p-grouphead { display: flex; align-items: baseline; justify-content: space-between; border-bottom: 2px solid var(--ink); padding-bottom: 8px; margin-bottom: 14px; }
+.p-grouphead h2 { font-size: 1.25rem; letter-spacing: -0.015em; margin: 0; }
+.p-grouphead .mono { font-size: 11px; color: var(--ink2); }
+.p-card .proofbody { gap: 8px; }
+.p-cardtop { display: flex; gap: 8px; align-items: center; }
+.p-cardtop .scope { position: static; font: 700 10px var(--mono); letter-spacing: .12em; padding: 4px 9px; color: #fff; border-radius: 999px; }
+.p-cardtop .scope.real { background: var(--ok); }
+.p-cardtop .scope.sample { background: var(--warn); }
+.p-co { font-size: 14px; color: var(--ink2); font-weight: 500; margin-top: -4px; }
+.p-card .prooflinks { margin-top: 6px; }
+
+/* credentials sign-in + plan card */
+.p-cred { margin-top: 18px; }
+.p-lab { display: block; font-size: 10.5px; font-weight: 600; letter-spacing: 0.09em; text-transform: uppercase; color: var(--ink2); margin: 12px 0 5px; }
+.p-in { width: 100%; padding: 11px 13px; font-size: 14.5px; font-family: var(--body); border: 1px solid var(--line); border-radius: 10px; background: #fff; box-sizing: border-box; }
+.p-in:focus { outline: 2px solid #1c7a4d33; border-color: #1c7a4d; }
+.p-signin { margin-top: 16px; width: 100%; padding: 12px; border: 0; border-radius: 999px; background: #1c7a4d; color: #fff; font-family: var(--body); font-size: 15px; font-weight: 600; cursor: pointer; transition: transform 0.15s ease, background 0.15s ease; }
+.p-signin:hover { background: #16603d; transform: translateY(-1px); }
+.p-err { color: #b3261e; font-size: 13px; margin: 10px 0 0; min-height: 1em; }
+.p-plan { background: #fff; border: 1px solid var(--line); border-radius: 16px; padding: 18px 20px; margin-bottom: 18px; }
+.p-planrow { display: flex; flex-wrap: wrap; gap: 18px 34px; }
+.p-planitem span { display: block; font-size: 10px; font-weight: 600; letter-spacing: 0.09em; color: var(--ink2); margin-bottom: 3px; }
+.p-planitem b { font-size: 14.5px; font-weight: 600; }
+
+/* per-job email thread (concept log) */
+.p-emails { margin-top: 12px; border-top: 1px dashed var(--line); padding-top: 10px; }
+.p-emaillab { font-size: 10px; font-weight: 600; letter-spacing: 0.12em; color: var(--ink2); margin: 0 0 8px; display: flex; align-items: center; gap: 8px; }
+.p-email { display: flex; gap: 10px; padding: 7px 0; border-bottom: 1px solid var(--line); }
+.p-email:last-of-type { border-bottom: 0; }
+.p-emdir { flex: 0 0 auto; align-self: flex-start; font: 700 9.5px var(--mono); letter-spacing: 0.1em; padding: 3px 7px; border-radius: 999px; background: var(--ink); color: #fff; margin-top: 2px; }
+.p-emdir.reply { background: var(--ok); }
+.p-emmain { min-width: 0; }
+.p-emmain b { font-size: 13px; display: block; }
+.p-emmeta { font-size: 10.5px; color: var(--ink2); display: block; margin-top: 1px; }
+.p-embody { font-size: 12.5px; color: var(--ink2); margin: 5px 0 0; white-space: pre-wrap; }
+.p-emfine { font-size: 11px; color: var(--ink2); margin: 8px 0 0; }
+
+/* ask-your-record chat */
+.p-chat { background: #fff; border: 1px solid var(--line); border-radius: 16px; padding: 18px 20px; margin-bottom: 18px; }
+.p-askrow { display: flex; gap: 10px; margin-top: 10px; }
+.p-askbtn { width: auto; margin: 0; padding: 11px 26px; flex: 0 0 auto; }
+.p-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.p-chip { font-size: 12px; }
+.p-askout { margin-top: 12px; }
+.p-askq { font-size: 13px; font-weight: 600; margin: 0 0 4px; }
+.p-aska { font-size: 14px; line-height: 1.55; margin: 0; white-space: pre-wrap; }

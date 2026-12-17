@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html><head><meta charset="UTF-8"><title>Y-Axis Application Capture - setup</title>
+<style>
+body{font:14px/1.5 Mulish,system-ui,sans-serif;max-width:520px;margin:40px auto;color:#212529;padding:0 16px}
+h1{font-size:20px} label{display:block;font-size:11px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:#5c7264;margin:16px 0 5px}
+input,textarea{width:100%;padding:10px 12px;font-size:14px;border:1px solid #d8e2d5;border-radius:10px;box-sizing:border-box}
+button{margin-top:18px;padding:11px 24px;border:0;border-radius:999px;background:#E53F25;color:#fff;font-size:14px;font-weight:600;cursor:pointer}
+a{color:#E53F25} .card{border:1px solid #e7e3da;border-radius:14px;padding:20px 22px;background:#fff;box-shadow:0 12px 28px -18px rgba(20,24,28,.25);margin-top:18px} button.ghost{background:#fff;color:#212529;border:1px solid #d8d9dc;padding:8px 16px;margin-top:8px} body{background:#f8f9fa} #msg{margin-top:10px;font-size:13px;color:#5c7264}
+</style></head>
+<body>
+<img src="yaxis-logo.png" alt="Y-Axis" style="height:30px"><h1>Application Capture - sign in</h1>
+<div id="in" class="card">
+<p style="margin-top:0">For Y-Axis staff. Sign in with your staff username and password (the same as the staff dashboard). Then choose the client you are working on in the extension popup.</p>
+<label>Server address</label><input id="url" placeholder="https://status.example.com">
+<label>Username</label><input id="un" autocomplete="username">
+<label>Password</label><input id="pw" type="password" autocomplete="current-password">
+<button id="login">Sign in</button>
+</div>
+<div id="out" class="card" style="display:none">
+<p style="margin:0">Signed in as <b id="who"></b> on <span id="srv" style="font-family:monospace"></span>.</p>
+
+<p id="cmode" style="font-size:12.5px;color:#5c7264">Click the extension icon and choose <b>Working on client</b>. Every application you capture is filed to that client. With no client chosen, it is held and matched by the email or phone on the form, or you assign it on the dashboard under Needs review.</p>
+<button id="logout" class="ghost">Sign out</button>
+</div>
+<div id="msg"></div>
+<details style="margin-top:26px"><summary style="cursor:pointer;color:#5c7264">Consultant mode and blocked sites</summary>
+<label>Consultant token (local demo only)</label><input id="tok" placeholder="anything works on the local demo server">
+<label>Sites that do not allow automatic capture (one host per line)</label><textarea id="blocked" rows="4" placeholder="example.com"></textarea>
+<p style="font-size:12.5px;color:#5c7264;margin:4px 0 0;">On these hosts the extension asks for a one-click manual capture instead of capturing by itself.</p>
+<button id="save">Save</button></details>
+<p style="margin-top:26px;">Then run the <a href="selftest.html">self-test</a> to check the connection.</p>
+<script src="options.js"></script>
+</body></html>

@@ -1,0 +1,18 @@
+body{margin:0;font:16px/1.55 "Segoe UI",system-ui,sans-serif;color:#1c2430;background:#f3f5f7}
+.rib{background:#1f2a36;color:#cfd8e2;font:12px/1 ui-monospace,monospace;letter-spacing:.06em;text-align:center;padding:9px}
+.rib b{color:#ffb4a6}
+.nav{background:#fff;border-bottom:1px solid #d9dee4;padding:16px 40px;display:flex;justify-content:space-between;align-items:center}
+.nav .logo{font-weight:700;font-size:20px;letter-spacing:.02em}.nav .logo i{display:inline-block;width:12px;height:12px;background:#0b6e4f;margin-right:8px}
+.nav span{color:#5d6b7a;font-size:14px}
+.wrap{max-width:860px;margin:30px auto;background:#fff;border:1px solid #d9dee4;padding:36px 44px}
+h1{margin:0 0 6px;font-size:28px}h2{font-size:17px;margin:26px 0 8px;border-top:1px solid #e5e9ee;padding-top:18px}
+.meta{color:#5d6b7a;font-size:14px}
+ul{padding-left:20px}li{margin:4px 0}
+.btn{display:inline-block;background:#0b6e4f;color:#fff;border:0;padding:12px 26px;font-size:16px;cursor:pointer;text-decoration:none}
+label{display:block;font-size:13px;font-weight:600;margin:16px 0 4px;color:#33414f}
+input[type=text],input[type=email],input[type=tel],input[type=password],select,textarea{width:100%;box-sizing:border-box;font:inherit;padding:9px 10px;border:1px solid #b9c2cc;background:#fff}
+textarea{min-height:90px}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.steps{font-size:13px;color:#5d6b7a;margin-bottom:10px}
+.ok{border-left:4px solid #0b6e4f;background:#eef7f2;padding:14px 18px;margin:18px 0}
+.small{font-size:13px;color:#5d6b7a}

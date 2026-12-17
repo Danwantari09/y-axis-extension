@@ -1,0 +1,13 @@
+﻿.env
+.env.*
+!.env.example
+data/
+__pycache__/
+*.pyc
+*.zip
+node_modules/
+.demo_key
+workboard/data.json
+workboard/resumes/
+workboard/shots/
+workboard/vids/

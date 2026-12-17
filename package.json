@@ -1,0 +1,8 @@
+{
+  "name": "yaxis-client-status",
+  "private": true,
+  "description": "Renderer used by the jobs catalogue to read company career pages that draw themselves in JavaScript.",
+  "dependencies": {
+    "playwright-core": "^1.49.1"
+  }
+}

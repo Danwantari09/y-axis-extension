@@ -1,0 +1,645 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Y-Axis Agent Work Board (demo)</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;600;700&family=Inter:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; font-family: 'Inter', -apple-system, Arial, sans-serif; }
+  body { margin: 0; background: #faf9f7; color: #1d1b16; min-height: 100vh; display: flex; flex-direction: column; }
+  h1,h2,h3,h4 { font-family: Georgia, 'Times New Roman', serif; font-weight: 600; letter-spacing: -0.01em; }
+  header { padding: 14px 22px; background: #fff; border-bottom: 1px solid #e5e1da; display: flex; gap: 14px; align-items: center; flex-wrap: wrap; }
+  header b { font-family: Georgia, serif; font-size: 19px; color: #1d1b16; }
+  header b .yx { color: #c8102e; }
+  .demo-badge { font-size: 11px; background: #fdf3e3; color: #8a5a00; border: 1px solid #ecd9b0; padding: 3px 10px; border-radius: 20px; font-weight: 500; }
+  select { background: #fff; color: #1d1b16; border: 1px solid #d5d0c8; border-radius: 6px; padding: 6px 10px; font-size: 13px; }
+  nav { display: flex; gap: 2px; padding: 8px 22px 0; background: #fff; border-bottom: 1px solid #e5e1da; }
+  nav button { background: none; border: 0; color: #6b655a; font-size: 13.5px; padding: 9px 14px; cursor: pointer; border-bottom: 2px solid transparent; font-weight: 500; }
+  nav button.on { color: #c8102e; border-bottom-color: #c8102e; }
+  main { flex: 1; padding: 20px 22px; overflow-y: auto; max-width: 1400px; width: 100%; margin: 0 auto; }
+  .hidden { display: none !important; }
+  .lanes { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
+  .lane h3 { font-family: 'Inter', sans-serif; font-size: 11.5px; text-transform: uppercase; letter-spacing: .8px; color: #6b655a; margin: 0 0 8px; font-weight: 600; }
+  .lane .count { background: #eeece7; border-radius: 10px; padding: 1px 8px; font-size: 11px; margin-left: 6px; color: #6b655a; }
+  .lane { background: #f3f1ed; border-radius: 10px; padding: 10px; min-height: 120px; }
+  .card { position: relative; background: #fff; border: 1px solid #e5e1da; border-radius: 8px; padding: 10px 12px 10px 14px; margin-bottom: 8px; font-size: 13px; box-shadow: 0 1px 2px rgba(29,27,22,.04); overflow: hidden; }
+  .card b { font-size: 13.5px; }
+  .eyebrow { display: block; font-size: 9.5px; letter-spacing: 1.2px; text-transform: uppercase; font-weight: 600; margin-bottom: 4px; }
+  .card.ready { border-left: 3px solid #1e7a45; }
+  .card.ready .eyebrow { color: #1e7a45; }
+  .card.filling { border-left: 3px solid #d97706; background: #fffaf2; }
+  .card.filling .eyebrow { color: #b25e09; }
+  .card.filling .eyebrow:after { content: ''; display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: #d97706; margin-left: 6px; animation: pulse 1.1s infinite; }
+  @keyframes pulse { 0%,100% { opacity: .25; } 50% { opacity: 1; } }
+  .card.reviewstate { border-left: 3px solid #c8102e; }
+  .card.reviewstate .eyebrow { color: #a01325; }
+  .card.waiting { border: 1px dashed #b9c0e8; border-left: 3px solid #3b4ba0; background: #f7f8fd; }
+  .card.waiting .eyebrow { color: #3b4ba0; }
+  .card.waiting:after { content: '?'; position: absolute; right: 10px; top: 0; font-family: Georgia, serif; font-size: 36px; color: rgba(59,75,160,.12); }
+  .card.needs_consultant { background: #f4f4f5; border: 1px solid #dddde2; border-left: 3px solid #5b6470; color: #41454d; padding-top: 14px; }
+  .card.needs_consultant:before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 4px; background: repeating-linear-gradient(-45deg, #5b6470 0 6px, transparent 6px 12px); opacity: .35; }
+  .card.needs_consultant .eyebrow { color: #5b6470; }
+  .card.needs_consultant .muted { color: #6b7280; }
+  .card.done { background: #12261b; border: 1px solid #12261b; color: #e9f3ec; }
+  .card.done b { color: #fff; }
+  .card.done .muted { color: #9db8a8; }
+  .card.done .eyebrow { color: #7fc79b; }
+  .card.done .proofimg { border: 3px solid #fff; box-shadow: 0 2px 8px rgba(0,0,0,.35); border-radius: 4px; }
+  .card.done .tag.real { background: rgba(127,199,155,.18); color: #7fc79b; }
+  .card.done .tag.demo { background: rgba(255,255,255,.14); color: #cfe6d8; }
+  .qcard { background: #fffdf6; border: 1px solid #ecd9b0; border-top: 4px solid #c8102e; border-radius: 4px; padding: 16px 18px; margin-bottom: 14px; box-shadow: 0 2px 4px rgba(29,27,22,.06); }
+  .qcard .q { font-family: Georgia, serif; font-size: 18px; font-weight: 600; line-height: 1.35; }
+  .qcard .meta { color: #6b655a; font-size: 12px; margin-top: 4px; }
+  .lane-ready h3 { color: #1e7a45; }
+  .lane-filling h3 { color: #b25e09; }
+  .lane-review h3 { color: #a01325; }
+  .lane-waiting h3 { color: #3b4ba0; }
+  .lane-needs_consultant h3 { color: #5b6470; }
+  .lane-done h3 { color: #14532d; }
+  .muted { color: #6b655a; font-size: 12px; }
+  .tag { font-size: 10.5px; padding: 2px 8px; border-radius: 12px; margin-left: 5px; font-weight: 500; }
+  .tag.real { background: #e7f4ec; color: #1e7a45; }
+  .tag.sample { background: #fdf3e3; color: #8a5a00; }
+  .tag.demo { background: #fbe9eb; color: #a01325; }
+  .job { background: #fff; border: 1px solid #e5e1da; border-radius: 10px; padding: 16px 18px; margin-bottom: 12px; box-shadow: 0 1px 2px rgba(29,27,22,.04); }
+  .job h3 { margin: 0 0 4px; font-size: 17px; }
+  .job a { color: #0d5bbf; font-size: 12.5px; word-break: break-all; }
+  .chips { display: flex; gap: 6px; flex-wrap: wrap; margin: 8px 0; }
+  .chip { background: #f3f1ed; border: 1px solid #e5e1da; padding: 3px 10px; border-radius: 14px; font-size: 11.5px; color: #4d483e; }
+  .chip.who { background: #e7f4ec; border-color: #cde8d8; color: #1e7a45; }
+  .btn { background: #c8102e; color: #fff; border: 0; border-radius: 6px; padding: 8px 16px; font-size: 13px; cursor: pointer; font-weight: 500; }
+  .btn.alt { background: #fff; color: #1d1b16; border: 1px solid #d5d0c8; }
+  .btn:disabled { opacity: .45; cursor: default; }
+  .btn.sm { padding: 3px 10px; font-size: 11.5px; border-radius: 5px; }
+  .eligrow { display: flex; align-items: center; gap: 8px; margin: 5px 0; flex-wrap: wrap; }
+  .review { background: #fffdf8; border: 1px solid #e5e1da; border-left: 4px solid #c8102e; border-radius: 8px; padding: 16px 18px; margin-bottom: 12px; box-shadow: 0 1px 3px rgba(29,27,22,.05); }
+  .review .eyebrow { color: #a01325; }
+  .filled { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 16px; font-size: 12.5px; margin: 10px 0; }
+  .filled .k { color: #6b655a; }
+  .mk.ok { color: #1e7a45; font-weight: 600; font-size: 10.5px; letter-spacing: .5px; text-transform: uppercase; }
+  .mk.bad { color: #a01325; font-weight: 600; font-size: 11px; }
+  .src { color: #a39d90; font-size: 11px; }
+  .proofimg { max-width: 360px; border-radius: 6px; border: 1px solid #e5e1da; margin-top: 8px; }
+  #chat { background: #fff; border: 1px solid #e5e1da; border-radius: 10px; padding: 14px; min-height: 300px; max-height: 420px; overflow-y: auto; display: flex; flex-direction: column; gap: 7px; }
+  .bub { max-width: 80%; padding: 8px 12px; border-radius: 12px; font-size: 13.5px; line-height: 1.45; white-space: pre-wrap; }
+  .bot { background: #f3f1ed; align-self: flex-start; }
+  .me { background: #c8102e; color: #fff; align-self: flex-end; }
+  .chatrow { display: flex; gap: 8px; margin-top: 10px; }
+  input[type=text] { flex: 1; background: #fff; border: 1px solid #d5d0c8; color: #1d1b16; border-radius: 6px; padding: 9px 12px; font-size: 13.5px; }
+  table { width: 100%; border-collapse: collapse; font-size: 12.5px; background: #fff; border: 1px solid #e5e1da; border-radius: 8px; overflow: hidden; }
+  td, th { text-align: left; padding: 7px 10px; border-bottom: 1px solid #eeece7; vertical-align: top; }
+  th { color: #6b655a; font-weight: 600; background: #faf9f7; font-size: 11.5px; text-transform: uppercase; letter-spacing: .5px; }
+  #runlog { background: #1d1b16; color: #d9d4c8; border-radius: 8px; padding: 12px; font-size: 12px; font-family: 'SF Mono', Menlo, monospace; max-height: 180px; overflow-y: auto; margin-top: 12px; }
+  .livepanel { background: #101418; border-radius: 10px; padding: 14px 16px; margin-bottom: 16px; color: #d9e2ec; }
+  .gmailbox { background: #fffdf6; border: 1px solid #ecd9b0; border-radius: 8px; padding: 10px 14px; margin: 6px 0 10px; font-size: 13px; }
+  .modal { position: fixed; inset: 0; background: rgba(20,18,14,.45); display: flex; align-items: center; justify-content: center; z-index: 50; }
+  .mbox { background: #fff; max-width: 540px; border-radius: 10px; padding: 22px 24px; box-shadow: 0 8px 30px rgba(0,0,0,.25); font-size: 13.5px; line-height: 1.55; }
+  .mbox h3 { margin: 4px 0 8px; }
+  .livetitle { font-size: 12px; letter-spacing: 1.5px; text-transform: uppercase; font-weight: 600; margin-bottom: 10px; }
+  .livedot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #ff3b30; margin-right: 8px; animation: pulse 1s infinite; }
+  .liveimg { width: 100%; max-width: 760px; border-radius: 6px; border: 1px solid #2a3138; background: #0a0d10; min-height: 120px; }
+  .livelog { margin-top: 10px; font-family: 'SF Mono', Menlo, monospace; font-size: 11.5px; color: #8fa3b8; max-height: 150px; overflow-y: auto; }
+  .livelog .lt { color: #54677a; }
+
+  .prefpanel { margin: 6px 0 10px; }
+  .prefbox { background: #fbfaf7; border: 1px solid #e5e1da; border-radius: 8px; padding: 12px 14px; }
+  .preftable { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 12.5px; }
+  .preftable th { text-align: left; color: #6b655a; font-weight: 600; font-size: 10.5px; text-transform: uppercase; letter-spacing: .5px; padding: 4px 8px 4px 0; border-bottom: 1px solid #e5e1da; }
+  .preftable td { padding: 5px 8px 5px 0; border-bottom: 1px solid #f0ede7; vertical-align: top; }
+  .prefshot { max-width: 100%; border: 1px solid #e5e1da; border-radius: 6px; margin-top: 6px; }
+  .chip.ok { background: #e7f4ec; color: #1e7a45; }
+  .chip.bad { background: #fbe9eb; color: #a01325; }
+  .chip.warn { background: #fdf3e3; color: #8a5a00; }
+  .tag.ok { background: #e7f4ec; color: #1e7a45; }
+  .tag.bad { background: #fbe9eb; color: #a01325; }
+  .tag.warn { background: #fdf3e3; color: #8a5a00; }
+  .resumeblock { margin-top: 12px; border-top: 1px dashed #d5d0c8; padding-top: 10px; }
+</style></head><body>
+<header>
+  <b><span class="yx">Y-Axis</span> Agent Work Board</b>
+  <span class="demo-badge" id="scopebadge">Demo build</span>
+  <span class="muted">View as:</span>
+  <select id="persona" onchange="render()"></select>
+</header>
+<nav>
+  <button data-t="board" class="on" onclick="tab('board')">Board</button>
+  <button data-t="jobs" onclick="tab('jobs')">Jobs</button>
+  <button data-t="cards" onclick="tab('cards')">Answer cards <span id="ncards"></span></button>
+  <button data-t="profiles" onclick="tab('profiles')">Profiles</button>
+  <button data-t="intake" onclick="tab('intake')">Intake interview</button>
+</nav>
+<div id="gmailmodal" class="modal hidden"><div class="mbox">
+  <span class="eyebrow" style="color:#a01325">design preview - not wired up in this demo build</span>
+  <h3>Connect Gmail (per client)</h3>
+  <p>Each client connects their own Gmail with a Google sign-in and explicit consent. The agent then reads only the newest verification-code email from the job portal it is applying to, uses the code once, and reads nothing else.</p>
+  <p>If Gmail is not connected, the agent asks for the code with an answer card instead. That fallback is live in this demo.</p>
+  <p class="muted">To make this real: a Google Cloud OAuth app (free tier) with the gmail.readonly scope; each client approves once; tokens are stored per client. Tonight's real submit read the real client's code through his existing assistant Gmail connection, outside this app.</p>
+  <button class="btn" onclick="document.getElementById('gmailmodal').classList.add('hidden')">Close</button>
+</div></div>
+<main>
+  <div id="t-board"></div>
+  <div id="t-jobs" class="hidden"></div>
+  <div id="t-cards" class="hidden"></div>
+  <div id="t-profiles" class="hidden"></div>
+  <div id="t-intake" class="hidden">
+    <p class="muted">The agent interviews the person once. Answers are saved to that person's profile with a source, and reused on every form. Missing country-pack questions are asked only after they name their target country.</p>
+    <div id="chat"></div>
+    <div class="chatrow">
+      <input type="text" id="chatmsg" placeholder="answer as this person..." onkeydown="if(event.key==='Enter')sendChat()">
+      <button class="btn" onclick="sendChat()">Send</button>
+    </div>
+  </div>
+</main>
+<script>
+let S = null, TAB = 'board', chatHist = [];
+const esc = s => (s == null ? '' : String(s)).replace(/</g, '&lt;');
+const cname = id => { const c = S.clients.find(x => x.id === id); return c ? c.name + (c.sample ? ' (SAMPLE)' : '') : id; };
+const jname = id => { const j = S.jobs.find(x => x.id === id); return j ? j.company : id; };
+
+async function refresh() {
+  S = await (await fetch('api/state')).json();
+  fillPersona();
+  render();
+}
+/* The list of people comes from the server, which sends only the clients this visitor may see: a bare
+   demo key gets the sample clients and no staff view, and never learns a real client's name. */
+function fillPersona() {
+  const sel = document.getElementById('persona');
+  const keep = sel.value;
+  const opts = [];
+  if (S.staff) opts.push(['staff', 'Consultant (staff)']);
+  (S.clients || []).forEach(c => opts.push([c.id, 'Client: ' + c.name + (c.sample ? ' (sample)' : '')]));
+  sel.innerHTML = opts.map(([v, l]) => '<option value="' + esc(v) + '">' + esc(l) + '</option>').join('');
+  const want = opts.some(([v]) => v === keep) ? keep : (opts[0] ? opts[0][0] : '');
+  if (want) sel.value = want;
+  const badge = document.getElementById('scopebadge');
+  if (badge) badge.textContent = S.staff ? 'Staff session - real clients shown' : 'Sample clients only - a staff sign-in shows real records';
+}
+function tab(t) {
+  TAB = t;
+  document.querySelectorAll('nav button').forEach(b => b.classList.toggle('on', b.dataset.t === t));
+  ['board','jobs','cards','profiles','intake'].forEach(x => document.getElementById('t-' + x).classList.toggle('hidden', x !== t));
+  render();
+}
+function persona() { return document.getElementById('persona').value; }
+
+function render() {
+  if (!S) return;
+  renderBoard(); renderJobs(); renderCards(); renderProfiles();
+  document.getElementById('ncards').textContent = '(' + S.cards.filter(c => c.status === 'open').length + ')';
+}
+
+function appCard(key, a) {
+  const [jid, cid] = key.split(':');
+  const st = a.state === 'review' ? 'reviewstate' : a.state;
+  const real = (a.note || '').indexOf('SUBMITTED for real') >= 0;
+  const eyebrows = {ready: 'eligible - agent can fill', filling: 'agent filling now', reviewstate: 'in consultant review',
+    waiting: 'waiting on an answer', needs_consultant: 'needs a human', done: real ? 'submitted for real' : 'done'};
+  let h = '<div class="card ' + st + '"><span class="eyebrow">' + (eyebrows[st] || st) + '</span><b>' + esc(jname(jid)) + '</b> <span class="muted">' + esc(cname(cid)) + '</span>';
+  if (a.note) h += '<div class="muted" style="margin-top:4px">' + esc(a.note) + '</div>';
+  if (a.proof) h += '<div style="margin-top:6px"><span class="tag ' + (real ? 'real' : 'demo') + '">' + (real ? 'real submit proof' : 'proof: demo, not submitted') + '</span></div><img class="proofimg" src="shots/' + a.proof + '">';
+  h += '</div>';
+  return h;
+}
+
+function renderBoard() {
+  const lanes = {ready: [], filling: [], review: [], waiting: [], needs_consultant: [], done: []};
+  for (const [k, a] of Object.entries(S.applications)) {
+    const cid = k.split(':')[1];
+    if (persona() !== 'staff' && cid !== persona()) continue;
+    (lanes[a.state] = lanes[a.state] || []).push([k, a]);
+  }
+  const cols = [
+    ['ready', 'Ready'], ['filling', 'Filling now'], ['review', 'Review before submit'],
+    ['waiting', 'Waiting on answer'], ['needs_consultant', 'Needs consultant'], ['done', 'Done']];
+  let h = '';
+  const liveRuns = Object.entries(S.runs || {}).filter(([id, r]) => r.status === 'running' && (persona() === 'staff' || r.client === persona()));
+  for (const [rid, r] of liveRuns) {
+    h += '<div class="livepanel"><div class="livetitle"><span class="livedot"></span>Live - agent is working' + (r.client ? ' for ' + esc(cname(r.client)) : '') + '</div>';
+    if (r.shot) h += '<img class="liveimg" src="shots/' + r.shot + '?t=' + Date.now() + '">';
+    h += '<div class="livelog">';
+    for (const e of (r.log || []).slice(-8)) h += '<div><span class="lt">' + esc(e.t) + '</span> ' + esc(e.msg) + '</div>';
+    h += '</div></div>';
+  }
+  h += '<div class="lanes" style="grid-template-columns:repeat(' + (persona()==='staff'?6:3) + ',1fr)">';
+  for (const [k, label] of cols) {
+    if (persona() !== 'staff' && !['ready','waiting','done'].includes(k)) continue;
+    const items = lanes[k] || [];
+    h += '<div class="lane lane-' + k + '"><h3>' + label + '<span class="count">' + items.length + '</span></h3>';
+    for (const [key, a] of items) h += appCard(key, a);
+    h += '</div>';
+  }
+  h += '</div>';
+  // review cards
+  const pend = S.review.filter(r => r.status === 'pending' && !r.stale);
+  if (pend.length && persona() === 'staff') {
+    h += '<h3 style="margin-top:18px">Review before submit (consultant approval)</h3>';
+    for (const r of pend) {
+      h += '<div class="review"><span class="eyebrow">review before submit</span><b>' + esc(jname(r.job)) + '</b> for <b>' + esc(cname(r.client)) + '</b> <span class="tag demo">demo, not submitted</span>';
+      h += '<div class="filled">';
+      for (const f of r.filled) {
+        const mk = f.check ? (f.check === 'ok' ? '<span class="mk ok">\u2713 checked</span> ' : '<span class="mk bad">\u2717 ' + esc(f.check) + '</span> ') : '';
+        h += '<div>' + mk + '<span class="k">' + esc(f.label) + ':</span> ' + esc(f.value) + '<br><span class="src">source: ' + esc(f.src) + '</span></div>';
+      }
+      h += '</div>';
+      if (r.proof) h += '<img class="proofimg" src="shots/' + r.proof + '">';
+      h += '<div style="margin-top:10px;display:flex;gap:8px"><button class="btn" onclick="review(\'' + r.id + '\',true)">Approve (demo)</button><button class="btn alt" onclick="review(\'' + r.id + '\',false)">Send back</button></div></div>';
+    }
+  }
+  // run log
+  const runs = Object.values(S.runs || {});
+  if (runs.length && persona() === 'staff') {
+    h += '<div id="runlog">';
+    for (const r of runs) for (const e of r.log) h += '<div>' + esc(e.t) + ' [' + esc(e.kind) + '] ' + esc(e.msg) + '</div>';
+    h += '</div>';
+  }
+  document.getElementById('t-board').innerHTML = h;
+}
+
+let jobCountry = null;
+function pickCountry(c) { jobCountry = c; renderJobs(); }
+function renderJobs() {
+  if (!jobCountry) {
+    const me = S.clients.find(x => x.id === persona());
+    const pv = me && me.profile && me.profile.country && me.profile.country.v;
+    jobCountry = pv || 'India';
+    if (!S.jobs.some(j => (j.country || 'India') === jobCountry)) jobCountry = (S.jobs[0] && (S.jobs[0].country || 'India')) || 'India';
+  }
+  const counts = {};
+  for (const j of S.jobs) { const k = j.country || 'India'; counts[k] = (counts[k] || 0) + 1; }
+  let h = '<p class="muted">Job recommendations are filtered by the person\'s designation and target country. A job\'s apply group includes only people whose designation matches the role.</p>';
+  h += '<div class="prefbox" style="margin-bottom:14px"><b>Add jobs by link</b> <span class="muted">- the agent reads each live posting, pulls the role details, marks agent-apply vs human-apply, and groups eligible people by designation.</span>';
+  h += '<div class="chatrow" style="margin-top:6px"><input type="text" id="scrapeurls" placeholder="paste job posting links, comma separated"><button class="btn" onclick="scrapeJobs()">Scrape &amp; add jobs</button></div><div id="scrapeout" class="muted" style="margin-top:6px"></div></div>';
+  h += '<div style="display:flex;align-items:flex-end;border-bottom:2px solid #b3452e;margin-bottom:14px"><span class="muted" style="margin-right:10px;padding-bottom:6px">Staff view - country tabs:</span>';
+  for (const k of Object.keys(counts)) {
+    const act = k === jobCountry;
+    h += '<button class="btn ' + (act ? '' : 'alt') + '" style="border-radius:8px 8px 0 0;margin-right:4px" onclick="pickCountry(\'' + k + '\')">' + esc(k) + ' pack (' + counts[k] + ' job' + (counts[k] > 1 ? 's' : '') + ')</button>';
+  }
+  h += '</div>';
+  const shown = S.jobs.filter(j => (j.country || 'India') === jobCountry);
+  if (!shown.length) h += '<p class="muted">No jobs in this country pack yet.</p>';
+  const famOf = r => {
+    const t = ' ' + (r || '').toLowerCase() + ' ';
+    if (/(product manager|product management|associate product|apm|product owner|product lead|group product)/.test(t)) return 'Product management roles';
+    if (/(tester|qa |quality assurance|sdet|test engineer)/.test(t)) return 'Quality assurance roles';
+    if (/(software engineer|developer|sde|backend engineer|frontend engineer|full stack)/.test(t)) return 'Engineering roles';
+    if (/(designer|ux|ui )/.test(t)) return 'Design roles';
+    if (/(data scientist|data analyst|analyst|ml engineer)/.test(t)) return 'Data & analytics roles';
+    return 'Other roles';
+  };
+  const groups = {};
+  for (const j of shown) { const g = famOf(j.role); (groups[g] = groups[g] || []).push(j); }
+  for (const gname of Object.keys(groups)) {
+  h += '<h3 style="margin-top:18px;border-bottom:1px solid #e5e1da;padding-bottom:4px">' + esc(gname) + ' (' + groups[gname].length + ')</h3>';
+  for (const j of groups[gname]) {
+    const elig = (S.elig[j.id] || []);
+    h += '<div class="job"><h3>' + esc(j.company) + ' <span class="muted">' + esc(j.role) + '</span></h3>';
+    h += '<div class="chips"><span class="chip">' + esc(j.country || 'India') + '</span><span class="chip">' + esc(j.loc) + '</span><span class="chip">exp: ' + esc(j.exp) + '</span><span class="chip">' + esc(j.route) + '</span>' + (['greenhouse','lever','ashby'].includes(j.site) ? '<span class="tag ok">AGENT APPLY</span>' : '<span class="tag bad">HUMAN APPLY</span>') + '</div>';
+    h += '<div class="muted">Consultant rule: ' + esc(j.rule) + '</div>';
+    h += '<div class="muted">Sheet status (real): ' + esc(j.real_status) + '</div>';
+    h += '<div class="muted" style="margin-top:8px"><b>' + elig.length + '</b> eligible ' + (elig.length === 1 ? 'person' : 'people') + ' for this role</div>';
+    for (const cid of elig) {
+      const c = S.clients.find(x => x.id === cid);
+      const st = (S.applications[j.id + ':' + cid] || {}).state;
+      h += '<div class="eligrow"><span class="chip who">' + esc(c.name) + (c.sample ? ' (SAMPLE)' : '') + '</span>';
+      if (st === 'done') h += '<span class="tag real">done</span>';
+      else if (st) h += '<span class="tag demo">' + esc(st.replace(/_/g, ' ')) + '</span>';
+      const myCards = S.cards.filter(cd => cd.status === 'open' && cd.job_id === j.id && cd.client_id === cid);
+      const agentSite = ['greenhouse','lever','ashby'].includes(j.site);
+      if (st !== 'done' && !agentSite) h += '<button class="btn sm" disabled>Human apply</button>';
+      else if (st !== 'done' && myCards.length) h += '<button class="btn sm" disabled>Start (' + myCards.length + ' answer' + (myCards.length > 1 ? 's' : '') + ' pending)</button>';
+      else if (st !== 'done') h += '<button class="btn sm" onclick="applyJobFor(\'' + j.id + '\',\'' + cid + '\')">Start apply</button>';
+      const rr = (S.resumes || {})[j.id + ':' + cid];
+      if (rr) h += '<span class="tag ' + (rr.status === 'approved' ? 'ok' : rr.status === 'pending' ? 'warn' : 'bad') + '">resume ' + esc(rr.status) + (rr.status === 'pending' ? ' - review' : '') + '</span>';
+      h += '<button class="btn alt sm" onclick="tailorFor(\'' + j.id + '\',\'' + cid + '\')">Tailor</button>';
+      h += '<button class="btn alt sm" onclick="toggleDetails(\'' + j.id + '\',\'' + cid + '\')">Details</button>';
+      h += '</div><div class="prefpanel" id="pref-' + j.id + '-' + cid + '"></div>';
+    }
+    if (!elig.length) h += '<span class="chip">no eligible people</span>';
+    const ne = (S.notelig || {})[j.id] || [];
+    if (ne.length) h += '<div class="muted" style="margin-top:4px">Not grouped for this role: ' + ne.map(x => esc(x[0]) + (x[1] ? ' (SAMPLE)' : '') + ' - ' + esc(x[2])).join('; ') + '</div>';
+    const prep = (S.prepared || {})[j.id];
+    if (prep) {
+      h += '<div class="prefbox" style="margin-top:8px"><div class="muted">';
+      if (prep.needs_signin) h += 'Question set: <b>needs sign-in to scan</b> (' + esc(prep.platform || 'account-based platform') + '). Typical fields shown unverified until the person connects their account.';
+      else h += 'Question set scanned once at ' + esc(prep.ts) + ' - applies to everyone queued for this job. Missing answers were requested up front as cards.';
+      h += '</div>';
+      for (const [pcid, pr] of Object.entries(prep.persons || {})) {
+        h += '<div class="eligrow"><span class="chip who">' + esc(pr.name) + (pr.sample ? ' (SAMPLE)' : '') + '</span>';
+        if (pr.needs_signin) h += '<span class="tag">needs sign-in to scan</span>';
+        else if ((pr.missing || []).length) h += '<span class="tag warn">waiting on ' + pr.missing.length + ': ' + esc(pr.missing.join('; ')) + '</span>';
+        else h += '<span class="tag ok">all answers in (' + pr.ready + ' fields ready)</span>';
+        h += '</div>';
+      }
+      h += '</div>';
+    }
+    const openCards = S.cards.filter(cd => cd.status === 'open' && cd.job_id === j.id);
+    if (openCards.length) {
+      h += '<div class="prefbox" style="margin-top:8px;border-left:3px solid #b3452e"><b>' + openCards.length + ' extra question' + (openCards.length > 1 ? 's' : '') + ' needed before apply</b> <span class="muted">- answered once, saved to that person\'s profile, never asked again.</span>';
+      for (const cd of openCards) {
+        h += '<div class="qcard" style="margin-top:6px"><div class="q">' + esc(cd.question) + '</div><div class="meta">' + esc(cname(cd.client_id)) + '</div>';
+        h += '<div class="chatrow"><input type="text" id="ans-' + cd.id + '" placeholder="type the answer once"><button class="btn sm" onclick="answerCard(\'' + cd.id + '\')">Save to profile</button></div></div>';
+      }
+      h += '</div>';
+    }
+    h += signinBlock(j.id);
+    h += '<a href="' + esc(j.url) + '" target="_blank">' + esc(j.url) + '</a><div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap">';
+    if (['greenhouse','lever','ashby'].includes(j.site)) {
+      h += '<button class="btn alt" onclick="prepareJob(\'' + j.id + '\')">Scan &amp; prepare all</button>';
+      const pending = S.cards.filter(cd => cd.status === 'open' && cd.job_id === j.id && elig.includes(cd.client_id));
+      if (pending.length) h += '<button class="btn" disabled>Apply for all eligible (' + pending.length + ' answer' + (pending.length > 1 ? 's' : '') + ' pending)</button>';
+      else h += '<button class="btn" onclick="applyAll(\'' + j.id + '\')">Apply for all eligible (1-2 at a time)</button>';
+    } else {
+      h += '<button class="btn alt" disabled>Human apply - agent cannot do this site</button>';
+    }
+    h += '<button class="btn alt" onclick="tailorAll(\'' + j.id + '\')">Tailor resumes (all eligible)</button></div>';
+    h += '<div id="tailor-' + j.id + '" class="muted" style="margin-top:8px"></div></div>';
+  }
+  }
+  document.getElementById('t-jobs').innerHTML = h;
+}
+
+function renderCards() {
+  let h = '<p class="muted">Questions the agent could not answer from the person\'s profile. That person\'s application waits; everyone else continues. Answers are saved to the profile and never asked again.</p>';
+  const open = S.cards.filter(c => c.status === 'open' && (persona() === 'staff' || c.client_id === persona()));
+  open.sort((a, b) => cname(a.client_id).localeCompare(cname(b.client_id)) || a.question.localeCompare(b.question));
+  if (!open.length) h += '<p class="muted">No open cards.</p>';
+  for (const c of open) {
+    h += '<div class="qcard"><div class="q">' + esc(c.question) + '</div><div class="meta">' + esc(cname(c.client_id)) + (c.job_id ? ' · ' + esc(jname(c.job_id)) : '') + ' · ' + esc(c.ts) + '</div>';
+    h += '<div class="chatrow"><input type="text" id="ans-' + c.id + '" placeholder="type the answer once - it is saved to this person\'s profile and reused"><button class="btn" onclick="answerCard(\'' + c.id + '\')">Save to profile</button></div></div>';
+  }
+  const done = S.cards.filter(c => c.status === 'answered');
+  if (done.length) {
+    h += '<h3>Answered</h3>';
+    for (const c of done) h += '<div class="card ready"><span class="eyebrow">saved to profile</span><b>' + esc(c.question) + '</b>: ' + esc(c.answer) + ' <span class="src">saved to ' + esc(cname(c.client_id)) + '\'s profile</span></div>';
+  }
+  document.getElementById('t-cards').innerHTML = h;
+}
+
+function renderProfiles() {
+  let h = '';
+  const shown = S.clients.filter(c => persona() === 'staff' || c.id === persona());
+  h += '<div style="margin-bottom:10px"><span class="muted">Jump to: </span>' + shown.map(c => '<a class="tag ' + (c.sample ? 'sample' : 'real') + '" href="#prof-' + c.id + '" style="margin-right:6px">' + esc(c.name) + (c.sample ? ' (SAMPLE)' : ' (real)') + '</a>').join('') + '</div>';
+  for (const c of shown) {
+    h += '<h3 id="prof-' + c.id + '">' + esc(c.name) + (c.sample ? ' <span class="tag sample">SAMPLE person</span>' : ' <span class="tag real">real record</span>') + '</h3>';
+    h += '<div class="gmailbox"><b>Gmail for verification codes:</b> ';
+    if (c.id === 'c1') h += '<span class="tag real">read tonight via his existing assistant Gmail connection (outside this demo app, with his consent)</span>';
+    else h += '<span class="tag demo">not connected</span> <button class="btn sm alt" onclick="gmailStub()">Connect Gmail</button>';
+    h += '</div>';
+    const rf = (S.resume_files || {})[c.id];
+    h += '<div class="gmailbox"><b>Resume:</b> ';
+    if (rf) h += '<span class="tag ' + (c.sample ? 'sample' : 'real') + '">' + (c.sample ? 'SAMPLE resume - full format, clearly marked demo data' : 'his real master resume (from Drive)') + '</span> <a href="resumes/' + c.id + '.pdf" target="_blank">open PDF</a> <span class="muted">(' + Math.round(rf.size / 1024) + ' KB)</span>';
+    else h += '<span class="tag bad">no resume on file</span>';
+    h += ' <button class="btn sm alt" onclick="document.getElementById(\'up-' + c.id + '\').click()">Upload new PDF</button>';
+    h += '<input type="file" id="up-' + c.id + '" accept="application/pdf" style="display:none" onchange="uploadResume(\'' + c.id + '\', this)">';
+    if (rf) h += '<div style="margin-top:8px"><img src="shots/resume-' + c.id + '-1.png" style="max-width:430px;width:100%;border:1px solid #e5e1da;border-radius:6px" onerror="this.style.display=\'none\'"></div>';
+    h += '<div class="muted" style="margin-top:4px">This is the file the agent attaches at apply time and the base the tailor step works from. Uploading a new version sends any approved tailored resume back to review.</div>';
+    h += '</div>';
+    h += '<table><tr><th>Field</th><th>Value</th><th>Source</th></tr>';
+    for (const [k, f] of Object.entries(c.profile)) {
+      h += '<tr><td>' + esc(k.replace(/_/g, ' ')) + '</td><td>' + esc(f.v) + '</td><td class="src">' + esc(f.src) + '</td></tr>';
+    }
+    h += '</table>';
+  }
+  document.getElementById('t-profiles').innerHTML = h;
+}
+
+async function uploadResume(cid, input) {
+  const f = input.files && input.files[0];
+  if (!f) return;
+  const buf = await f.arrayBuffer();
+  const r = await fetch('api/resume/upload?client_id=' + cid, {method: 'POST', headers: {'Content-Type': 'application/pdf'}, body: buf});
+  const d = await r.json();
+  if (!d.ok) alert(d.err || 'upload failed');
+  await refresh();
+}
+function gmailStub() { document.getElementById('gmailmodal').classList.remove('hidden'); }
+async function applyJobFor(jid, cid) {
+  await fetch('api/apply', {method: 'POST', headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({job_id: jid, client_ids: [cid]})});
+  tab('board');
+  pollUntilIdle();
+}
+function runsBusy() { return Object.values(S.runs || {}).some(r => r.status === 'running'); }
+async function applyAll(jid) {
+  const elig = (S.elig[jid] || []).filter(cid => (S.applications[jid + ':' + cid] || {}).state !== 'done');
+  if (!elig.length) { alert('Everyone eligible is already done'); return; }
+  tab('board');
+  for (let i = 0; i < elig.length; i += 2) {
+    await fetch('api/apply', {method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({job_id: jid, client_ids: elig.slice(i, i + 2)})});
+    await new Promise(res => {
+      const t = setInterval(async () => {
+        await refresh();
+        if (!runsBusy()) { clearInterval(t); res(); }
+      }, 2500);
+    });
+  }
+  refresh();
+}
+async function applyJob(jid) {
+  const elig = S.elig[jid] || [];
+  const who = persona() === 'staff' ? elig : elig.filter(x => x === persona());
+  if (!who.length) { alert('No eligible people for this job'); return; }
+  await fetch('api/apply', {method: 'POST', headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({job_id: jid, client_ids: who.slice(0, 2)})});
+  tab('board');
+  pollUntilIdle();
+}
+function pollUntilIdle() {
+  const t = setInterval(async () => {
+    await refresh();
+    const running = Object.values(S.runs || {}).some(r => r.status === 'running');
+    if (!running) clearInterval(t);
+  }, 2500);
+}
+async function review(id, ok) {
+  await fetch('api/review', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({review_id: id, approve: ok})});
+  refresh();
+}
+async function answerCard(id) {
+  const v = document.getElementById('ans-' + id).value.trim();
+  if (!v) return;
+  await fetch('api/card/answer', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({card_id: id, answer: v})});
+  refresh();
+}
+async function tailor(jid) {
+  const el = document.getElementById('tailor-' + jid);
+  el.textContent = 'tailoring from confirmed facts only...';
+  const r = await (await fetch('api/tailor', {method: 'POST', headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({job_id: jid, client_id: 'c1'})})).json();
+  el.innerHTML = r.summary ? ('<b>Tailored summary:</b> ' + esc(r.summary) + '<br><span class="src">facts used: ' + esc((r.facts_used || []).join(', ')) + '</span>') : ('failed: ' + esc(r.err || ''));
+}
+async function sendChat() {
+  const inp = document.getElementById('chatmsg');
+  const msg = inp.value.trim();
+  const cid = persona() === 'staff' ? 'c2' : persona();
+  if (msg) { chatHist.push({me: msg}); addBub('me', msg); inp.value = ''; }
+  const r = await (await fetch('api/intake', {method: 'POST', headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({client_id: cid, message: msg, history: chatHist})})).json();
+  chatHist.push({bot: r.message});
+  addBub('bot', r.message + (r.extracted && r.extracted.length ? '\n\n(saved to profile: ' + r.extracted.join(', ') + ')' : ''));
+  if (r.done) addBub('bot', 'Profile complete for the core fields. Anything on this list is never asked again on a form.');
+  refresh();
+}
+function addBub(who, text) {
+  const d = document.createElement('div');
+  d.className = 'bub ' + (who === 'me' ? 'me' : 'bot');
+  d.textContent = text;
+  document.getElementById('chat').appendChild(d);
+  document.getElementById('chat').scrollTop = 1e9;
+}
+refresh();
+let lastPref = {};
+async function fieldEdit(jid, cid, i) {
+  const d = lastPref[jid + ':' + cid];
+  if (!d || !d.fields[i]) return;
+  const f = d.fields[i];
+  const v = prompt('Edit answer for "' + f.label + '" (saved to this person\'s profile, reused everywhere):', f.value || '');
+  if (v === null || !v.trim()) return;
+  await fetch('api/field/edit', {method: 'POST', headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({job_id: jid, client_id: cid, label: f.label, value: v.trim()})});
+  await refresh();
+  await toggleDetails(jid, cid, true);
+}
+async function scrapeJobs() {
+  const el = document.getElementById('scrapeurls');
+  const out = document.getElementById('scrapeout');
+  const urls = el.value.split(/[\n,]+/).map(x => x.trim()).filter(Boolean);
+  if (!urls.length) return;
+  out.textContent = 'Scraping ' + urls.length + ' live posting' + (urls.length > 1 ? 's' : '') + '... takes 15-40s each.';
+  const r = await (await fetch('api/jobs/scrape', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({urls: urls})})).json();
+  out.innerHTML = (r.results || []).map(x => x.err
+    ? '<div>FAILED ' + esc(x.url) + ' - ' + esc(x.err) + '</div>'
+    : '<div>ADDED ' + esc(x.company) + ' - ' + esc(x.role) + ' (' + esc(x.apply === 'agent' ? 'agent apply' : 'HUMAN APPLY') + ')</div>').join('');
+  el.value = '';
+  await refresh();
+}
+async function toggleDetails(jid, cid, forceRefresh) {
+  const el = document.getElementById('pref-' + jid + '-' + cid);
+  if (!el) return;
+  if (el.dataset.open === '1' && !forceRefresh) { el.dataset.open = '0'; el.innerHTML = ''; return; }
+  el.dataset.open = '1';
+  el.innerHTML = '<div class="muted" style="padding:8px">Scanning the live application page for this person (read-only: nothing is typed, uploaded or sent). Takes about 15-30 seconds...</div>';
+  const d = await (await fetch('api/preflight', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({job_id: jid, client_id: cid, refresh: !!forceRefresh})})).json();
+  renderPreflight(el, jid, cid, d);
+}
+async function reopenDetails(jid, cid) {
+  const el = document.getElementById('pref-' + jid + '-' + cid);
+  if (!el) return;
+  el.dataset.open = '1';
+  const d = await (await fetch('api/preflight', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({job_id: jid, client_id: cid})})).json();
+  renderPreflight(el, jid, cid, d);
+}
+function renderPreflight(el, jid, cid, d) {
+  if (d.err && !d.fields.length) { el.innerHTML = '<div class="prefbox"><div class="muted">Could not scan the live page: ' + esc(d.err) + '</div>' + resumeBlock(jid, cid) + '</div>'; return; }
+  if (d.needs_signin) { el.innerHTML = '<div class="prefbox">' + signinBlock(jid) + resumeBlock(jid, cid) + '</div>'; return; }
+  const ck = d.counts || {};
+  let h = '<div class="prefbox">';
+  h += '<div class="muted">Live scan of the real application page at ' + esc(d.ts || '') + ' (read-only). ';
+  if (d.captcha) h += '<b>Captcha present on the page - on a real run the agent stops here.</b> ';
+  h += '<a href="javascript:void(0)" onclick="toggleDetails(\'' + jid + '\',\'' + cid + '\',true)">rescan</a></div>';
+  h += '<div class="chips" style="margin-top:6px"><span class="chip ok">' + (ck.ready || 0) + ' ready</span><span class="chip bad">' + (ck.missing || 0) + ' missing</span><span class="chip warn">' + (ck.card || 0) + ' answer cards</span>';
+  if (ck.declaration) h += '<span class="chip">' + ck.declaration + ' declaration' + (ck.declaration > 1 ? 's' : '') + ' (consultant only)</span>';
+  if (ck.optional) h += '<span class="chip">' + ck.optional + ' optional</span>';
+  h += '</div>';
+  lastPref[jid + ':' + cid] = d;
+  h += '<table class="preftable"><tr><th>Field on the form</th><th>Value the agent will use</th><th>Source</th><th>Status</th><th></th></tr>';
+  const stmap = {ready: ['ready', 'ok'], missing: ['missing', 'bad'], card: ['answer card', 'warn'], declaration: ['consultant', ''], optional: ['optional', '']};
+  d.fields.forEach((f, i) => {
+    const st = stmap[f.status] || [f.status, ''];
+    const editable = !['resume', 'file'].includes(f.kind) && !['declaration'].includes(f.status);
+    h += '<tr><td>' + esc(f.label) + (f.required ? ' *' : '') + '</td><td>' + esc(f.value || '-') + '</td><td class="muted">' + esc(f.src || '') + '</td><td><span class="tag ' + st[1] + '">' + st[0] + '</span></td><td>' + (editable ? '<a href="javascript:void(0)" onclick="fieldEdit(\'' + jid + '\',\'' + cid + '\',' + i + ')">edit</a>' : '') + '</td></tr>';
+  });
+  h += '</table>';
+  h += '<div class="muted">Preview before apply - edit any answer here; the edit is saved to the person\'s profile and reused on every form.</div>';
+  if (d.shot) h += '<div class="muted" style="margin-top:10px">Preview - the live application page as scanned:</div><img class="prefshot" src="shots/' + esc(d.shot) + '">';
+  h += resumeBlock(jid, cid);
+  h += '</div>';
+  el.innerHTML = h;
+}
+function resumeVariant(jid, cid, r, mode) {
+  const label = mode === 'strong' ? 'STRONG - bullets reworded in the JD\'s own terminology' : 'LIGHT - reorder, keywords, summary';
+  let h = '<div style="border-top:1px dashed #d8d2c6;margin-top:8px;padding-top:6px"><span class="tag demo">' + label + '</span> ';
+  h += '<div class="muted">Tailored ' + esc(r.ts || '') + ' - a JD-matched rewrite of this person\'s resume as a real PDF, same format as their base. The person reviews every change before it is used.</div>';
+  h += '<div style="margin:6px 0">';
+  if (r.pdf) h += '<a class="btn alt sm" href="resumes/' + esc(r.pdf) + '" target="_blank" style="text-decoration:none">Open tailored PDF</a> ';
+  h += '<a class="btn alt sm" href="resumes/' + esc(cid) + '.pdf" target="_blank" style="text-decoration:none">Open base resume</a></div>';
+  if (r.shot) h += '<div style="margin:6px 0"><img src="shots/' + esc(r.shot) + '" style="max-width:430px;width:100%;border:1px solid #e5e1da;border-radius:6px" onerror="this.style.display=\'none\'"></div>';
+  const ch = r.changes || [];
+  if (ch.length) {
+    h += '<div class="muted" style="margin-top:6px"><b>What changed (' + ch.length + ')</b> - before / after, with the JD reason for each:</div>';
+    for (const c of ch) {
+      h += '<div class="qcard" style="margin-top:6px"><div class="meta"><b>' + esc(c.where || '') + '</b></div>' +
+           '<div style="color:#8a3038;text-decoration:line-through;font-size:13px;margin:3px 0">' + esc(c.before || '') + '</div>' +
+           '<div style="color:#1e6b3a;font-size:13px;margin:3px 0">' + esc(c.after || '') + '</div>' +
+           '<div class="meta">why: ' + esc(c.why || '') + '</div></div>';
+    }
+  }
+  h += '<div class="meta" style="margin-top:6px">Keywords targeted: ' + esc((r.keywords_used || []).join(', ')) + '. Rule: only facts already in this person\'s resume - reframed and reordered, never invented. Numbers, titles, employers and dates are unchanged.</div>';
+  const canReview = (persona() === 'staff' || persona() === cid);
+  if (r.status === 'pending') {
+    h += '<span class="tag warn">waiting for review - the agent keeps the base resume until approved</span> ';
+    if (canReview) h += '<button class="btn sm" onclick="resumeReview(\'' + jid + '\',\'' + cid + '\',true,\'' + mode + '\')">Approve this version</button> <button class="btn alt sm" onclick="resumeReview(\'' + jid + '\',\'' + cid + '\',false,\'' + mode + '\')">Reject</button>';
+  } else {
+    h += '<span class="tag ' + (r.status === 'approved' ? 'ok' : 'bad') + '">' + esc(r.status) + (r.status === 'approved' ? ' - this PDF is attached at apply time' : '') + '</span>';
+  }
+  return h + '</div>';
+}
+function resumeBlock(jid, cid) {
+  const rl = (S.resumes || {})[jid + ':' + cid];
+  const rs = (S.resumes || {})[jid + ':' + cid + ':strong'];
+  let h = '<div class="resumeblock"><b>Resume for this job</b> ';
+  if (!rl && !rs) {
+    h += '<div class="muted">No tailored resume yet - the agent would attach the base resume. Tailoring rewrites this person\'s resume against the job description as a PDF in the same format, using only their real facts, with a before/after diff for review. Two strengths: LIGHT (reorder, keywords, summary) and STRONG (bullets also reworded in the JD\'s own terms).</div>';
+    h += '<button class="btn alt sm" onclick="tailorFor(\'' + jid + '\',\'' + cid + '\',\'light\')">Tailor resume (light)</button> <button class="btn alt sm" onclick="tailorFor(\'' + jid + '\',\'' + cid + '\',\'strong\')">Tailor resume (strong)</button>';
+  } else {
+    if (rl) h += resumeVariant(jid, cid, rl, 'light');
+    if (rs) h += resumeVariant(jid, cid, rs, 'strong');
+    if (!rl) h += '<div style="margin-top:6px"><button class="btn alt sm" onclick="tailorFor(\'' + jid + '\',\'' + cid + '\',\'light\')">Also make the light version</button></div>';
+    if (!rs) h += '<div style="margin-top:6px"><button class="btn alt sm" onclick="tailorFor(\'' + jid + '\',\'' + cid + '\',\'strong\')">Also make the strong version</button></div>';
+  }
+  return h + '</div>';
+}
+async function tailorAll(jid) {
+  const btn = event && event.target;
+  if (btn) { btn.disabled = true; btn.textContent = 'Tailoring for every eligible person...'; }
+  await fetch('api/tailor_all', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({job_id: jid})});
+  await refresh();
+}
+async function tailorFor(jid, cid, mode) {
+  await fetch('api/tailor', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({job_id: jid, client_id: cid, mode: mode || 'light'})});
+  await refresh();
+  await reopenDetails(jid, cid);
+}
+async function resumeReview(jid, cid, ok, mode) {
+  await fetch('api/resume/review', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({job_id: jid, client_id: cid, approve: ok, mode: mode || 'light'})});
+  await refresh();
+  await reopenDetails(jid, cid);
+}
+function signinBlock(jid) {
+  const job = S.jobs.find(x => x.id === jid);
+  const js = (S.jobscans || {})[jid] || {};
+  const platform = js.platform || (job && job.signin);
+  if (!platform && !js.needs_signin) return '';
+  const typical = js.typical || [];
+  let h = '<div class="prefbox" style="margin-top:8px;border-left:3px solid #5b6470"><b>Needs sign-in to scan</b>';
+  h += '<div class="muted">This platform (' + esc(platform || 'account-based') + ') shows the application form only after the person signs in with their own account. The agent scans the real required fields only after the person consents and connects their account - the password goes through Instinct\'s vault link, never this board and never chat.</div>';
+  if (typical.length) h += '<div class="muted" style="margin-top:6px">Typical fields for ' + esc(platform) + ' - <b>unverified until sign-in</b>:</div><div class="chips">' + typical.map(t => '<span class="chip">' + esc(t) + '</span>').join('') + '</div>';
+  const conn = S.connects || {};
+  const reqd = Object.keys(conn).some(k => k.startsWith(jid + ':') && conn[k].status === 'requested');
+  if (reqd) h += '<div style="margin-top:6px"><span class="tag warn">connect requested - the person gets a vault link from Instinct; after connecting, rescan reads the real fields</span></div>';
+  else h += '<div style="margin-top:6px"><button class="btn alt sm" onclick="jobConnect(\'' + jid + '\')">Connect my account (via vault)</button></div>';
+  return h + '</div>';
+}
+async function jobConnect(jid) {
+  const cid = persona() === 'staff' ? (((S.elig || {})[jid] || [])[0] || 'c1') : persona();
+  await fetch('api/jobconnect', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({job_id: jid, client_id: cid})});
+  await refresh();
+}
+async function prepareJob(jid) {
+  const btn = event && event.target;
+  if (btn) { btn.disabled = true; btn.textContent = 'Scanning job form once + checking everyone... (~20s)'; }
+  await fetch('api/jobprepare', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({job_id: jid})});
+  await refresh();
+}
+setInterval(() => { if (Object.values(S?.runs || {}).some(r => r.status === 'running')) refresh(); }, 2000);
+</script>
+</body></html>

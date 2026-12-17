@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<link rel="stylesheet" href="/assets/fonts.css">
+<style>
+*{box-sizing:border-box;margin:0}
+body{width:1200px;height:630px;font-family:"Inter",sans-serif;background:#0e2f1e;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.card{width:1200px;height:630px;background:#f2f4ee;display:flex;flex-direction:column;position:relative;overflow:hidden}
+.rib{background:#0e2f1e;color:#9fb8a8;font:600 11px "JetBrains Mono",monospace;letter-spacing:.14em;padding:9px 28px;text-transform:uppercase;display:flex;justify-content:space-between}
+.rib b{color:#fff}
+.main{flex:1;display:flex;padding:34px 40px 0}
+.left{flex:1;display:flex;flex-direction:column}
+.scope{position:absolute;top:64px;right:40px;font:700 12px "JetBrains Mono",monospace;letter-spacing:.16em;padding:6px 14px;color:#fff}
+.scope.real{background:#2e7d4f}
+.scope.sample{background:#b4771c}
+.kicker{font:600 12px "JetBrains Mono",monospace;letter-spacing:.22em;color:#14663f;text-transform:uppercase;display:flex;align-items:center;gap:10px}
+.kicker i{width:12px;height:12px;background:#1c7a4d;display:inline-block}
+h1{font:700 104px "Space Grotesk",sans-serif;letter-spacing:-.035em;color:#14201a;line-height:1;margin:14px 0 10px}
+.role{font:600 30px "Space Grotesk",sans-serif;letter-spacing:-.015em;color:#14201a;line-height:1.25;max-width:900px}
+.role .at{color:#5f636a;font-weight:500}
+.meta{font:500 15px "JetBrains Mono",monospace;color:#5f636a;margin-top:14px}
+.proofline{display:flex;align-items:center;gap:14px;margin-top:auto;margin-bottom:26px}
+.stamp{border:2.5px solid #2e7d4f;color:#2e7d4f;font:700 13px "JetBrains Mono",monospace;letter-spacing:.12em;padding:8px 16px;transform:rotate(-1.6deg);text-transform:uppercase;background:#fff}
+.purl{font:500 14px "JetBrains Mono",monospace;color:#14201a;background:#fff;border:1px solid #e0e0da;padding:9px 16px}
+.purl b{color:#14663f;font-weight:600}
+.foot{background:#0e2f1e;color:#9fb8a8;font:500 11px "JetBrains Mono",monospace;letter-spacing:.12em;padding:10px 28px;display:flex;justify-content:space-between;text-transform:uppercase}
+</style>
+</head>
+<body>
+<div class="card">
+<div class="rib"><span>Y-Axis Client Status &nbsp;/&nbsp; <b>{{SCOPE}} proof</b></span><span>Demo build</span></div>
+<div class="scope {{SCOPE_CLASS}}">{{SCOPE}}</div>
+<div class="main">
+  <div class="left">
+    <div class="kicker"><i></i>Application filed &middot; {{RECEIPT_NO}}</div>
+    <h1>Applied</h1>
+    <div class="role">{{ROLE}}<span class="at"> &nbsp;at&nbsp; </span>{{COMPANY}}</div>
+    <div class="meta">{{DATE}}{{META_EXTRA}}</div>
+    <div class="proofline">
+      <span class="stamp">Submitted &amp; captured</span>
+      <span class="purl">Proof: <b>{{PROOF_URL}}</b></span>
+    </div>
+  </div>
+</div>
+<div class="foot"><span>Y-Axis Client Status &middot; client status agent</span><span>{{FOOT}}</span></div>
+</div>
+</body>
+</html>

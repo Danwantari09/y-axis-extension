@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>JSS-2026-0004 · Work receipt · Job Search Studio</title>
+<link rel="stylesheet" href="/assets/fonts.css">
+<style>
+:root{--ink:#14201a;--ink2:#5f636a;--line:#e0e0da;--line2:#edece6;--accent:#1c7a4d;--accent-ink:#14663f;--ok:#2e7d4f;--ok-soft:#e9f3ec;--warn:#b4771c;--warn-soft:#faf1de;--paper:#f2f4ee;--mono:"JetBrains Mono",Consolas,monospace;--disp:"Space Grotesk","Inter",sans-serif;--body:"Inter","Segoe UI",sans-serif;}
+*{box-sizing:border-box}
+body{background:var(--paper);color:var(--ink);font-family:var(--body);font-size:14px;line-height:1.5;margin:0;padding:30px 16px;-webkit-print-color-adjust:exact;print-color-adjust:exact;}
+.sheet{max-width:840px;margin:0 auto;background:#fff;border:1px solid var(--line);box-shadow:0 1px 0 #e4e3dd,0 24px 44px -34px rgba(24,26,30,.4);}
+.rib{background:#0e2f1e;color:#9fb8a8;font:600 9.5px var(--mono);letter-spacing:.14em;padding:8px 20px;text-transform:uppercase;display:flex;justify-content:space-between;gap:12px;}
+.rib b{color:#fff;font-weight:600}
+.mast{display:flex;justify-content:space-between;align-items:flex-end;gap:20px;padding:26px 32px 20px;border-bottom:2px solid var(--ink);}
+.brand{display:flex;gap:10px;align-items:center;font:700 15px var(--disp);letter-spacing:-.01em}
+.brand i{width:12px;height:12px;background:var(--accent);display:inline-block}
+.brand small{display:block;font:500 10px var(--mono);color:var(--ink2);letter-spacing:.12em;text-transform:uppercase;margin-top:3px}
+.doct{text-align:right}
+.doct .k{font:600 10px var(--mono);letter-spacing:.2em;color:var(--accent-ink);text-transform:uppercase}
+.doct h1{font:700 32px var(--disp);letter-spacing:-.02em;margin:2px 0 4px}
+.rno{font:500 12px var(--mono);color:var(--ink2)}
+.statusrow{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:16px 32px;border-bottom:1px solid var(--line);background:#fdfdfc}
+.stamp{border:2px solid var(--ok);color:var(--ok);font:700 11.5px var(--mono);letter-spacing:.12em;padding:6px 13px;transform:rotate(-1.6deg);text-transform:uppercase;background:#fff}
+.tag{display:inline-block;font:600 10px var(--mono);letter-spacing:.08em;text-transform:uppercase;padding:3px 8px;border:1px solid var(--line);color:var(--ink2);background:#fff}
+.tag.ok{color:var(--ok);border-color:#cfe3d6;background:var(--ok-soft)}
+.tag.warn{color:var(--warn);border-color:#ecd9b3;background:var(--warn-soft)}
+.tag.acc{color:var(--accent-ink);border-color:#bfe0cd;background:#e3f1e9}
+section{padding:20px 32px;border-bottom:1px solid var(--line)}
+.kicker{font:600 10px var(--mono);letter-spacing:.18em;text-transform:uppercase;color:var(--accent-ink);margin:0 0 12px}
+dl.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px 30px;margin:0}
+dl.grid>div{border-bottom:1px dotted var(--line);padding-bottom:7px}
+dt{font:600 9.5px var(--mono);text-transform:uppercase;letter-spacing:.12em;color:var(--ink2)}
+dd{margin:3px 0 0;font-size:13.5px;font-weight:500;word-break:break-word}
+dd.mono,td.v{font-family:var(--mono);font-size:12px;font-weight:400}
+table{width:100%;border-collapse:collapse}
+th{font:600 9.5px var(--mono);text-transform:uppercase;letter-spacing:.12em;color:var(--ink2);text-align:left;border-bottom:1.5px solid var(--ink);padding:5px 10px 5px 0}
+td{border-bottom:1px solid var(--line2);padding:7px 10px 7px 0;vertical-align:top;font-size:13px}
+tr:last-child td{border-bottom:none}
+.bar{height:8px;background:var(--line2);border:1px solid var(--line);position:relative;margin:4px 0 10px}
+.bar i{position:absolute;left:0;top:0;bottom:0;background:var(--accent)}
+.chips span{display:inline-block;font:500 11px var(--mono);padding:3px 8px;margin:0 5px 5px 0;border:1px solid}
+.chips.ok span{color:var(--ok);border-color:#cfe3d6;background:var(--ok-soft)}
+.chips.warn span{color:var(--warn);border-color:#ecd9b3;background:var(--warn-soft)}
+.msg{border:1px solid var(--line);border-left:3px solid var(--accent);background:#fffdfb;padding:14px 16px;font-size:13.5px;white-space:pre-wrap}
+.shot{border:1px solid var(--line);background:#fff}
+.shot img{width:100%;display:block}
+.shot .cap{font:500 10px var(--mono);color:var(--ink2);padding:6px 10px;border-top:1px solid var(--line);letter-spacing:.06em}
+.note{font-size:12px;color:var(--ink2);margin:8px 0 0}
+.hash{font:10.5px var(--mono);color:var(--ink2);word-break:break-all;background:#fafaf7;border:1px solid var(--line2);padding:8px 10px;margin-top:8px}
+.foot{background:#0e2f1e;color:#9fb8a8;font:500 10px var(--mono);letter-spacing:.1em;padding:10px 20px;display:flex;justify-content:space-between;gap:12px;text-transform:uppercase}
+.btnrow{margin-top:12px}
+.btn{display:inline-block;font:600 12px var(--body);padding:9px 16px;border:1px solid var(--accent-ink);background:var(--accent);color:#fff;cursor:pointer}
+.btn.ghost{background:#fff;color:var(--accent-ink)}
+@media print{
+ body{background:#fff;padding:0}
+ .sheet{box-shadow:none;border:none;max-width:none}
+ .noprint{display:none}
+ section{padding:14px 24px}
+ .mast,.statusrow{padding-left:24px;padding-right:24px}
+ tr,.shot,dl.grid>div{break-inside:avoid}
+ @page{size:A4;margin:9mm}
+}
+</style>
+</head>
+<body>
+<div class="sheet">
+<div class="rib"><span>Concept project &nbsp;/&nbsp; <b>SAMPLE proof</b></span><span>Not a Y-Axis product</span></div>
+<div class="mast">
+  <div class="brand"><i></i><div>Job Search Studio<small>Client status agent</small></div></div>
+  <div class="doct"><div class="k">Work receipt</div><h1>JSS-2026-0004</h1><div class="rno">Issued 06 Dec 2026, 13:31</div></div>
+</div>
+<div class="statusrow">
+  <span class="stamp">Submitted &amp; captured</span>
+  <span class="tag warn">SAMPLE</span>
+  <span class="tag warn">Template mode &middot; no API key</span>
+  <span class="tag">Captured by hand</span>
+</div>
+<section>
+<p class="kicker">The application</p>
+<dl class="grid">
+  <div><dt>Client</dt><dd>Meera (sample)</dd></div>
+  <div><dt>Submitted</dt><dd class="mono">06 Dec 2026, 13:31</dd></div>
+  <div><dt>Role</dt><dd>Mechanical Design Engineer</dd></div>
+  <div><dt>Company</dt><dd>Northwind Machines (Demo)</dd></div>
+  <div><dt>Portal</dt><dd class="mono">localhost:8000</dd></div>
+  <div><dt>Page</dt><dd class="mono">http://localhost:8000/testpages/noconfirm.html</dd></div>
+  <div><dt>Resume file sent</dt><dd class="mono">not recorded</dd></div>
+  <div><dt>Capture id</dt><dd class="mono">cap-1796544107645</dd></div>
+<div><dt>Job id</dt><dd class="mono">NW-2041</dd></div>
+</dl>
+</section>
+<section>
+<p class="kicker">What was submitted · 4 answers</p>
+<table>
+<tr><th style="width:36%;">Form field</th><th>Value sent</th></tr>
+<tr><td>Full name</td><td class="v">Meera Sample</td></tr><tr><td>Email</td><td class="v">meera.sample@example.com</td></tr><tr><td>Phone</td><td class="v">+91 90000 10002</td></tr><tr><td>Current location</td><td class="v">Pune</td></tr>
+</table>
+</section>
+<section>
+<p class="kicker">Resume versus the job description</p>
+<div class="bar"><i style="width:11%"></i></div><p style="margin:0 0 8px;font-size:13px;">The captured job page held 9 checkable terms. The resume sent covers <b>1 (11%)</b>.</p><div class="chips ok"><span>requirements</span></div><p class="kicker" style="margin:10px 0 6px;">Asked for, not shown in the resume</p><div class="chips warn"><span>solidworks</span><span>fea</span><span>gd&amp;t</span><span>cad</span><span>lean</span><span>six sigma</span><span>sap</span><span>project management</span></div><p class="note">Plain keyword rule, not a judgement of the person. A missing keyword may be missing wording; only the client can say.</p>
+</section>
+<section>
+<p class="kicker">Message drafted for the client (template mode: plain rules, no API key yet; the LLM path is built and waits for the Gemini key)</p>
+<div class="msg">Hi Meera, proof of your application: submitted on 06 Dec 2026, 13:31 at localhost:8000 (Apply - Contoso Test). Job description terms found: 9. In the resume: 1 (11%). We keep the confirmation on file. The job asked for things not shown in your resume: solidworks, fea, gd&amp;t, cad, lean, six sigma, sap, project management. Tell us if you have real experience in any of them.</div>
+<div class="btnrow noprint"><button class="btn" id="approve">Approve and queue to client chat</button> <button class="btn ghost" onclick="window.print()">Print / save PDF</button></div>
+<p class="note">Approve only queues the message into the client chat on this computer. Nothing is sent anywhere.</p>
+</section>
+<section>
+<p class="kicker">Evidence</p>
+
+<div class="shot"><img src="confirmation.png" alt="Confirmation screenshot"><div class="cap">Saved by the Chrome extension at the moment of capture &middot; stored with this receipt</div></div>
+<p class="note">confirmation page only</p>
+<div class="hash">Record integrity (SHA-256 of the stored capture): e1fff6d55ba016381617d5285b0ce907fe7887c03983686979044367f8cf8b67</div>
+</section>
+<div class="foot"><span>Job Search Studio · concept build</span><span>JSS-2026-0004 � cap-1796544107645</span></div>
+</div>
+<script>
+(function(){
+  var b=document.getElementById("approve");
+  if(b)b.addEventListener("click",function(){
+    var box=JSON.parse(localStorage.getItem("jss_outbox")||"[]");
+    box.push({clientId:"c2",kind:"receipt",receiptNo:"JSS-2026-0004",text:document.querySelector(".msg").innerText.trim(),when:"06 Dec 2026, 13:31"});
+    localStorage.setItem("jss_outbox",JSON.stringify(box));
+    b.textContent="Queued to client chat";b.disabled=true;
+  });
+})();
+</script>
+</body>
+</html>
