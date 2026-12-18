@@ -1,4 +1,4 @@
-const DEFAULT_API = "http://localhost:8000";   // the downloaded zip from a hosted server has its own address here
+const DEFAULT_API = "https://yaxis-status.onrender.com";   // the downloaded zip from a hosted server has its own address here
 /* Hosts where a company does not allow automatic capture. Auto capture is skipped there and the consultant is asked
    to capture the confirmation by hand. The list is EMPTY: no site is known to block capture, so that path does not
    fire anywhere today. Add a host here when one is found, rather than leaving a stand-in in a shipped build. */
@@ -100,6 +100,11 @@ async function clientInfo() {
    client profiles. A confident match wins by itself; a weak or tied match is never
    filed silently - the pill and popup ask for a one-click confirm. ---- */
 var identCache = { t: 0, data: null };
+/* identLastOk: did the most recent load of the list succeed? An empty {} from a 401/502/outage is NOT a client list,
+   and a pick must never be judged stale against it. identGood: the last list that did load, kept in session storage
+   too so a restarted worker still has it. */
+var identLastOk = false, identGood = null;
+const IDENT_FAST_MS = 3000;
 async function identities() {
   if (Date.now() - identCache.t < 60000 && identCache.data) return identCache.data;
   /* two attempts: the first request after the server has been asleep is the slow one */
@@ -108,16 +113,38 @@ async function identities() {
     try {
       const r = await api("/api/ext/clients");
       if (!r.ok) throw new Error("server " + r.status);
-      identCache = { t: Date.now(), data: await r.json() };
+      const data = await r.json();
+      if (!data || typeof data !== "object") throw new Error("the client list was not a list");
+      identCache = { t: Date.now(), data: data };
+      identLastOk = true;
+      identGood = { t: identCache.t, data: data };
+      try { await S.set({ identLast: identGood }); } catch (e) {}
       return identCache.data;
     } catch (e) {
       lastErr = e;
       if (attempt === 0) await new Promise((res) => setTimeout(res, 2500));
     }
   }
+  identLastOk = false;
   await elog("warn", "client identities not loaded", String((lastErr && lastErr.message) || lastErr));
   if (!identCache.data) identCache = { t: Date.now(), data: {} };
   return identCache.data;
+}
+/* The capture path cannot wait on the client list: in an outage identities() retries with 60 s timeouts, and the
+   screenshot taken after that shows a later page. Use the last list that loaded (memory, then session storage);
+   with nothing known, wait at most IDENT_FAST_MS. A stale list here is never used to clear a pick. */
+async function identitiesFast() {
+  const kick = () => { if (Date.now() - identCache.t >= 60000) identities().catch(() => {}); };
+  if (identGood && identGood.data) { kick(); return identGood.data; }
+  try {
+    const o = await S.get("identLast");
+    if (o && o.identLast && o.identLast.data) { identGood = o.identLast; kick(); return identGood.data; }
+  } catch (e) {}
+  let timer = null;
+  const got = await Promise.race([identities().catch(() => null),
+    new Promise((res) => { timer = setTimeout(() => res(null), IDENT_FAST_MS); })]);
+  clearTimeout(timer);
+  return got || {};
 }
 /* identity signals per tab: a later snapshot with nothing in it (a closed modal, a search box) must not
    erase the name/email already read from the form */
@@ -139,6 +166,44 @@ async function setSig(tid, sg) {
 }
 function digits(s) { return String(s || "").replace(/\D/g, ""); }
 function nameTokens(n) { return String(n || "").toLowerCase().replace(/\(sample\)/g, "").split(/[^a-z]+/).filter((w) => w.length >= 3); }
+/* Does the signed-in job-site account plausibly belong to this client? Seven applications went out from the wrong
+   LinkedIn account (#21). Lenient on purpose - a false "no" holds back a real application - so initials count
+   ("D Sample" = "Danwantari Sample"), titles and credentials are ignored, and first/last may be swapped.
+   true = plausible, false = clearly someone else, null = nothing to compare (non-Latin script, empty). */
+const NAME_NOISE = /^(mr|mrs|ms|miss|dr|prof|er|ca|cs|mba|phd|pmp|cfa|jr|sr|ii|iii)$/;
+function personTokens(n) {
+  let s = String(n || "");
+  try { s = s.normalize("NFD").replace(/[̀-ͯ]/g, ""); } catch (e) {}
+  s = s.toLowerCase().replace(/\(sample\)/g, " ").replace(/\([^)]*\)/g, " ").split(/[,|]/)[0];
+  return s.split(/[^a-z]+/).filter((w) => w && !NAME_NOISE.test(w));
+}
+function namesPlausiblyMatch(account, client) {
+  const A = personTokens(account), C = personTokens(client);
+  if (!A.length || !C.length) return null;
+  const compat = (x, y) => x === y || (x.length === 1 && y[0] === x) || (y.length === 1 && x[0] === y);
+  const lastOk = (A.length < 2 || C.length < 2) || compat(A[A.length - 1], C[C.length - 1]);
+  if (compat(A[0], C[0]) && lastOk) return true;
+  if (A.length >= 2 && C.length >= 2 && compat(A[0], C[C.length - 1]) && compat(A[A.length - 1], C[0])) return true;
+  return false;
+}
+function accountNameOf(meta) {
+  meta = meta || {};
+  return String(meta.accountName || String(meta.account || "").replace(/^(linkedin|naukri) account:\s*/i, "") || "").trim();
+}
+function escHtml(s) { return String(s || "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])); }
+/* LinkedIn only: whose account is the application going out from, against the client it will be filed under */
+function linkedinAccountCheck(url, meta, clientName) {
+  let host = "";
+  try { host = new URL(url).hostname; } catch (e) {}
+  if (!/(^|\.)linkedin\.com$/i.test(host)) return { applies: false };
+  const acc = accountNameOf(meta);
+  if (!acc) return { applies: true, notRead: true };
+  if (!clientName) return { applies: true, account: acc, clientUnknown: true };
+  const m = namesPlausiblyMatch(acc, clientName);
+  if (m === false) return { applies: true, account: acc, client: clientName, mismatch: true,
+    text: "Signed in to LinkedIn as " + escHtml(acc) + ", but the client picked is " + escHtml(clientName) + " — nothing was filed. Switch to " + escHtml(clientName) + "'s LinkedIn account or pick the right client." };
+  return { applies: true, account: acc, client: clientName, match: m === true };
+}
 function matchClient(signals, profs) {
   signals = signals || {};
   const emails = (signals.emails || []).map((e) => String(e).toLowerCase().trim());
@@ -175,21 +240,41 @@ function matchClient(signals, profs) {
   if (top.score >= 4 && (!second || top.score - second.score >= 2)) return { status: "auto", clientId: top.id, name: top.name, why: top.why, candidates: cands, all };
   return { status: "unsure", candidates: cands, all };
 }
-async function attribution(tabId, signals) {
+async function attribution(tabId, signals, profsIn) {
   if (signals) await setSig(tabId, signals);
   const sig = signals || (await sget("sig:" + tabId, null));
-  const profs = await identities();
+  const profs = profsIn || await identities();
   const m = sig ? matchClient(sig, profs) : { status: "none", candidates: [] };
   return { match: m, manual: await lget("clientId", "") };
 }
-async function effectiveClient(tabId) {
+/* Is the pick really stale? Only when a fresh load of the client list SUCCEEDED, is non-empty, and lacks the id.
+   A server that is down, a 401/502 or a restarted worker gives {} - that says nothing about the pick, and wiping it
+   then filed the next application under nobody. In fast mode (the capture path) the list is never refetched, so
+   nothing is concluded: the pick stands. */
+async function pickNameOrStale(id, profs, fast) {
+  let nm = (profs[id] || {}).name || "";
+  if (nm || fast) return { name: nm, stale: false };
+  let fresh = {};
+  try { identCache = { t: 0, data: null }; fresh = (await identities()) || {}; } catch (e) { fresh = {}; }
+  nm = (fresh[id] || {}).name || "";
+  const stale = !nm && identLastOk && Object.keys(fresh).length > 0 && !fresh[id];
+  return { name: nm, stale: stale };
+}
+async function effectiveClient(tabId, opts) {
+  const fast = !!(opts && opts.fast);
   const ac = await acct();
   if (ac && !ac.consultant) return { id: ac.id, source: "signed-in", name: ac.name, candidates: [] };
-  const a = await attribution(tabId, null);
-  const profs = await identities();
+  const profs = fast ? await identitiesFast() : await identities();
+  const a = await attribution(tabId, null, profs);
   /* consultant: the client picked in the popup ("Working on client") wins, no matching. Matching is the fallback. */
-  if (ac && ac.consultant && a.manual && (!Object.keys(profs).length || profs[a.manual])) {
-    const pickName = (profs[a.manual] || {}).name || "the selected client";
+  if (ac && ac.consultant && a.manual) {
+    const pk = await pickNameOrStale(a.manual, profs, fast);
+    const pickName = pk.name;
+    if (pk.stale) {
+      await L.set({ clientId: "" });
+      await elog("warn", "the picked client is not on the client list", a.manual + " was cleared; pick the client again");
+      return { id: "", source: "stale-pick", name: "", consultant: true, staleId: a.manual, candidates: a.match.candidates };
+    }
     /* Consultants apply from the client's own job-site account, so the email/phone on the form are that
        client's. When the form names a different client by contact details and says nothing for the picked
        one, the form wins: the capture is filed under the client on the form, with a note that the pick
@@ -199,9 +284,9 @@ async function effectiveClient(tabId) {
     /* only a contact-detail match counts as evidence against the pick (email or phone = 5, a name or a
        resume file name alone = 1-4): a stray "referred by" name field must not interrupt every capture */
     if (a.match.status === "auto" && a.match.clientId !== a.manual && pickScore === 0 && topScore >= 5) {
-      await elog("warn", "form details overrode the picked client", (a.match.name || a.match.clientId) + " on the form, " + pickName + " picked");
+      await elog("warn", "form details overrode the picked client", (a.match.name || a.match.clientId) + " on the form, " + (pickName || a.manual) + " picked");
       return { id: a.match.clientId, source: "auto", name: a.match.name, consultant: true,
-               why: "the form's email/phone belong to " + (a.match.name || a.match.clientId) + " (" + pickName + " was picked)",
+               why: "the form's email/phone belong to " + (a.match.name || a.match.clientId) + " (" + (pickName || a.manual) + " was picked)",
                overrodePick: a.manual, candidates: a.match.candidates };
     }
     return { id: a.manual, source: "picked", name: pickName, consultant: true, candidates: a.match.candidates };
@@ -210,7 +295,21 @@ async function effectiveClient(tabId) {
     if (a.manual && a.manual !== a.match.clientId) await elog("warn", "auto-detect overrode the picked client", (profs[a.match.clientId] || {}).name + " won over the manual pick");
     return { id: a.match.clientId, source: "auto", name: a.match.name, why: a.match.why, candidates: a.match.candidates };
   }
-  if (a.manual) return { id: a.manual, source: "picked", name: (profs[a.manual] || {}).name || a.manual, candidates: a.match.candidates };
+  if (a.manual) {
+    /* The picked id has to become a person's name, and the name has to come from the server's own client list.
+       The list is cached for a minute, so it is refetched once before anything is concluded. If the id is still
+       not in it, the pick is stale - a client deleted since, or a pick made against another server - and filing
+       against it would put an application on a record that does not exist. Clear it and ask, rather than showing
+       the extension's own bookkeeping in the pill. Only a list that actually loaded can say "not on it". */
+    const pk2 = await pickNameOrStale(a.manual, profs, fast);
+    const nm = pk2.name;
+    if (pk2.stale) {
+      await L.set({ clientId: "" });
+      await elog("warn", "the picked client is not on the client list", a.manual + " was cleared; pick the client again");
+      return { id: "", source: "stale-pick", name: "", consultant: true, staleId: a.manual, candidates: a.match.candidates };
+    }
+    return { id: a.manual, source: "picked", name: nm, candidates: a.match.candidates };
+  }
   return { id: "", source: a.match.status === "unsure" ? "unsure" : "none", name: "", candidates: a.match.candidates };
 }
 function initialsOf(name, id) {
@@ -259,6 +358,39 @@ async function tokenRefused() {
   if (!ap.on) return false;
   const tail = String((await cfg()).token || "").slice(-8);
   return !tail || tail === String(ap.tok || "");
+}
+/* Renewing the extension's own sign-in, without a dashboard tab and without a password.
+   The server minted a long-lived refresh credential when the extension signed in; this trades it for a fresh
+   access token. It is not a session - it opens nothing by itself and the server stores only its hash - and it is
+   scoped to the one account, revocable from the staff page without touching that person's web session.
+   A refused refresh is refused once: the credential is dropped and the person is asked for a sign-in in words,
+   because retrying a dead credential is what turns an expired session into a loop. */
+async function refreshSignIn() {
+  const acct = (await lget("acct", null)) || {};
+  const ref = String(acct.refresh || "");
+  if (!ref) return false;
+  const c = await cfg();
+  if (!c.url) return false;
+  try {
+    const r = await api("/api/ext/refresh", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ refresh: ref }) });
+    const j = await r.json().catch(() => null);
+    if (!r.ok || !j || !j.token) {
+      const why = String((j && j.error) || ("the server answered " + r.status));
+      await elog("warn", "the extension's refresh credential was refused", why);
+      const a2 = Object.assign({}, acct); delete a2.refresh;
+      await L.set({ acct: a2 });
+      return false;
+    }
+    await L.set({ token: j.token, authProblem: { on: false },
+      acct: Object.assign({}, acct, { token: j.token, clientId: j.clientId || acct.clientId, name: j.name || acct.name }) });
+    identCache = { t: 0, data: null };
+    await elog("info", "extension renewed its own sign-in", "no dashboard tab was needed");
+    await updateBadge();
+    return true;
+  } catch (e) {
+    return false;
+  }
 }
 async function checkAuth(force) {
   const c = await cfg();
@@ -389,31 +521,93 @@ async function baseResumeFor() {
   }
 }
 
+/* The duplicate claim (item 3): an in-memory map in the worker, mirrored to session storage for a restarted worker.
+   Check-and-set happens in one synchronous step, so two messages racing through the worker cannot both claim. */
+const DUP_MS = 30000, DUP_TAB_MS = 15000;
+var dupMem = {}, dupLoaded = null;
+function dupLoad() {
+  if (!dupLoaded) dupLoaded = S.get("dupGuard").then((o) => {
+    const d = (o && o.dupGuard) || {};
+    Object.keys(d).forEach((k) => { if (!(k in dupMem) || dupMem[k] < d[k]) dupMem[k] = d[k]; });
+  }).catch(() => {});
+  return dupLoaded;
+}
+function postingKey(url, meta) {
+  meta = meta || {};
+  let host = "", path = "";
+  try { const x = new URL(url); host = x.hostname.replace(/^www\./i, "").toLowerCase(); path = x.pathname.replace(/\/+$/, "").toLowerCase(); }
+  catch (e) { path = String(url || "").split(/[?#]/)[0].toLowerCase(); }
+  const site = host.split(".").slice(-2).join(".");
+  const jid = String(meta.jobId || "").trim().toLowerCase();
+  if (jid) return "job:" + site + ":" + jid;
+  return "url:" + host + path + "|role:" + String(meta.jobTitle || "").replace(/\s+/g, " ").trim().toLowerCase();
+}
+function dupKeyOf(cid, url, meta) { return "cap:" + String(cid || "unassigned") + "|" + postingKey(url, meta); }
+function dupClaim(keys) {
+  const now = Date.now();
+  const win = (k) => (k.indexOf("tab:") === 0 ? DUP_TAB_MS : DUP_MS);
+  Object.keys(dupMem).forEach((k) => { if (now - dupMem[k] >= win(k)) delete dupMem[k]; });
+  if (keys.some((k) => dupMem[k] && now - dupMem[k] < win(k))) return null;
+  keys.forEach((k) => { dupMem[k] = now; });
+  S.set({ dupGuard: Object.assign({}, dupMem) }).catch(() => {});
+  return keys;
+}
+/* a capture that could not be sent is queued, never lost; its claim is let go so a later confirmation is not dropped */
+function dupRelease(keys) {
+  (keys || []).forEach((k) => { delete dupMem[k]; });
+  S.set({ dupGuard: Object.assign({}, dupMem) }).catch(() => {});
+}
+/* the browser's memory of a resume answer is per client and site (item 9). Old per-site keys are ignored: asking
+   again is safer than applying one client's answer to another client. */
+function resumeKeyFor(cid, host) { return "resumeChoice:" + String(cid || "") + "|" + String(host || ""); }
+/* Who does this token belong to? /api/ext/me answers clients and consultants; a staff token gets 401 there, so
+   /api/p/whoami (any role) is asked next. Anything unclear is refused rather than guessed. */
+async function tokenRole(baseUrl, token) {
+  const get = async (path) => {
+    const ctl = typeof AbortController === "function" ? new AbortController() : null;
+    const t = ctl ? setTimeout(() => { try { ctl.abort(); } catch (e) {} }, 20000) : null;
+    try {
+      const r = await fetch(baseUrl + path, { headers: { Authorization: "Bearer " + token }, cache: "no-store", signal: ctl ? ctl.signal : undefined });
+      const j = await r.json().catch(() => ({}));
+      return { status: r.status, ok: r.ok, j: j || {} };
+    } finally { if (t) clearTimeout(t); }
+  };
+  try {
+    const me = await get("/api/ext/me");
+    if (me.ok && me.j.consultant) return { ok: true, consultant: true, name: me.j.name || "" };
+    if (me.ok && me.j.clientId && me.j.clientId !== "unassigned") return { ok: true, consultant: false, clientId: String(me.j.clientId), name: me.j.name || "", resumeConsent: !!me.j.resumeConsent };
+    const w = await get("/api/p/whoami");
+    if (!w.ok) return { ok: false, error: "the server did not accept this sign-in (" + w.status + ")" };
+    const role = String(w.j.role || "").toLowerCase();
+    if (role === "staff" || role === "consultant" || role === "admin") return { ok: true, consultant: true, name: "" };
+    if (role === "client" && w.j.username) return { ok: true, consultant: false, clientId: String(w.j.username), name: "" };
+    return { ok: false, error: "the server did not say whose sign-in this is" };
+  } catch (e) { return { ok: false, error: "could not reach the server to check this sign-in" }; }
+}
 async function capture(tab, trigger, page, opts) {
   opts = opts || {};
   const tid = tab.id;
-  /* One row per application. A confirmation fires in every frame of the page and again on the site's
-     own re-render, so the same application was posted up to five times and the server could only mark
-     the extras as duplicates. The second one for the same tab and page inside 30 s is the same
-     application: drop it here, before it is written. */
-  if (trigger === "auto" && !opts.unconfirmed) {
-    const prev = await sget("lastCap:" + tid, null);
-    const here = String((page && page.url) || tab.url || "").split("?")[0];
-    const role = String((page && page.meta && page.meta.jobTitle) || "").trim();
-    /* the same page and the same role is the same application. Two different roles applied to from one
-       listing page in quick succession are two applications and must both be kept. */
-    if (prev && prev.url === here && (prev.role || "") === role && Date.now() - prev.at < 30000) {
-      rtrace(tid, "capture skipped", "same application already saved");
-      return;
-    }
-  }
+  page = page || {};
+  /* (the old per-tab "lastCap" check compared page.meta.jobTitle with the filed body.meta.jobTitle, which never
+     matched on Easy Apply, and was written only after the POST: replaced by the per-browser claim further down) */
   /* any real capture settles a pending submit: the "unconfirmed" fallback must not fire after it */
   if (!opts.unconfirmed) { const ps = await sget("snap:" + tid, null); if (ps && ps.intentAt) await S.set({ ["snap:" + tid]: Object.assign({}, ps, { intentAt: 0 }) }); }
   /* a hand capture (Alt+Shift+C, popup, blocked-site button) reads the form now: identify the client from it */
   if (page && page.signals) await setSig(tid, page.signals);
-  const eff = await effectiveClient(tid);
+  /* fast: the screenshot must not wait minutes on a client list from a server that is down (item 2) */
+  const eff = await effectiveClient(tid, { fast: true });
   const ci = { id: eff.id || "unassigned", name: eff.name, initials: initialsOf(eff.name, eff.id) };
   const cid = ci.id;
+  /* #21/#22: on LinkedIn, the account the application went out from has to be the client's. Checked before the
+     screenshot and before anything is filed; a clear mismatch files nothing and says so on the page. */
+  const lic = linkedinAccountCheck(page.url || tab.url, page.meta, (cid !== "unassigned" && eff.name) ? eff.name : "");
+  if (lic.mismatch) {
+    ui(tid, "account", lic.text);
+    await elog("error", "not filed: the LinkedIn account is not the client's", lic.account + " signed in, " + lic.client + " picked");
+    rtrace(tid, "capture refused", "LinkedIn account " + lic.account + " is not " + lic.client);
+    await note({ client: lic.client, time: new Date().toISOString(), title: page.title || tab.title, trigger: trigger, status: "not filed - LinkedIn account is " + lic.account });
+    return;
+  }
   const host = (() => { try { return new URL(tab.url).hostname; } catch (e) { return ""; } })();
   const blocked = (await lget("blockedHosts", DEFAULT_BLOCKED)).some((b) => host === b || host.endsWith("." + b));
   if (blocked && trigger === "auto") {
@@ -467,6 +661,26 @@ async function capture(tab, trigger, page, opts) {
   /* the job page's own reading of the ad wins over the confirmation page's */
   const sf = (jm.sf && Object.keys(jm.sf).length) ? jm.sf : (pm.sf && Object.keys(pm.sf).length ? pm.sf : null);
   if (sf) meta.sf = sf;
+  /* whose job-site account it went out from (#21): read on the page, checked above, kept on the record */
+  if (pm.account) meta.account = String(pm.account).slice(0, 120);
+  if (accountNameOf(pm)) meta.accountName = accountNameOf(pm).slice(0, 80);
+  if (lic.applies && lic.notRead) meta.accountNotRead = true;
+  if (lic.applies && lic.clientUnknown) meta.accountClientUnknown = true;
+  /* One row per application, per BROWSER (not per tab): a confirmation fires in every frame and again on a
+     re-render. Keyed on client + posting (job id, else the normalised address and role) - the same fields on both
+     sides - and claimed synchronously before the screenshot and the POST, so two frames cannot both pass. */
+  let claimed = null;
+  if (trigger === "auto" && !opts.reauthed) {
+    await dupLoad();
+    const keys = [dupKeyOf(cid, page.url || tab.url, meta)];
+    if (!opts.unconfirmed) keys.push("tab:" + tid);     /* the frame echo on this tab, 15 s */
+    claimed = dupClaim(keys);
+    if (!claimed) {
+      rtrace(tid, "capture skipped", "same application already being filed");
+      await elog("info", "confirmation echo ignored", "this application was filed a moment ago (another frame or a re-render)");
+      return;
+    }
+  }
   let shot = "", shotNote = "";
   /* captureVisibleTab shoots whatever is on screen. If the person switched tabs (or, for the
      unconfirmed fallback, the tab moved to another site), a screenshot would be proof of the
@@ -520,7 +734,15 @@ async function capture(tab, trigger, page, opts) {
       else shotStrategy = "the viewport: the confirmation element could not be framed (" + rg.rule + " rule)";
     } else if (rg) shotStrategy = "the viewport: no element on this page carried the confirmation wording (" + rg.rule + " rule)";
     else shotStrategy = "the viewport: no per-site rule applied";
+    /* an advert can still land after every wait: the picture is kept, and it says so, so nobody reads the ad as
+       part of the application */
+    try {
+      const av = await chrome.tabs.sendMessage(tab.id, { type: "advertOverlay" });
+      if (av && av.on) shotStrategy += " - an advert was on screen when this was taken";
+    } catch (e) { /* no content script: nothing to ask */ }
   }
+  /* read before the caption block, because the caption names the employer and role the record will carry: this
+     block used to sit below it, so every capture that had a picture threw here and lost the picture it just took */
   /* the evidence of the attempt, captured here because it cannot be reconstructed later: what the page asked
      for, what was filled, when the first field was touched and when submit happened. */
   let snapE = {};
@@ -529,6 +751,10 @@ async function capture(tab, trigger, page, opts) {
   const evFilled = evFields.filter((f) => String((f && f.value) || "").trim());
   const evMissing = evFields.filter((f) => !String((f && f.value) || "").trim())
     .map((f) => ({ label: String((f && f.label) || "").slice(0, 80), reason: "the page showed it and it was left empty" }));
+  /* #19: a 2xx from the site's apply endpoint with nothing on the page saying so is a hint, not proof. It is filed
+     (losing it would be worse) but marked for review, and the picture and the evidence say exactly that. */
+  const netOnly = page.confirmedBy === "network-only";
+  const NET_ONLY_WORDS = "the site answered, nothing on the page confirmed";
   const metaEv = Object.assign({}, meta, {
     fieldsAsked: evFields.length,
     fieldsFilled: evFilled.length,
@@ -536,10 +762,39 @@ async function capture(tab, trigger, page, opts) {
     formStartedAt: page.firstFieldAt || snapE.firstFieldAt || "",
     pageSeenAt: page.pageSeenAt || snapE.pageSeenAt || "",
     submittedAt: page.time || new Date().toISOString(),
-    fillStatus: opts.unconfirmed ? "partial" : "allowed",
-    fillReason: opts.unconfirmed ? "no confirmation page appeared after the submit" : String(page.how || "the page confirmed the application"),
+    fillStatus: (opts.unconfirmed || netOnly) ? "partial" : "allowed",
+    fillReason: opts.unconfirmed ? "no confirmation page appeared after the submit"
+      : (netOnly ? NET_ONLY_WORDS + " - needs review" : String(page.how || "the page confirmed the application")),
     site: page.siteName || (snapE && snapE.siteName) || "",
   });
+
+  /* the picture that will be filed gets its caption here, after any crop, so the bar is not cropped off */
+  if (shot) {
+    const stampSite = (() => { try { return String(new URL(page.url || (tab && tab.url) || "").hostname || "").replace(/^www\./, ""); } catch (e) { return ""; } })();
+    const stampWhen = (() => {
+      const iso = String(page.time || new Date().toISOString());
+      try { return new Date(iso).toLocaleString("en-IN", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "Asia/Kolkata" }) + " IST"; } catch (e) { return iso.slice(0, 16).replace("T", " "); }
+    })();
+    shot = await captionShot(shot, {
+      /* a site's own brand is not the employer: it is left out of the picture rather than printed where the
+         employer belongs */
+      company: metaEv.companyIsSiteBrand ? "" : String((metaEv.company || "")).trim(),
+      role: String((metaEv.jobTitle || "")).trim(),
+      site: stampSite,
+      date: stampWhen,
+      note: netOnly ? NET_ONLY_WORDS : "",
+    });
+  }
+  /* What the record must carry from the moment of submit: the role, the employer, the site, the address and the
+     time. The Easy Apply modal names only the company ("Your application was sent to Kuche7!"), so when the modal
+     gave no role it is read from the page behind it - the job heading the content script already reads. The tab
+     title is NOT a role: it produced "Product Managemnt" (#10). A role that could not be read stays empty and is
+     marked as not read: a blank field that looks like a fact is worse than an honest gap. */
+  const hostOf = (u) => { try { return String(new URL(u).hostname || "").replace(/^www\./, ""); } catch (e) { return ""; } };
+  if (!String(metaEv.jobTitle || "").trim()) { metaEv.jobTitle = ""; metaEv.jobTitleNotRead = true; }
+  if (!String(metaEv.company || "").trim()) metaEv.companyNotRead = true;
+  metaEv.siteHost = hostOf(page.url || (tab && tab.url) || "");
+  metaEv.readAtSubmit = new Date().toISOString();
   const body = {
     clientId: cid, kind: "confirmation", trigger, url: page.url, title: page.title || tab.title, time: page.time || new Date().toISOString(),
     attribution: (eff && eff.overrodePick) ? { by: "form details", overrodePick: eff.overrodePick, why: eff.why || "" } : undefined,
@@ -548,8 +803,17 @@ async function capture(tab, trigger, page, opts) {
     shotStrategy,
     evidence: opts.unconfirmed
       ? "submit clicked (" + (snap.intent || "submit") + "), no confirmation page seen within " + (UNCONFIRMED_AFTER_MS / 1000) + " s - unconfirmed"
-      : (snap.intent ? "submit seen (" + snap.intent + ") then " : "") + "confirmed by " + (page.how || "confirmation page"),
-    unconfirmed: !!opts.unconfirmed
+      : (netOnly
+        ? (snap.intent ? "submit seen (" + snap.intent + ") then " : "") + NET_ONLY_WORDS + " (" + String((page.meta || {}).confirmationText || page.how || "a success reply to the apply request").slice(0, 120) + ") - needs review"
+        : (snap.intent ? "submit seen (" + snap.intent + ") then " : "") + "confirmed by " + (page.how || "confirmation page")),
+    /* which signal confirmed it, as the page saw it: "state" (the page), "both" (page and the site's 2xx),
+       "network-only" (the 2xx alone - unconfirmed, needs review), "none" (the 20 s fallback), "manual" */
+    confirmedBy: opts.unconfirmed ? "none" : String(page.confirmedBy || (trigger === "auto" ? "state" : "manual")),
+    netOnly: netOnly,
+    net: page.net || null,
+    proofBlocked: String(page.proofBlocked || ""),
+    needsReview: netOnly || undefined,
+    unconfirmed: !!opts.unconfirmed || netOnly
   };
   if (shotNote) body.evidence += "; " + shotNote;
   /* the identity of THIS capture attempt: a retry carries the same key, so a server that stored the capture and then
@@ -559,8 +823,12 @@ async function capture(tab, trigger, page, opts) {
      a real repeat (same client, page and job within 10 minutes) as a duplicate. */
   try {
     if (await tokenRefused()) {
-      /* one local step is allowed before giving up: a signed-in dashboard tab can hand over a fresh sign-in. If it
-         cannot, this fails here with the ask, and nothing is posted with a token the server already refused. */
+      /* one local step is allowed before giving up: the extension's own refresh credential first, then a signed-in
+         dashboard tab. If neither can, this fails here with the ask, and nothing is posted with a token the server
+         already refused. */
+      if (!(opts && opts.reauthed) && await refreshSignIn()) {
+        return await capture(tab, trigger, page, Object.assign({}, opts || {}, { reauthed: true }));
+      }
       if (!(opts && opts.reauthed) && await askSiteForToken()) {
         return await capture(tab, trigger, page, Object.assign({}, opts || {}, { reauthed: true }));
       }
@@ -578,13 +846,19 @@ async function capture(tab, trigger, page, opts) {
       throw err;
     }
     const j = await r.json();
-    await S.set({ ["capAt:" + tid]: Date.now(), ["lastCap:" + tid]: { url: String(body.url || "").split("?")[0], role: String((body.meta || {}).jobTitle || "").trim(), at: Date.now() } });
+    await S.set({ ["capAt:" + tid]: Date.now() });
     if (((await lget("authProblem", {})) || {}).on) await setAuthProblem(false);
     await clearSnaps(tid);
     /* a clean save is not news: the popup list is only for what needs a person */
     await elog("info", "capture saved", j.id + " · " + body.title);
     rtrace(tid, "capture saved", j.id + (j.duplicateOf ? " (duplicate of " + j.duplicateOf + ")" : "") + (shot ? " with screenshot" : " - " + shotNote));
     if (shotLater) await S.set({ ["shotFor:" + tid]: { id: j.id, host: pageHost, url: String(body.url || ""), at: Date.now() } });
+    if (!shot) {
+      /* A capture saved without its picture is the one gap that turns into a "no proof" row weeks later, so it is
+         asked for here, in the tab it happened in, while the page is still open. A background tab keeps the prompt
+         on itself: it is there the moment that tab is brought to the front, so nothing is dropped. */
+      await askForProof(tid, j, shotNote || "no screenshot was taken with this application");
+    }
     await flushQueue();
     if (opts.unconfirmed && !shot) {
       chrome.action.setBadgeText({ text: "!", tabId: tid }); chrome.action.setBadgeBackgroundColor({ color: "#e44126" });
@@ -599,14 +873,24 @@ async function capture(tab, trigger, page, opts) {
       ui(tid, "info", "Filed as a step of the application already on the board for this job (" + j.duplicateOf + "). Nothing was lost and no second application was created.");
       return;
     }
+    /* What went with the application, said every time. The resume choice is remembered per site, which makes it
+       invisible exactly when it matters - so the answer is stated here, and it is on the record too. */
+    try {
+      const rf = body.resumeFile || {};
+      const wentWith = String(rf.name || rf.fileName || "").trim();
+      const typed = !wentWith && String(body.resume || "").trim();
+      /* the client worked out before the shot: asking again here could wait on a slow client list */
+      const lead = (eff && eff.name) ? "Filed for " + eff.name + ". " : "";
+      ui(tid, "info", lead + (wentWith ? "Applied with " + wentWith + "." : (typed ? "Applied with the resume typed on the site, no file." : "Applied with no file.")));
+    } catch (e) {}
     /* an unconfirmed submit is the one case the person has to act on; a clean capture says nothing */
     if (opts.unconfirmed) ui(tid, "warn", "No confirmation page appeared after the submit. Saved as unconfirmed (" + j.fields + " answers) - check the site or your email.");
+    else if (netOnly) ui(tid, "warn", "The site answered the application, but nothing on the page confirmed it. Saved as unconfirmed, for review - check the site or your email.");
     /* a held capture has to say what it is short of, on the page, with the boxes to fill: a record that just sits in
        a list is a record nobody finishes */
     const miss = missingIdentity(body);
     const unassigned = String(body.clientId || "unassigned") === "unassigned";
     if (miss.length || unassigned) {
-      const eff = await effectiveClient(tid);
       ui(tid, "held", "This application is held: it is not filed under a client yet.", eff.candidates || [],
          { captureId: j.id, missing: miss, clientId: body.clientId || "unassigned" });
     }
@@ -619,6 +903,10 @@ async function capture(tab, trigger, page, opts) {
     let err = e;
     if (((err && err.status) === 401 || (err && err.status) === 403) && !(opts && opts.reauthed) && !(err && err.refused)) {
       ui(tid, "ok", "Sending this application again...");
+      if (await refreshSignIn()) {
+        try { return await capture(tab, trigger, page, Object.assign({}, opts || {}, { reauthed: true })); }
+        catch (e2) { err = e2; }
+      }
       if (await askSiteForToken()) {
         try { return await capture(tab, trigger, page, Object.assign({}, opts || {}, { reauthed: true })); }
         catch (e2) { err = e2; }
@@ -628,6 +916,8 @@ async function capture(tab, trigger, page, opts) {
     const auth = st === 401 || st === 403;
     if (auth) await setAuthProblem(true, "The extension is signed out or its sign-in expired, so this application is held, not saved. It sends itself when you sign in on the dashboard.");
     const kept = await queueCapture(body);
+    /* held, not lost: let the claim go so a later confirmation of this posting is not dropped as its echo */
+    if (claimed) dupRelease(claimed);
     await elog("error", auth ? "capture queued (not signed in)" : "capture queued (server unreachable)", String(err.message || err) + " · " + body.title);
     rtrace(tid, "capture queued", String(err.message || err));
     await note({ client: ci.name || ci.id, time: body.time, title: body.title, trigger, status: auth ? "queued - sign-in expired" : "queued - server not reachable" });
@@ -656,7 +946,12 @@ async function cropToRegion(dataUrl, r) {
        is not proof of anything (and the server's own check refuses it as too small). Keep at least a good
        part of the page around the element, centred on it, so the picture shows where the wording lives. */
     const vwPx = Math.round((r.vw || bmp.width) * scale), vhPx = Math.round((r.vh || bmp.height) * scale);
-    const minW = Math.round(0.6 * vwPx), minH = Math.round(0.45 * vhPx);
+    /* The minimum used to be 60% x 45% of the viewport, so a modest confirmation block was widened until most of
+       the screen came with it, adverts included. When the region itself already covers a fifth of the page it is
+       framed as it is, with padding, and nothing else is pulled in. */
+    const regionShare = (r.w * r.h) / Math.max(1, (r.vw || 1) * (r.vh || 1));
+    const minW = regionShare >= 0.2 ? Math.ceil((r.w + pad * 2) * scale) : Math.round(0.6 * vwPx);
+    const minH = regionShare >= 0.2 ? Math.ceil((r.h + pad * 2) * scale) : Math.round(0.45 * vhPx);
     let w = Math.max(Math.ceil((r.w + pad * 2) * scale), minW);
     let h = Math.max(Math.ceil((r.h + pad * 2) * scale), minH);
     w = Math.min(w, bmp.width); h = Math.min(h, bmp.height);
@@ -690,6 +985,128 @@ async function ownUIShot(tab) {
   }
 }
 
+/* Ask for the missing picture at the moment it is missing. The prompt lives in the page, not in the worker, so a
+   tab in the background carries it until the person looks at that tab. The button shoots the tab it is on and files
+   the picture against the capture that has none. */
+async function askForProof(tid, cap, why) {
+  try {
+    await chrome.tabs.sendMessage(tid, { type: "proofPrompt", captureId: (cap && cap.id) || "", role: String(((cap && cap.meta) || {}).jobTitle || (cap && cap.title) || ""), company: String(((cap && cap.meta) || {}).company || ""), why: String(why || "").slice(0, 200) });
+  } catch (e) { /* no content script in that tab (a PDF, a chrome:// page): nothing to ask */ }
+}
+
+async function takeProofNow(tid, capId) {
+  if (!tid || !capId) return { ok: false, error: "no tab or no capture" };
+  let t; try { t = await chrome.tabs.get(tid); } catch (e) { return { ok: false, error: "that tab is closed" }; }
+  let shot = "";
+  try { shot = await ownUIShot(t); } catch (e) { return { ok: false, error: "Chrome refused the screenshot: " + String(e.message || e).slice(0, 120) }; }
+  if (!shot) return { ok: false, error: "the screenshot came back empty" };
+  try {
+    const resp = await api("/api/attach-shot", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ captureId: capId, screenshot: shot }) });
+    /* the server's own words, not a fallback: a refusal has to read as the refusal it is ("capture not found"),
+       and a picture that failed the check has to say why ("the picture is mostly blank") */
+    let body = {};
+    try { body = await resp.json(); } catch (e) { body = {}; }
+    const ok = !!(resp.ok && body.ok);
+    if (ok) { await S.remove("shotFor:" + tid); rtrace(tid, "screenshot taken on request", capId); }
+    return { ok: ok, status: resp.status,
+             error: ok ? "" : String(body.error || body.detail || ("the server answered " + resp.status)),
+             detail: String(body.detail || "") };
+  } catch (e) { return { ok: false, error: String(e.message || e) }; }
+}
+/* A way to see the missing-proof prompt without filing an application. It runs the same code a capture with no
+   picture runs (askForProof, the tab prompt, the take-the-shot button and the attach call), against a capture id
+   that does not exist, so nothing is written: the prompt appears, and pressing its button proves the round trip by
+   coming back with "no capture with that id". Run it from the extension's service-worker console on the tab you
+   want to test:
+     chrome.tabs.query({active:true,currentWindow:true}, ([t]) => chrome.tabs.sendMessage(t.id,
+       {type:"proofPromptSelfTest"}))
+*/
+/* Chrome keeps the reply channel open only when the listener returns true SYNCHRONOUSLY. An async listener returns
+   a Promise, the port closes, and the caller's callback never fires - which is exactly what made the options-page
+   test button wait forever and the prompt's refusal arrive as an empty object. So every branch here is a plain
+   function that starts its work and returns true, replying inside a .then or at the end of an async IIFE. */
+chrome.runtime.onMessage.addListener((m, s, reply) => {
+  if (m && m.type === "proofPromptSelfTest") {
+    /* Run from the service-worker console the message has no sender tab, so the tab is named in the message or
+       taken from the active one. The earlier documented line messaged the TAB, which never reaches this worker. */
+    (async () => {
+      /* The sender is the options page, which has no content script: prompting it shows the prompt to nobody. Pick a
+         real page - the active http(s) tab, else the most recently used one. */
+      let tid = (m && m.tabId) || 0;
+      const isPage = (t) => t && t.id && /^https?:/i.test(String(t.url || ""));
+      if (!tid || !isPage(await chrome.tabs.get(tid).catch(() => null))) {
+        tid = 0;
+        try {
+          const inWin = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
+          if (inWin && inWin[0] && isPage(inWin[0])) tid = inWin[0].id;
+        } catch (e) {}
+        if (!tid) {
+          try {
+            const all = (await chrome.tabs.query({})).filter(isPage);
+            all.sort((a, b) => (b.lastAccessed || 0) - (a.lastAccessed || 0));
+            if (all[0]) tid = all[0].id;
+          } catch (e) {}
+        }
+      }
+      if (!tid) { try { reply({ ok: false, error: "open a normal web page (http or https) in a tab first - the prompt needs a page to appear on" }); } catch (e) {} return; }
+      await askForProof(tid, { id: "TEST-NO-CAPTURE", meta: { jobTitle: "Test role", company: "Test employer" } },
+        "this is a test of the prompt - nothing is filed, and the button will report that there is no capture with this id");
+      try { reply({ ok: true, tabId: tid }); } catch (e) {}
+    })();
+    return true;
+  }
+  if (m && m.type === "proofTake" && m.captureId) {
+    takeProofNow(s && s.tab && s.tab.id, m.captureId).then((r) => { try { reply(r); } catch (e) {} });
+    return true;                       // the reply is sent when the shot is filed
+  }
+});
+
+/* The picture has to prove itself after it has been downloaded and sent to someone else, so the employer, role,
+   site and date are burned into the image. A bar is added above the picture and the picture is drawn at its own
+   size underneath: nothing is scaled, cropped or shrunk. If anything here fails the original picture is kept - a
+   caption is never worth losing the proof. */
+const CAPTION_H = 46;
+async function captionShot(dataUrl, info) {
+  try {
+    if (!dataUrl || !String(dataUrl).startsWith("data:image/")) return dataUrl;
+    const blob = await (await fetch(dataUrl)).blob();
+    const bmp = await createImageBitmap(blob);
+    const w = bmp.width, h = bmp.height;
+    const canvas = new OffscreenCanvas(w, h + CAPTION_H);
+    const g = canvas.getContext("2d");
+    g.fillStyle = "#0f1a14";
+    g.fillRect(0, 0, w, h + CAPTION_H);
+    g.drawImage(bmp, 0, CAPTION_H);
+    const line1 = [String(info.company || "").trim(), String(info.role || "").trim()].filter(Boolean).join("  ·  ")
+      || "employer and role not read";
+    /* a note (e.g. "the site answered, nothing on the page confirmed") goes first, so it is never the part cut off */
+    const line2 = [String(info.note || "").trim(), String(info.site || "").trim(), String(info.date || "").trim()].filter(Boolean).join("  ·  ");
+    const fit = (text, font, maxW) => {
+      g.font = font;
+      if (g.measureText(text).width <= maxW) return text;
+      let s = text;
+      while (s.length > 4 && g.measureText(s + "…").width > maxW) s = s.slice(0, -1);
+      return s + "…";
+    };
+    g.textBaseline = "middle";
+    g.fillStyle = "#ffffff";
+    g.fillText(fit(line1, "600 15px -apple-system, 'Segoe UI', Roboto, Arial, sans-serif", w - 24), 12, 15);
+    g.fillStyle = "#c9d6cd";
+    g.fillText(fit(line2, "500 12px -apple-system, 'Segoe UI', Roboto, Arial, sans-serif", w - 24), 12, 33);
+    const out = await canvas.convertToBlob({ type: "image/png" });
+    const dataUrl2 = await new Promise((res, rej) => {
+      const fr = new FileReader();
+      fr.onload = () => res(String(fr.result || ""));
+      fr.onerror = () => rej(fr.error || new Error("read failed"));
+      fr.readAsDataURL(out);
+    });
+    return dataUrl2 || dataUrl;
+  } catch (e) {
+    try { rtrace(0, "caption not added", String(e.message || e).slice(0, 120)); } catch (e2) {}
+    return dataUrl;
+  }
+}
+
 /* a capture saved without its screenshot gets it when its tab is shown again (same site, within 30 min) */
 async function attachPendingShot(tid) {
   const p = await sget("shotFor:" + tid, null);
@@ -697,7 +1114,12 @@ async function attachPendingShot(tid) {
   /* minutes, not a day: the picture has to be the page this application was filed on. A consultant who has since
      opened another job would otherwise hand the earlier application a picture of a different one, with nothing
      marking it. The job has to match too - the same posting id, or the same address. */
-  if (Date.now() - p.at > 10 * 60 * 1000) { await S.remove("shotFor:" + tid); return; }
+  if (Date.now() - p.at > 10 * 60 * 1000) {
+    /* too long ago to be the same page: ask while the person is looking, rather than dropping it in silence */
+    await askForProof(tid, { id: p.id }, "this application was filed more than ten minutes ago, so the page may have moved on - take the shot only if this tab still shows that application");
+    await S.remove("shotFor:" + tid);
+    return;
+  }
   let t; try { t = await chrome.tabs.get(tid); } catch (e) { await S.remove("shotFor:" + tid); return; }
   const h = (() => { try { return new URL(t.url).hostname; } catch (e) { return ""; } })();
   if (!t.active || h !== p.host) return;
@@ -710,7 +1132,11 @@ async function attachPendingShot(tid) {
       return a.pathname.replace(/\/$/, "") === b.pathname.replace(/\/$/, "");
     } catch (e) { return false; }
   })();
-  if (!sameJob) { await S.remove("shotFor:" + tid); return; }
+  if (!sameJob) {
+    await askForProof(tid, { id: p.id }, "this tab is no longer showing the posting this application was filed on, so the picture cannot be taken from here");
+    await S.remove("shotFor:" + tid);
+    return;
+  }
   await new Promise((r) => setTimeout(r, 400));
   try {
     const shot = await ownUIShot(t);
@@ -730,41 +1156,65 @@ chrome.windows.onFocusChanged.addListener(async (wid) => {
    At the cap it refuses the NEW one and says so: silently dropping the oldest application is the one outcome that
    cannot happen. */
 const QUEUE_MAX = 50;
+/* Item 8: every read-modify-write of the queue goes through one lock (a promise chain in the worker). A capture
+   queued while a flush was sending used to be overwritten by the flush's final write, and two flushes at once could
+   send the same item twice. Sends happen outside the lock; afterwards the queue is re-read and only the items
+   actually sent are removed, by captureKey. */
+var queueLock = Promise.resolve();
+function withQueue(fn) {
+  const p = queueLock.then(fn, fn);
+  queueLock = p.catch(() => {});
+  return p;
+}
+function queueKeyOf(b) { return String((b && b.captureKey) || ((b && b.time) || "") + "|" + ((b && b.url) || "")); }
 async function queueCapture(body) {
-  const q = await lget("queue", []);
-  if (q.length >= QUEUE_MAX) {
-    await elog("error", "capture NOT held: the queue is full", String((body && body.url) || ""));
-    return false;
-  }
-  q.push(body);
-  try { await L.set({ queue: q }); return true; }
-  catch (e) { await elog("error", "capture could not be queued", String(e.message || e)); return false; }
+  return withQueue(async () => {
+    const q = ((await lget("queue", [])) || []).slice();
+    if (q.length >= QUEUE_MAX) {
+      await elog("error", "capture NOT held: the queue is full", String((body && body.url) || ""));
+      return false;
+    }
+    if (body && !body.captureKey) body.captureKey = "ck-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 10);
+    /* the same attempt queued twice (a retry of a retry) is one item */
+    if (q.some((b) => queueKeyOf(b) === queueKeyOf(body))) return true;
+    q.push(body);
+    try { await L.set({ queue: q }); return true; }
+    catch (e) { await elog("error", "capture could not be queued", String(e.message || e)); return false; }
+  });
 }
 
-async function flushQueue() {
-  const q = await lget("queue", []);
+var flushRunning = null;
+function flushQueue() {
+  /* one flush at a time: a second call while one runs waits for it instead of sending the same items again */
+  if (flushRunning) return flushRunning;
+  flushRunning = flushQueueOnce().finally(() => { flushRunning = null; });
+  return flushRunning;
+}
+async function flushQueueOnce() {
   const c0 = await cfg();
   if (!c0.token) return;            // never send held captures under an identity that is no longer signed in
+  const q = await withQueue(async () => ((await lget("queue", [])) || []).slice());   /* a copy: what this flush sends */
   if (!q.length) return;
-  const left = [];
-  if (await tokenRefused()) {
-    /* nothing in the queue can go while the saved sign-in is refused: they wait for the sign-in, not for a retry */
-    await L.set({ queue: q });
-    return;
-  }
+  /* nothing in the queue can go while the saved sign-in is refused: they wait for the sign-in, not for a retry */
+  if (await tokenRefused()) return;
+  const sent = new Set();
   for (const body of q) {
     try {
       const r = await api("/api/capture", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
       if (!r.ok) { const err = new Error("server said " + r.status); err.status = r.status; throw err; }
+      sent.add(queueKeyOf(body));
       await elog("info", "queued capture sent", body.title);
       if (((await lget("authProblem", {})) || {}).on) await setAuthProblem(false);
     } catch (e) {
-      left.push(body);
       /* signed out: stop here, the rest cannot go either, and retry once the person signs in again */
       if (e && (e.status === 401 || e.status === 403)) { await setAuthProblem(true, "The extension is signed out or its sign-in expired. The held applications send themselves once you sign in on the dashboard."); break; }
     }
   }
-  await L.set({ queue: left });
+  if (!sent.size) return;
+  await withQueue(async () => {
+    const now = (await lget("queue", [])) || [];
+    await L.set({ queue: now.filter((b) => !sent.has(queueKeyOf(b))) });
+  });
 }
 /* a dismissed notice stays dismissed, across reloads and on every site */
 /* a dismissed notice stays dismissed on that site for two hours, and speaks again after that */
@@ -868,10 +1318,34 @@ chrome.runtime.onMessage.addListener((m, sender, reply) => {
           body: JSON.stringify({ clientId: cid, host: m.host || "" }) });
         const d = await r.json().catch(() => ({}));
         if (!r.ok || !d.ok) { reply({ ok: false, error: d.error || ("server said " + r.status) }); return; }
-        await L.remove("resumeChoice:" + (m.host || ""));
+        /* per client and site (item 9): only this client's answer for this site is forgotten */
+        await L.remove(resumeKeyFor(cid, m.host || ""));
         await elog("info", "resume answer undone", (m.host || "") + " for " + cid);
         reply({ ok: true, reopened: d.reopened || 0 });
       } catch (e) { reply({ ok: false, error: String((e && e.message) || e) }); }
+      return;
+    }
+    if (m.type === "resumeKey") {
+      /* which client the resume answer on this page belongs to: the browser's memory is per client and site */
+      try {
+        const eff = await effectiveClient(tab ? tab.id : (m.tabId || 0), { fast: true });
+        const cid = eff.id && eff.id !== "unassigned" ? eff.id : "";
+        reply({ clientId: cid, key: cid ? resumeKeyFor(cid, m.host || "") : "" });
+      } catch (e) { reply({ clientId: "", key: "" }); }
+      return;
+    }
+    if (m.type === "accountCheck") {
+      /* the page's own check before it frames the shot (#22): same rule as capture() runs before captureVisibleTab */
+      try {
+        const eff = await effectiveClient(tab ? tab.id : 0, { fast: true });
+        const nm = (eff.id && eff.id !== "unassigned") ? (eff.name || "") : "";
+        const r = linkedinAccountCheck(m.url || (tab && tab.url) || "", m.meta || {}, nm);
+        if (r.mismatch) {
+          await elog("error", "not filed: the LinkedIn account is not the client's", r.account + " signed in, " + r.client + " picked");
+          await note({ client: r.client, time: new Date().toISOString(), title: (tab && tab.title) || "", trigger: "auto", status: "not filed - LinkedIn account is " + r.account });
+        }
+        reply({ ok: !r.mismatch, mismatch: !!r.mismatch, text: r.text || "" });
+      } catch (e) { reply({ ok: true }); }
       return;
     }
     if (m.type === "resumeMemory") {
@@ -989,8 +1463,23 @@ chrome.runtime.onMessage.addListener((m, sender, reply) => {
       let want = "";
       try { want = new URL(c1.url).origin; } catch (e) {}
       if (!m.token || !want || m.origin !== want) { reply({ ok: false, error: "not this server" }); return; }
-      const nm = String(m.name || "staff");
-      await L.set({ backendUrl: c1.url, token: m.token, acct: { token: m.token, clientId: "unassigned", name: nm, consultant: true },
+      /* Item 10: store the role the token actually has. A client's dashboard can hand over a CLIENT token, and storing
+         it as consultant:true made every capture a consultant capture under "unassigned". Ask the server who it is. */
+      const who = await tokenRole(c1.url, m.token);
+      if (!who.ok) { await elog("warn", "site sign-in refused", who.error || ""); reply({ ok: false, error: who.error || "could not check this sign-in" }); return; }
+      /* a renewal may not change WHO the extension is: a consultant's extension handed a client's token by an open
+         client dashboard would silently file everything under that client. Changing identity is a sign-out first. */
+      const prevAcct = await acct();
+      if (prevAcct && (prevAcct.consultant ? !who.consultant : (who.consultant || String(prevAcct.id || prevAcct.clientId || "") !== String(who.clientId || "")))) {
+        await elog("warn", "site sign-in refused: it is a different account", (prevAcct.consultant ? "consultant" : "client " + (prevAcct.id || "")) + " is signed in here; sign out first to switch");
+        reply({ ok: false, error: "the extension is signed in as someone else - sign out of the extension first to switch" });
+        return;
+      }
+      const nm = String(who.name || m.name || (who.consultant ? "staff" : "client"));
+      const acctNew = who.consultant
+        ? { token: m.token, clientId: "unassigned", name: nm, consultant: true, refresh: String(m.refresh || "") }
+        : { token: m.token, id: who.clientId, clientId: who.clientId, name: nm, consultant: false, resumeConsent: !!who.resumeConsent, refresh: String(m.refresh || "") };
+      await L.set({ backendUrl: c1.url, token: m.token, acct: acctNew,
                     authProblem: { on: false }, authNoticeOff: false });
       identCache = { t: 0, data: null };
       await elog("info", "extension signed in from the site", nm);

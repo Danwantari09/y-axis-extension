@@ -322,6 +322,170 @@ class HostedServerTests(unittest.TestCase):
         self.assertEqual(st, 200, c)
         self.assertFalse(c.get("resumeAnswered"), c)
 
+    # ---- capture integrity: network-only, late shots, identity, duplicates, refresh, usernames ----
+    def _caps(self):
+        with open(os.path.join(self.s.app, "data", "captures.json"), encoding="utf-8") as f:
+            return {c["id"]: c for c in json.load(f)}
+
+    def _post_capture(self, pid, **over):
+        key = secrets.token_hex(4)
+        body = {"clientId": pid, "kind": "confirmation", "captureKey": key, "trigger": "auto",
+                "url": "https://careers.acme-test.org/apply/" + key, "title": "Acme careers",
+                "time": time.strftime("%Y-%m-%dT%H:%M:%S+0000", time.gmtime()), "fields": [],
+                "meta": {"jobTitle": "Data Analyst", "company": "Acme"}}
+        meta = over.pop("meta", None)
+        body.update(over)
+        if meta:
+            body["meta"] = dict(body["meta"], **meta)
+        st, j, _ = self.s.req("POST", "/api/capture", body, token=self._consultant())
+        self.assertEqual(st, 200, j)
+        return j
+
+    def _client_job_ids(self, un, pw):
+        _, j, _ = self._login_client(un, pw)
+        st, d, _ = self.s.req("GET", "/api/p/me/dashboard", token=j["token"])
+        self.assertEqual(st, 200, d)
+        return {x.get("id") or x.get("captureId") for x in (d.get("jobs") or [])}
+
+    def test_network_only_capture_waits_for_review(self):
+        pid, un, pw = self._client("Netonly Person")
+        j = self._post_capture(pid, confirmedBy="network-only", netOnly=True,
+                               evidence="the site's own success response", shotStrategy="the viewport: no element on this page carried the confirmation wording",
+                               meta={"confirmedBy": "network-only"})
+        c = self._caps()[j["id"]]
+        self.assertTrue(c.get("unconfirmed"), c)
+        self.assertEqual(c.get("confirmedBy"), "network-only")
+        self.assertEqual(c.get("evidence"), "the site answered; nothing on the page confirmed")
+        self.assertNotIn(j["id"], self._client_job_ids(un, pw))
+        # the same answer with the confirmation element photographed is confirmed
+        j2 = self._post_capture(pid, url="https://careers.acme-test.org/apply/other", confirmedBy="network-only",
+                                shotStrategy="the confirmation element on the page", meta={"jobTitle": "Other Analyst"},
+                                evidence="the site's own success response")
+        self.assertFalse(self._caps()[j2["id"]].get("unconfirmed"))
+
+    def test_extension_refresh_credential(self):
+        st, j, _ = self.s.req("POST", "/api/ext/login", {"kind": "consultant", "username": self.s.staff_user, "password": self.s.staff_pw})
+        self.assertEqual(st, 200, j)
+        ref = j.get("refresh")
+        self.assertTrue(ref and len(ref) >= 32, j)
+        with open(os.path.join(self.s.app, "data", "ext_refresh.json"), encoding="utf-8") as f:
+            self.assertNotIn(ref, f.read(), "only a hash of the refresh credential is stored")
+        st, r, _ = self.s.req("POST", "/api/ext/refresh", {"refresh": ref}, token="garbage.token")
+        self.assertEqual(st, 200, r)
+        self.assertTrue(r.get("token") and r.get("consultant"), r)
+        self.assertEqual(r.get("clientId"), "unassigned")
+        st, _, _ = self.s.req("GET", "/api/ext/clients", token=r["token"])
+        self.assertEqual(st, 200)
+        st, r2, _ = self.s.req("POST", "/api/ext/refresh", {"refresh": ref})
+        self.assertEqual(st, 200, "not rotated: the same refresh works again")
+        st, _, _ = self.s.req("POST", "/api/ext/refresh", {"refresh": "x" * 43})
+        self.assertEqual(st, 401)
+        # a staff account whose password is changed loses its refresh credential
+        tok, sun, spw = self._staff()
+        st, e, _ = self.s.req("POST", "/api/p/staff/ext-token", {}, token=tok)
+        self.assertEqual(st, 200, e)
+        self.assertTrue(e.get("refresh"))
+        st, _, _ = self.s.req("POST", "/api/ext/refresh", {"refresh": e["refresh"]})
+        self.assertEqual(st, 200)
+        accts_path = os.path.join(self.s.app, "data", "staff.json")
+        with open(accts_path, encoding="utf-8") as f:
+            accts = json.load(f)
+        accts[sun]["tokenVersion"] = int(accts[sun].get("tokenVersion", 0)) + 1
+        with open(accts_path, "w", encoding="utf-8") as f:
+            json.dump(accts, f)
+        st, _, _ = self.s.req("POST", "/api/ext/refresh", {"refresh": e["refresh"]})
+        self.assertEqual(st, 401)
+
+    def test_late_shot_never_replaces_proof(self):
+        pid, _, _ = self._client("Late Shot Person")
+        png = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="
+        j = self._post_capture(pid, evidence="confirmation wording on the page", title="Application received", screenshot=png)
+        before = self._caps()[j["id"]]
+        self.assertTrue(before.get("screenshot"))
+        tok = self._consultant()
+        st, r, _ = self.s.req("POST", "/api/attach-shot", {"captureId": j["id"], "screenshot": png}, token=tok)
+        self.assertEqual(st, 409, r)
+        self.assertEqual(r.get("error"), "this capture already has a screenshot")
+        self.assertEqual(self._caps()[j["id"]].get("screenshot"), before.get("screenshot"))
+        # a capture with no picture takes a late one, labelled, and stays unconfirmed
+        j2 = self._post_capture(pid, url="https://careers.acme-test.org/apply/noshot", meta={"jobTitle": "Late Analyst"})
+        self.assertTrue(self._caps()[j2["id"]].get("unconfirmed"))
+        st, r, _ = self.s.req("POST", "/api/attach-shot", {"captureId": j2["id"], "screenshot": png}, token=tok)
+        self.assertEqual(st, 200, r)
+        self.assertIn("ok", r)
+        c = self._caps()[j2["id"]]
+        self.assertTrue(c.get("lateShot") and c.get("screenshot"), c)
+        self.assertEqual(c.get("shotAddedBy"), "by hand")
+        self.assertTrue(c.get("unconfirmed"))
+
+    def test_linkedin_account_must_be_the_client(self):
+        pid, pun, ppw = self._client("Priya Raman")
+        j = self._post_capture(pid, url="https://www.linkedin.com/jobs/view/123456/", evidence="confirmation wording on the page",
+                               title="Application submitted", meta={"account": "D Sample", "jobId": "123456"})
+        c = self._caps()[j["id"]]
+        self.assertEqual((c.get("accountMismatch") or {}).get("account"), "D Sample", c)
+        st, cap, _ = self.s.req("GET", "/api/p/capture?id=" + j["id"], token=self.admin)
+        self.assertEqual(st, 200, cap)
+        j2 = self._post_capture(pid, url="https://www.linkedin.com/jobs/view/654321/", evidence="confirmation wording on the page",
+                                title="Application submitted", meta={"account": "Priya R.", "jobId": "654321", "jobTitle": "Analyst Two"})
+        self.assertNotIn("accountMismatch", self._caps()[j2["id"]])
+        # what the extension really sends: a labelled account plus the bare name
+        j3 = self._post_capture(pid, url="https://www.linkedin.com/jobs/view/777777/", evidence="confirmation wording on the page",
+                                title="Application submitted", meta={"account": "LinkedIn account: Priya Raman", "accountName": "Priya Raman",
+                                                                     "jobId": "777777", "jobTitle": "Analyst Three"})
+        self.assertNotIn("accountMismatch", self._caps()[j3["id"]], "the label is not part of the name")
+        j4 = self._post_capture(pid, url="https://www.linkedin.com/jobs/view/888888/", evidence="confirmation wording on the page",
+                                title="Application submitted", meta={"account": "LinkedIn account: Priya Raman", "jobId": "888888", "jobTitle": "Analyst Four"})
+        self.assertNotIn("accountMismatch", self._caps()[j4["id"]], "the label is stripped when only account is sent")
+        import importlib
+        sys.path.insert(0, self.s.app)
+        try:
+            srvmod = importlib.import_module("server")
+        finally:
+            sys.path.pop(0)
+        st_, why = srvmod.cap_status(c)
+        self.assertEqual(st_, "needs_review")
+        self.assertIn("applied from LinkedIn account D Sample, not Priya Raman", why)
+        # held from the client until staff release it; the matching-account one shows straight away
+        _, lj, _ = self._login_client(pun, ppw)
+        ids = lambda: [x["id"] for x in self.s.req("GET", "/api/p/me/dashboard", token=lj["token"])[1].get("jobs", [])]
+        self.assertNotIn(j["id"], ids())
+        self.assertIn(j2["id"], ids())
+        st, _, _ = self.s.req("POST", "/api/p/staff/account-ok", {"captureId": j["id"]}, token=lj["token"])
+        self.assertIn(st, (401, 403), "a client cannot release it")
+        st, r, _ = self.s.req("POST", "/api/p/staff/account-ok", {"captureId": j["id"]}, token=self.admin)
+        self.assertEqual(st, 200, r)
+        self.assertIn(j["id"], ids())
+
+    def test_same_page_twice_is_a_hidden_duplicate(self):
+        pid, un, pw = self._client("Duplicate Person")
+        body = dict(url="https://careers.acme-test.org/apply/same", title="Application received", evidence="confirmation wording on the page")
+        a = self._post_capture(pid, **body)
+        b = self._post_capture(pid, **body)
+        caps = self._caps()
+        self.assertFalse(caps[a["id"]].get("duplicateOf"))
+        self.assertEqual(caps[b["id"]].get("duplicateOf"), a["id"], "kept, marked as a copy of the first")
+        ids = self._client_job_ids(un, pw)
+        self.assertIn(a["id"], ids)
+        self.assertNotIn(b["id"], ids)
+        # another role on the same page is not a duplicate
+        c = self._post_capture(pid, meta={"jobTitle": "Senior Data Analyst"}, **body)
+        self.assertFalse(self._caps()[c["id"]].get("duplicateOf"))
+
+    def test_staff_and_client_usernames_cannot_collide(self):
+        st, j, _ = self.s.req("POST", "/api/p/staff/clients", {"name": "Clash Person", "email": "clash@example.com",
+                                                                "username": self.s.staff_user.upper(), "password": secrets.token_urlsafe(12),
+                                                                "recordConsent": True}, token=self.admin)
+        self.assertEqual(st, 409, j)
+        _, sun, _ = self._staff()
+        st, j, _ = self.s.req("POST", "/api/p/staff/clients", {"name": "Clash Two", "email": "clash2@example.com", "username": sun,
+                                                                "password": secrets.token_urlsafe(12), "recordConsent": True}, token=self.admin)
+        self.assertEqual(st, 409, j)
+        _, cun, _ = self._client("Clash Three")
+        st, j, _ = self.s.req("POST", "/api/p/staff/accounts", {"name": "Staff Clash", "username": cun, "password": secrets.token_urlsafe(16)},
+                              token=self.admin)
+        self.assertEqual(st, 409, j)
+
 
 class UnitTests(unittest.TestCase):
     def test_private_addresses_are_not_fetchable(self):

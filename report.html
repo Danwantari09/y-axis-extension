@@ -22,7 +22,7 @@ td{border-bottom:1px solid var(--line2);padding:8px 8px 8px 0;vertical-align:top
 @media print{body{background:#fff}.bar{display:none}.w{padding:0}.sheet{border:0;padding:0}a{color:inherit;text-decoration:none}}
 </style></head><body><div class="w">
 <div class="bar"><a href="/dashboard.html">&larr; Back to the dashboard</a><span style="flex:1"></span>
-  <select id="month" aria-label="Month"></select><button class="p" id="print">Print / save as PDF</button></div>
+  <select id="month" aria-label="Month"></select><button class="p" id="print">Print / save as PDF</button><a href="#" id="signout" style="margin-left:auto">Sign out</a></div><script>(function(){var b=document.getElementById("signout");if(b)b.onclick=function(e){e.preventDefault();try{fetch("/api/p/logout",{method:"POST"});}catch(x){}try{["jssTok","jssRole","jssName","jssAdm"].forEach(function(k){localStorage.removeItem(k);sessionStorage.removeItem(k);});}catch(x){}location.href="/dashboard.html";};})();</script>
 <div class="sheet" id="sheet"><p class="empty">Loading...</p></div>
 </div>
 <script>

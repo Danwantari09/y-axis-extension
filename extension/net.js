@@ -11,10 +11,21 @@
 (function () {
   if (window.__yaxNetHook) return;
   window.__yaxNetHook = 1;
+  /* (d) a random per-page nonce, put on <html data-ys-net> now - before any page script runs - for the content script
+     to read once and take off. Every report carries it; a message without it is not ours and is ignored. */
+  var NONCE = "";
+  try {
+    var rb = new Uint8Array(12); (window.crypto || crypto).getRandomValues(rb);
+    for (var ri = 0; ri < rb.length; ri++) NONCE += ("0" + rb[ri].toString(16)).slice(-2);
+  } catch (e) { NONCE = String(Math.random()).slice(2) + String(Date.now()); }
+  try { if (typeof document !== "undefined" && document.documentElement) document.documentElement.setAttribute("data-ys-net", NONCE); } catch (e) {}
 
   var APPLY = /(apply|applied|application|appsubmission|submission|easy-?apply|jobapply|saveapply|postul|bewerben|candidat)/i;
   var ID_KEY = /(job|posting|position|requisition|vacancy|opening|resume|document|file|attachment|application|apply|candidate|profile)[-_]?id$/i;
   var MAX_IDS = 8;
+  /* (b) the steps of an application are not the application: a resume upload, a draft save, a validation or a
+     tracking call can hit an "apply" address on every Next. Those are never reported as an apply. */
+  var NOT_APPLY = /(upload|attachment|draft|validat|track|analytic|beacon|impression|telemetry|metric|logging|prefill|autofill|\/events?\b|\/log\b)/i;
 
   function host(u) { try { return new URL(u, location.href).hostname.slice(0, 80); } catch (e) { return ""; } }
   function path(u) {
@@ -46,9 +57,10 @@
     }
     return out;
   }
-  function report(o) { try { window.postMessage({ __yaxNet: 1, ev: o }, location.origin); } catch (e) { try { window.postMessage({ __yaxNet: 1, ev: o }, "*"); } catch (e2) {} } }
+  function report(o) { try { window.postMessage({ __yaxNet: 1, n: NONCE, ev: o }, location.origin); } catch (e) { try { window.postMessage({ __yaxNet: 1, n: NONCE, ev: o }, "*"); } catch (e2) {} } }
   function isApply(url, method, body) {
     if (!/^(POST|PUT|PATCH)$/i.test(String(method || ""))) return false;
+    if (NOT_APPLY.test(path(url))) return false;
     if (APPLY.test(String(url || "").slice(0, 300))) return true;
     /* some sites post every action to one graphql endpoint, so the address says nothing: the body is
        tested for an apply-shaped key and then dropped. Nothing from it is kept beyond the ids below. */

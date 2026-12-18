@@ -21,6 +21,7 @@ const sent = [], BODIES = [], MSG = [];
 let badgeText = [], authReply = null;
 let BG_CHROME = null;
 let fetchMode = 'ok';
+let clientsMode = 'ok', captureDelay = 0;   // 0.24.45: client list outage / missing pick, slow capture POST
 function makeChrome() {
   return {
     storage: { session: mkStore(), local: mkStore(), onChanged: { addListener() {} } },
@@ -42,9 +43,27 @@ function makeChrome() {
 function load(file) {
   const chrome = makeChrome();
   const fetch = async (url, opts) => {
-    if (String(url).indexOf('/api/ext/clients') !== -1) return { ok: true, status: 200, async json() { return PROFILES; } };
+    if (String(url).indexOf('/api/ext/clients') !== -1) {
+      if (clientsMode === 'down') return { ok: false, status: 502, async json() { return {}; } };
+      if (clientsMode === 'hang') return new Promise(function () {});
+      if (clientsMode === 'missing') return { ok: true, status: 200, async json() { return { c2: PROFILES.c2 }; } };
+      return { ok: true, status: 200, async json() { return PROFILES; } };
+    }
+    if (String(url).indexOf('/api/ext/me') !== -1) {
+      const tok = String(((opts && opts.headers) || {}).Authorization || '');
+      if (/client-tok/.test(tok)) return { ok: true, status: 200, async json() { return { clientId: 'c2', name: 'Vikram Menon', resumeConsent: false }; } };
+      if (/cons-tok/.test(tok)) return { ok: true, status: 200, async json() { return { clientId: 'unassigned', name: 'Consultant (ravi)', consultant: true }; } };
+      return { ok: false, status: 401, async json() { return { error: 'sign in required' }; } };
+    }
+    if (String(url).indexOf('/api/p/whoami') !== -1) {
+      const tok = String(((opts && opts.headers) || {}).Authorization || '');
+      if (/staff-tok/.test(tok)) return { ok: true, status: 200, async json() { return { ok: true, username: 'ravi', role: 'staff' }; } };
+      return { ok: false, status: 401, async json() { return { error: 'sign in required' }; } };
+    }
+    if (String(url).indexOf('/api/p/resume-memory/forget') !== -1) return { ok: true, status: 200, async json() { return { ok: true, reopened: 0 }; } };
     if (String(url).indexOf('/api/capture') !== -1) {
       try { BODIES.push(JSON.parse((opts && opts.body) || '{}')); } catch (e) {}
+      if (captureDelay) await new Promise(function (r) { setTimeout(r, captureDelay); });
       if (fetchMode === '401') return { ok: false, status: 401, async json() { return { error: 'sign in required' }; } };
       if (fetchMode === 'down') throw new Error('Failed to fetch');
       return { ok: true, status: 200, async json() { return { id: 'cap-1', fields: 3 }; } };
@@ -318,7 +337,9 @@ async function more3() {
   for (; si < csSf.length; si++) { if (csSf[si] === '{') sd++; else if (csSf[si] === '}') { sd--; if (sd === 0) { sfEnd = si + 1; break; } } }
   const sfSnippet = csSf.slice(sfStart, sfEnd);
   function makeSf(loc) {
-    const stubs = 'var IS_LI = false; var deepOne = function () { return null; };';
+    const stubs = 'var IS_LI = false; var deepOne = function () { return null; };' +
+      ' var document = { title: "", body: { innerText: "" }, querySelector: function () { return null; }, querySelectorAll: function () { return []; } };' +
+      (sfSnippet.indexOf('function employerFromAddressBlock') === -1 ? ' var employerFromAddressBlock = function () { return ""; };' : '');
     const factory = new Function('location', stubs + sfSnippet + '; return {sfFromPage:sfFromPage, sfLocation:sfLocation, sfSalary:sfSalary, sfSalaryType:sfSalaryType, sfExperience:sfExperience, sfSkills:sfSkills, sfVisa:sfVisa};');
     return factory(loc);
   }
@@ -417,10 +438,10 @@ async function more3() {
   const jfFn = csSf.slice(csSf.indexOf('function jobFieldsFor('), csSf.indexOf('function openJobPanel('));
   const jobFieldsFor = new Function(jfSrc + '\n' + jfFn + '; return jobFieldsFor;')();
   const rows = jobFieldsFor({ jobName: 'PM', company: 'Acme', skills: ['SQL', 'Python'], jobDescription: 'x'.repeat(400), capturedAt: '2026-12-15T10:00:00Z', city: 'Pune' });
-  ok('job panel: every Salesforce field is listed', rows.length === 24, 'rows=' + rows.length);
+  ok('job panel: the 8 core fields and 4 optional ones (item 7: was 21)', rows.length === 12, 'rows=' + rows.length);
   ok('job panel: the values the page gave are shown', rows.filter(function (r) { return r[0] === 'City' })[0][1] === 'Pune' && rows.filter(function (r) { return r[0] === 'Skills Required' })[0][1] === 'SQL, Python', JSON.stringify(rows.slice(0, 4)));
-  ok('job panel: the description is summarised, not pasted whole', /400 characters/.test(rows.filter(function (r) { return r[0] === 'Job Description' })[0][1]), rows.filter(function (r) { return r[0] === 'Job Description' })[0][1].slice(-30));
-  ok('job panel: a field the server fills says so', rows.filter(function (r) { return r[0] === 'Expiry Date' })[0][2] === 'capture date + 30 days' && rows.filter(function (r) { return r[0] === 'Job Created By' })[0][2] === 'you, signed in', JSON.stringify(rows.filter(function (r) { return r[0] === 'Expiry Date' })[0]));
+  ok('job panel: the description is on the record', rows.some(function (r) { return r[0] === 'Job Description' && String(r[1]).length > 0 }), JSON.stringify(rows.map(function (r) { return r[0] })));
+  ok('job panel: visa says where its value comes from', (rows.filter(function (r) { return r[0] === 'Visa sponsorship' })[0] || [])[2] === 'what the ad says, else No', JSON.stringify(rows.filter(function (r) { return r[0] === 'Visa sponsorship' })[0]));
 
   const onMsg = MSG[MSG.length - 1];
   await BG_CHROME.storage.local.set({ acct: { id: "consultant", name: "Consultant (ravi)", consultant: true, token: "t" }, clientId: "c1" });
@@ -486,7 +507,7 @@ async function more3() {
   const man = JSON.parse(fs.readFileSync(DIR + 'manifest.json', 'utf8'));
   const mainCs = (man.content_scripts || []).find((c) => c.world === 'MAIN');
   ok('manifest: net.js runs in the page world before the page scripts', !!mainCs && (mainCs.js || []).indexOf('net.js') !== -1 && mainCs.run_at === 'document_start');
-  ok('manifest: version is 0.24.27.2', man.version === '0.24.27.2', man.version);
+  ok('manifest: version is 0.24.45', man.version === '0.24.45', man.version);
   ok('content.js: listens for the network report', /__yaxNet/.test(cs3));
   ok('content.js: records which signal confirmed the application', /confirmedBy\s*=/.test(cs3));
 
@@ -522,13 +543,14 @@ async function more3() {
   ok('content.js: the job card header gives the company and the city, and a work mode is never a place', /hdrLines/.test(cs3) && /WORKMODE/.test(cs3));
   ok('content.js: one resume prompt per site, with the three choices, remembered for the site', /paintResumePrompt/.test(cs3) && /resumeChoice:/.test(cs3) && /#rbase/.test(cs3) && /#rupl/.test(cs3) && /#rskip/.test(cs3));
   ok('background.js: the shot is taken with our own pills, notices and buttons hidden', /ownUIShot/.test(bgSrc) && !/captureVisibleTab\(fresh\.windowId/.test(bgSrc));
-  ok('content.js: every overlay we inject can be hidden for the shot', /hideOwnUI/.test(cs3) && /#jss-pill,#jss-auth,#jss-cap-panel,#jss-cap,\[data-ys-ui\]/.test(cs3));
+  ok('content.js: every overlay we inject can be hidden for the shot', /hideOwnUI/.test(cs3) && /#jss-pill,#jss-auth,#jss-cap-panel,#jss-cap,(#jss-[a-z-]+,)*\[data-ys-ui\]/.test(cs3));
   ok('content.js: the shadow-root notice host is marked as ours', /setAttribute\("data-ys-ui"/.test(cs3));
 
   ok('content.js: waits out a loading overlay before the shot', /blockingOverlay/.test(cs3) && /aria-busy/.test(cs3));
   ok('content.js: dismisses or waits out a promo modal, never shoots through it', /promoState/.test(cs3) && /dismissed a promo/.test(cs3));
   ok('content.js: a doubtful frame is marked, not called proof', /proofBlocked/.test(cs3));
 
+  await more4();
   // run net.js against a fake page and check exactly what it would report
   {
     const posted = [];
@@ -546,6 +568,7 @@ async function more3() {
     sandbox.XMLHttpRequest.prototype = xhrProto;
     vm.createContext(sandbox);
     vm.runInContext(netSrc, sandbox);
+    win.fetch('https://jobs.example.com/api/apply/resume-upload', { method: 'POST', body: 'x' });
     win.fetch('https://jobs.example.com/api/apply', { method: 'POST', body: JSON.stringify({ jobId: 98765, resumeId: 'doc-77', coverNote: 'Asha Rao, 9876543210, secret note' }) });
     setTimeout(() => {
       const ev = (posted[0] || {}).ev || {};
@@ -554,6 +577,8 @@ async function more3() {
       ok('net.js: keeps the job and resume ids', /jobId=98765/.test(ids) && /resumeId=doc-77/.test(ids), ids);
       ok('net.js: the covering note and the phone number never leave the page', !/secret note/.test(ids) && !/9876543210/.test(ids), ids);
       ok('net.js: the query string is dropped from the path', ev.path === '/api/apply', ev.path);
+      ok('net.js: every report carries the per-page nonce (0.24.45)', typeof posted[0].n === 'string' && posted[0].n.length >= 8, JSON.stringify(posted[0] && posted[0].n));
+      ok('net.js: a resume upload on an apply address is not reported as an apply (0.24.45)', !posted.some(function (m) { return /upload/.test((m.ev || {}).path || ''); }), JSON.stringify(posted.map(function (m) { return (m.ev || {}).path; })));
       console.log('\n' + pass + ' passed, ' + fail + ' failed');
       process.exit(fail ? 1 : 0);
     }, 30);
@@ -562,4 +587,187 @@ async function more3() {
   console.log('\n' + pass + ' passed, ' + fail + ' failed');
   process.exit(fail ? 1 : 0);
 
+}
+
+/* ---------- 0.24.45 ---------- */
+async function more4() {
+  const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+  const liTab = (id) => ({ id: id, url: 'https://www.linkedin.com/jobs/view/4100000001/', title: 'Product Managemnt | LinkedIn', active: true, windowId: 1 });
+  const liPage = (extra) => Object.assign({ fields: [], files: [], url: 'https://www.linkedin.com/jobs/view/4100000001/', title: 'Product Managemnt | LinkedIn', time: new Date().toISOString(), meta: { company: 'Acme', jobId: '4100000001', accountName: 'Asha Rao', account: 'LinkedIn account: Asha Rao' }, how: 'LinkedIn apply window', confirmedBy: 'state' }, extra || {});
+  const consultant = { acct: { id: 'consultant', name: 'Consultant (ravi)', consultant: true, token: 't' }, clientId: 'c1', authProblem: { on: false } };
+
+  // ---- item 1: an outage never wipes the pick; a real, loaded list without it does ----
+  {
+    const { ctx, chrome } = load('background.js');
+    await chrome.storage.local.set(consultant);
+    clientsMode = 'down';
+    const e = await ctx.effectiveClient(7);
+    ok('outage: a 502 on the client list keeps the pick (item 1)', e.id === 'c1' && e.source === 'picked', JSON.stringify(e));
+    ok('outage: the pick is still stored', (await chrome.storage.local.get('clientId')).clientId === 'c1');
+    clientsMode = 'missing';
+    const e2 = await ctx.effectiveClient(7);
+    ok('a loaded, non-empty list without the pick: stale, cleared (item 1)', e2.source === 'stale-pick' && (await chrome.storage.local.get('clientId')).clientId === '', JSON.stringify(e2));
+    clientsMode = 'ok';
+  }
+  {
+    const { ctx, chrome } = load('background.js');
+    await chrome.storage.local.set(consultant);
+    clientsMode = 'hang';
+    const t0 = Date.now();
+    const e = await ctx.effectiveClient(7, { fast: true });
+    const took = Date.now() - t0;
+    ok('capture path: a server that never answers delays the client lookup at most ~3 s (item 2)', took < 4000 && e.id === 'c1', took + 'ms ' + JSON.stringify(e));
+    clientsMode = 'ok';
+  }
+  {
+    const { ctx, chrome } = load('background.js');
+    await chrome.storage.local.set(consultant);
+    await ctx.identities();                       // a list that loaded once
+    clientsMode = 'hang';
+    const t0 = Date.now();
+    const e = await ctx.effectiveClient(7, { fast: true });
+    ok('capture path: the last list that loaded is used at once, with the name (item 2)', Date.now() - t0 < 500 && e.name === 'Asha Rao', JSON.stringify(e));
+    clientsMode = 'ok';
+  }
+
+  // ---- item 7: the name matcher ----
+  {
+    const { ctx } = load('background.js');
+    const M = ctx.namesPlausiblyMatch;
+    ok('names: same name matches', M('Asha Rao', 'Asha Rao') === true);
+    ok('names: initial for the first name matches ("D Sample" = "Danwantari Sample")', M('D Sample', 'Danwantari Sample') === true);
+    ok('names: initial for the last name matches', M('Asha R.', 'Asha Rao') === true);
+    ok('names: titles, credentials and case are ignored', M('Dr. ASHA RAO, MBA', 'Asha Rao') === true);
+    ok('names: a middle name does not matter', M('Asha K Rao', 'Asha Rao') === true);
+    ok('names: first and last swapped still match', M('Rao Asha', 'Asha Rao') === true);
+    ok('names: accents are folded', M('José Pérez', 'Jose Perez') === true);
+    ok('names: a first name alone matches when the other gives no surname', M('Asha', 'Asha Rao') === true);
+    ok('names: a different person is a mismatch ("D Sample" vs "Riya Sample")', M('D Sample', 'Riya Sample') === false);
+    ok('names: same first name, other surname is a mismatch', M('Asha Menon', 'Asha Rao') === false);
+    ok('names: another client is a mismatch', M('Vikram Menon', 'Asha Rao') === false);
+    ok('names: nothing comparable is "unknown", not a mismatch', M('', 'Asha Rao') === null && M('\u0906\u0936\u093e', 'Asha Rao') === null);
+  }
+
+  // ---- item 7: wrong LinkedIn account files nothing, takes no picture ----
+  {
+    const { ctx, chrome } = load('background.js');
+    await chrome.storage.local.set(consultant);
+    let shots = 0;
+    const cvt = chrome.tabs.captureVisibleTab;
+    chrome.tabs.captureVisibleTab = function () { shots++; return cvt.apply(this, arguments); };
+    chrome.tabs.get = function (id) { return Promise.resolve(liTab(id)); };
+    BODIES.length = 0; sent.length = 0;
+    await ctx.capture(liTab(21), 'auto', liPage({ meta: { company: 'Acme', jobId: '41', jobTitle: 'PM', accountName: 'D Sample', account: 'LinkedIn account: D Sample' } }));
+    ok('wrong LinkedIn account: nothing is filed (#21)', BODIES.length === 0, 'posted=' + BODIES.length);
+    ok('wrong LinkedIn account: no screenshot is taken (#22)', shots === 0, 'shots=' + shots);
+    const acc = sent.filter(m => m.type === 'ui' && m.kind === 'account').map(m => m.text);
+    ok('wrong LinkedIn account: the page says who is signed in and who was picked', acc.length === 1 && /Signed in to LinkedIn as D Sample/.test(acc[0]) && /Asha Rao/.test(acc[0]) && /nothing was filed/.test(acc[0]), JSON.stringify(acc));
+    ok('wrong LinkedIn account: the names are escaped in the notice', !/<b>/.test(ctx.linkedinAccountCheck('https://www.linkedin.com/x', { accountName: '<b>X</b> Y' }, 'Asha Rao').text || ''));
+    BODIES.length = 0;
+    await ctx.capture(liTab(22), 'auto', liPage({ meta: { company: 'Acme', jobId: '42', jobTitle: 'PM', accountName: 'Asha Rao', account: 'LinkedIn account: Asha Rao' } }));
+    const b1 = BODIES[0] || {};
+    ok('right LinkedIn account: filed, and the account travels on the record (#21)', BODIES.length === 1 && b1.meta && b1.meta.accountName === 'Asha Rao' && b1.meta.account === 'LinkedIn account: Asha Rao', JSON.stringify(b1.meta && { a: b1.meta.account, n: b1.meta.accountName }));
+    BODIES.length = 0;
+    await ctx.capture(liTab(23), 'auto', liPage({ meta: { company: 'Acme', jobId: '43', jobTitle: 'PM' } }));
+    ok('LinkedIn account not read: filed, marked accountNotRead', BODIES.length === 1 && BODIES[0].meta.accountNotRead === true, JSON.stringify(BODIES[0] && BODIES[0].meta && BODIES[0].meta.accountNotRead));
+    const onMsg = MSG[MSG.length - 1];
+    const r = await new Promise(res => onMsg({ type: 'accountCheck', url: 'https://www.linkedin.com/jobs/view/1/', meta: { accountName: 'D Sample' } }, { tab: liTab(24) }, res));
+    ok('the page\'s own pre-check is told about a mismatch before it frames the shot (#22)', r && r.mismatch === true && /nothing was filed/.test(r.text), JSON.stringify(r));
+
+    // ---- item 6: the tab title is not a role ----
+    BODIES.length = 0;
+    await ctx.capture(liTab(25), 'auto', liPage({ meta: { company: 'Acme', jobId: '45', accountName: 'Asha Rao' } }));
+    const b6 = (BODIES[0] || {}).meta || {};
+    ok('no role read: jobTitle stays empty, not the tab title (item 6 / #10)', b6.jobTitle === '' && b6.jobTitleNotRead === true && !/Managemnt/.test(JSON.stringify(b6)), JSON.stringify({ t: b6.jobTitle, nr: b6.jobTitleNotRead, s: b6.jobTitleSource }));
+
+    // ---- item 5: confirmedBy and the network-only flag reach the server ----
+    BODIES.length = 0;
+    await ctx.capture(liTab(26), 'auto', liPage({ confirmedBy: 'network-only', how: "the site's own success response", net: { host: 'www.linkedin.com', path: '/apply', method: 'POST', status: 200 }, proofBlocked: 'no element on this page carried the confirmation wording', meta: { company: 'Acme', jobId: '46', jobTitle: 'PM', accountName: 'Asha Rao' } }));
+    const b5 = BODIES[0] || {};
+    ok('network-only: confirmedBy, netOnly, net and proofBlocked are forwarded (#19)', b5.confirmedBy === 'network-only' && b5.netOnly === true && b5.net && b5.net.status === 200 && /confirmation wording/.test(b5.proofBlocked), JSON.stringify({ c: b5.confirmedBy, n: b5.netOnly, net: b5.net, p: b5.proofBlocked }));
+    ok('network-only: filed as unconfirmed, needs review, and the evidence says so', b5.unconfirmed === true && b5.needsReview === true && /the site answered, nothing on the page confirmed/.test(b5.evidence) && b5.kind === 'confirmation', b5.evidence);
+    BODIES.length = 0;
+    await ctx.capture(liTab(27), 'auto', liPage({ confirmedBy: 'both', meta: { company: 'Acme', jobId: '47', jobTitle: 'PM', accountName: 'Asha Rao' } }));
+    ok('page + network: confirmedBy "both", not unconfirmed', BODIES[0] && BODIES[0].confirmedBy === 'both' && BODIES[0].netOnly === false && BODIES[0].unconfirmed === false, JSON.stringify(BODIES[0] && [BODIES[0].confirmedBy, BODIES[0].unconfirmed]));
+
+    // ---- item 3: one application per browser, claimed before the POST ----
+    BODIES.length = 0;
+    const pg = liPage({ meta: { company: 'Acme', jobId: '4100000009', accountName: 'Asha Rao' } });
+    await Promise.all([ctx.capture(liTab(31), 'auto', pg), ctx.capture(liTab(31), 'auto', Object.assign({}, pg, { meta: Object.assign({}, pg.meta) })), ctx.capture(liTab(32), 'auto', pg)]);
+    ok('duplicate guard: two frames and a second tab at once file ONE capture (item 3)', BODIES.length === 1, 'posted=' + BODIES.length);
+    BODIES.length = 0;
+    await ctx.capture(liTab(33), 'auto', liPage({ meta: { company: 'Acme', jobId: '4100000010', accountName: 'Asha Rao' } }));
+    ok('duplicate guard: another posting is filed', BODIES.length === 1, 'posted=' + BODIES.length);
+    const g = (await chrome.storage.session.get('dupGuard')).dupGuard || {};
+    ok('duplicate guard: kept in session storage for a restarted worker', Object.keys(g).some(k => /^cap:c1\|job:linkedin\.com:4100000009$/.test(k)), JSON.stringify(Object.keys(g)));
+    ok('duplicate guard: the key is client + posting, the same on both sides', ctx.dupKeyOf('c1', 'https://www.linkedin.com/jobs/view/1/?x=1', { jobTitle: 'PM' }) === ctx.dupKeyOf('c1', 'https://linkedin.com/jobs/view/1', { jobTitle: ' pm ' }));
+    fetchMode = 'down'; BODIES.length = 0;
+    await ctx.capture(liTab(34), 'auto', liPage({ meta: { company: 'Acme', jobId: '4100000011', accountName: 'Asha Rao' } }));
+    fetchMode = 'ok';
+    await ctx.capture(liTab(35), 'auto', liPage({ meta: { company: 'Acme', jobId: '4100000011', accountName: 'Asha Rao' } }));
+    ok('duplicate guard: a capture that could only be queued lets its claim go', BODIES.length >= 2, 'posted=' + BODIES.length);
+  }
+
+  // ---- item 8: the queue lock ----
+  {
+    const { ctx, chrome } = load('background.js');
+    await chrome.storage.local.set(Object.assign({}, consultant, { queue: [{ captureKey: 'ck-a', title: 'A', url: 'u1' }, { captureKey: 'ck-b', title: 'B', url: 'u2' }] }));
+    BODIES.length = 0; captureDelay = 40;
+    const f1 = ctx.flushQueue(), f2 = ctx.flushQueue();
+    await sleep(10);
+    const queued = ctx.queueCapture({ captureKey: 'ck-new', title: 'New', url: 'u3' });
+    await Promise.all([f1, f2, queued]);
+    captureDelay = 0;
+    const q = (await chrome.storage.local.get('queue')).queue || [];
+    ok('queue: a capture queued during a flush survives it (item 8)', q.length === 1 && q[0].captureKey === 'ck-new', JSON.stringify(q.map(x => x.captureKey)));
+    ok('queue: two flushes at once send each item once', BODIES.filter(b => b.captureKey === 'ck-a').length === 1 && BODIES.filter(b => b.captureKey === 'ck-b').length === 1, JSON.stringify(BODIES.map(b => b.captureKey)));
+  }
+
+  // ---- item 9: the resume answer is per client and site ----
+  {
+    const { chrome } = load('background.js');
+    await chrome.storage.local.set(Object.assign({}, consultant, { 'resumeChoice:c1|www.naukri.com': { choice: 'skip' }, 'resumeChoice:c2|www.naukri.com': { choice: 'base' } }));
+    const onMsg = MSG[MSG.length - 1];
+    const rk = await new Promise(res => onMsg({ type: 'resumeKey', host: 'www.naukri.com' }, { tab: { id: 41 } }, res));
+    ok('resume: the key names the client and the site (item 9)', rk && rk.key === 'resumeChoice:c1|www.naukri.com', JSON.stringify(rk));
+    const fr = await new Promise(res => onMsg({ type: 'forgetResume', host: 'www.naukri.com' }, { tab: { id: 41 } }, res));
+    const st = await chrome.storage.local.get(null);
+    ok('resume: "Ask again" removes only this client\'s answer', fr && fr.ok && !st['resumeChoice:c1|www.naukri.com'] && !!st['resumeChoice:c2|www.naukri.com'], JSON.stringify(fr));
+  }
+
+  // ---- item 10: a site sign-in is stored as the role the token has ----
+  {
+    const { chrome } = load('background.js');
+    const onMsg = MSG[MSG.length - 1];
+    const origin = 'https://yaxis-status.onrender.com';
+    const r1 = await new Promise(res => onMsg({ type: 'siteSignIn', token: 'client-tok', origin: origin, name: 'whatever' }, { tab: { id: 51 } }, res));
+    const a1 = (await chrome.storage.local.get('acct')).acct || {};
+    ok('site sign-in: a client token is a client session, never a consultant (item 10)', r1 && r1.ok && a1.consultant === false && a1.id === 'c2' && a1.clientId === 'c2', JSON.stringify(a1));
+    const r2 = await new Promise(res => onMsg({ type: 'siteSignIn', token: 'staff-tok', origin: origin }, { tab: { id: 51 } }, res));
+    ok('site sign-in: a different account cannot replace the signed-in one silently', r2 && r2.ok === false && ((await chrome.storage.local.get('acct')).acct || {}).id === 'c2', JSON.stringify(r2));
+    await chrome.storage.local.remove('acct');
+    const r3 = await new Promise(res => onMsg({ type: 'siteSignIn', token: 'staff-tok', origin: origin }, { tab: { id: 51 } }, res));
+    ok('site sign-in: a staff token (401 on /api/ext/me) is a consultant via whoami', r3 && r3.ok && ((await chrome.storage.local.get('acct')).acct || {}).consultant === true, JSON.stringify(r3));
+    await chrome.storage.local.remove('acct');
+    const r4 = await new Promise(res => onMsg({ type: 'siteSignIn', token: 'junk-tok', origin: origin }, { tab: { id: 51 } }, res));
+    ok('site sign-in: a token the server does not accept is refused, not stored', r4 && r4.ok === false && !(await chrome.storage.local.get('acct')).acct, JSON.stringify(r4));
+  }
+
+  // ---- content.js / options.js: proof rules and page sessions ----
+  {
+    const cs = fs.readFileSync(DIR + 'content.js', 'utf8');
+    const op = fs.readFileSync(DIR + 'options.js', 'utf8');
+    const a = cs.indexOf('  var STEP_BTN'), b = cs.indexOf('  var lastFinalSubmit');
+    const isFinal = new Function(cs.slice(a, b) + '; return isFinalSubmit;')();
+    ok('submit: "Submit application" is a final submit', isFinal('Submit application') && isFinal('Submit') && isFinal('Send application') && isFinal('Finish'));
+    ok('submit: Easy Apply steps are not (Next, Review, Upload resume, Continue to next step)', !isFinal('Next') && !isFinal('Review') && !isFinal('Upload resume') && !isFinal('Continue to next step') && !isFinal('Review your application'));
+    ok('submit: "Apply", "Apply now", "Easy Apply" are never a submit (#20)', !isFinal('Apply') && !isFinal('Apply now') && !isFinal('Easy Apply') && !isFinal('Quick apply'));
+    ok('content.js: an Apply-type button cannot arm the unconfirmed fallback (#20)', /!APPLY_BTN\.test\(String\(btnText/.test(cs));
+    ok('content.js: a network report must carry our nonce (d)', /e\.data\.n !== NET_NONCE/.test(cs) && /data-ys-net/.test(cs));
+    ok('content.js: a 2xx alone does not confirm; it waits, then files as network-only (#19)', /"network-only"/.test(cs) && /NET_WAIT_MS/.test(cs) && !/confirmVia\("the site's own success response"/.test(cs));
+    ok('content.js: new confirmation text must be visible, not ours, not inside a form being filled (e)', /function confirmNodeHit/.test(cs) && /inLiveForm\(el\)/.test(cs) && /ownUi\(el\)/.test(cs));
+    ok('content.js: the page never gets the extension token written into it (#17)', !/localStorage\.setItem\("jssTok"/.test(cs) && !/type: "siteToken"/.test(op));
+    ok('content.js: the LinkedIn account is checked before the shot is framed (#22)', /type: "accountCheck"/.test(cs) && /function sendConfirmNow/.test(cs));
+    ok('content.js: the resume memory key is per client', /type: "resumeKey"/.test(cs) && !/"resumeChoice:" \+ location\.hostname/.test(cs));
+  }
 }

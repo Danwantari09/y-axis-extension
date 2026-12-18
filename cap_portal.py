@@ -201,7 +201,7 @@ def _capture_payload(srv, cap, prof, rc, receipt_from=""):
     mm = srv.jd_match(jd, used, (prof or {}).get("skills") or []) if used else {"pct": None, "missing": [], "matched": []}
     return {
         "capture": dict({k: cap.get(k) for k in ("id", "clientId", "kind", "url", "title", "time", "evidence", "trigger",
-                                            "shotStrategy", "proofBlocked", "unconfirmed", "meta", "job", "by", "duplicateOf", "resumeBuiltOnSite")},
+                                            "shotStrategy", "proofBlocked", "unconfirmed", "meta", "job", "by", "duplicateOf", "resumeBuiltOnSite", "accountMismatch", "accountCleared")},
                         shotWhy=_shot_reason(cap),
                         # the evidence the record itself carries, with the old promise taken out
                         evidence=_clean_evidence(cap.get("evidence")),
@@ -831,6 +831,60 @@ def _staff_token(srv, who, role="staff", ext=False):
     if role == "consultant":
         p["cv"] = int(srv.jread("meta.json", {}).get("consultantV", 0))
     return _sign(srv, p)
+
+
+REFRESH_FILE = "ext_refresh.json"
+REFRESH_TTL = 90 * 24 * 3600
+
+
+def _refresh_hash(srv, refresh):
+    return hashlib.sha256(_secret(srv) + str(refresh or "").encode()).hexdigest()
+
+
+def _issue_refresh(srv, sub, v):
+    """A long-lived refresh credential for the extension's consultant sign-in. Only its hash is stored, with the
+    account's token version and the consultant version at issue: a password change, a deactivation or a "sign
+    every extension out" makes it useless at once."""
+    refresh = secrets.token_urlsafe(32)
+    now = time.time()
+    with srv.LOCK:
+        rows = srv.jread(REFRESH_FILE, {}) or {}
+        if not isinstance(rows, dict):
+            rows = {}
+        rows = {k: r for k, r in rows.items() if isinstance(r, dict) and float(r.get("exp", 0)) > now}
+        rows[_refresh_hash(srv, refresh)] = {"sub": sub, "role": "consultant", "v": int(v or 0),
+                                             "cv": int(srv.jread("meta.json", {}).get("consultantV", 0)),
+                                             "created": now, "lastUsed": now, "exp": now + REFRESH_TTL}
+        srv.jwrite(REFRESH_FILE, rows)
+    return refresh
+
+
+def _use_refresh(srv, refresh):
+    """The staff member a refresh credential still speaks for, or None."""
+    if not refresh or len(refresh) > 200:
+        return None
+    h = _refresh_hash(srv, refresh)
+    now = time.time()
+    with srv.LOCK:
+        rows = srv.jread(REFRESH_FILE, {}) or {}
+        r = rows.get(h) if isinstance(rows, dict) else None
+        if not isinstance(r, dict) or float(r.get("exp", 0)) <= now or r.get("role") != "consultant":
+            return None
+        sub = str(r.get("sub") or "")
+        a = _accounts(srv).get(sub)
+        if a:
+            if not a.get("active", True) or int(a.get("tokenVersion", 0)) != int(r.get("v", -1)):
+                return None
+            who = {"sub": sub, "name": a.get("name") or sub, "admin": a.get("role") == "admin", "v": int(a.get("tokenVersion", 0))}
+        elif sub and sub in _staff_creds(srv) and int(r.get("v", -1)) == 0:
+            who = {"sub": sub, "name": "Y-Axis admin (built-in)", "admin": True, "v": 0}
+        else:
+            return None
+        if int(srv.jread("meta.json", {}).get("consultantV", 0)) != int(r.get("cv", -1)):
+            return None
+        r["lastUsed"] = now
+        srv.jwrite(REFRESH_FILE, {k: x for k, x in rows.items() if isinstance(x, dict) and float(x.get("exp", 0)) > now})
+    return who
 
 
 def _hash_code(srv, code):
@@ -1489,6 +1543,8 @@ def _jobs_for(srv, cid):
             continue          # junk waits in the staff Needs review queue and is never shown to a client
         if c.get("unconfirmed"):
             continue          # no confirmation page was seen: never shown to a client as an application
+        if c.get("accountMismatch") and not c.get("accountCleared"):
+            continue          # filed from someone else's LinkedIn account: held for staff until they say it was the client's
         rc = next((r for r in rcs if r.get("captureId") == c["id"]), None)
         jobs.append(_job(srv, c, rc, outs))
     jobs.sort(key=lambda j: j["date"] or "", reverse=True)
@@ -1941,7 +1997,8 @@ def handle(h, method, srv):
             sw = _staff_login(srv, un, pw)
             if sw:
                 tok = _staff_token(srv, sw, "consultant", ext=True)
-                h._json({"token": tok, "clientId": "unassigned", "name": "Consultant (%s)" % un, "consultant": True, "resumeConsent": False,
+                h._json({"token": tok, "refresh": _issue_refresh(srv, sw["sub"], sw["v"]),
+                         "clientId": "unassigned", "name": "Consultant (%s)" % un, "consultant": True, "resumeConsent": False,
                          "server": getattr(srv, "PUBLIC_URL", "")})
                 return True
             _fail(key)
@@ -1954,6 +2011,23 @@ def handle(h, method, srv):
                 return True
         _fail(key)
         h._json({"error": "Those credentials do not match an account."}, 401)
+        return True
+    if p == "/api/ext/refresh" and method == "POST":
+        # a new consultant token for the extension from its refresh credential. Any Bearer header is ignored: the
+        # whole point is that the old token has lapsed. Throttled per address like a sign-in.
+        b = _body(h)
+        lock, key = _throttled(h, "#refresh")
+        if lock:
+            h._json({"error": "Too many attempts. Wait 15 minutes and try again."}, 429)
+            return True
+        sw = _use_refresh(srv, str(b.get("refresh") or ""))
+        if not sw:
+            _fail((key[0], key[1]))    # per address only: a refresh that failed elsewhere must not lock everyone out
+            h._json({"error": "That sign-in has expired or was withdrawn. Sign the extension in again."}, 401)
+            return True
+        h._json({"token": _staff_token(srv, sw, "consultant", ext=True), "clientId": "unassigned",
+                 "name": "Consultant (%s)" % sw["sub"], "consultant": True, "resumeConsent": False,
+                 "server": getattr(srv, "PUBLIC_URL", "")})
         return True
     if p == "/api/ext/clients" and method == "GET":
         w = _who(h, srv)
@@ -2426,7 +2500,7 @@ def handle(h, method, srv):
         h._json(_reply)
         return True
         h._json({"capture": {k: cap.get(k) for k in ("id", "clientId", "kind", "url", "title", "time", "evidence", "trigger",
-                                                     "shotStrategy", "proofBlocked", "unconfirmed", "meta", "job", "by", "duplicateOf", "resumeBuiltOnSite")},
+                                                     "shotStrategy", "proofBlocked", "unconfirmed", "meta", "job", "by", "duplicateOf", "resumeBuiltOnSite", "accountMismatch", "accountCleared")},
                  "shotUrl": ("/" + cap["screenshot"]) if cap.get("screenshot") else "",
                  "fullShotUrl": ("/" + cap["fullScreenshot"]) if cap.get("fullScreenshot") else "",
                  "shotCheck": cap.get("shotCheck") or {},
@@ -3063,6 +3137,10 @@ def handle(h, method, srv):
                     if un in accts or un in _staff_creds(srv):
                         h._json({"error": "That username is taken."}, 409)
                         return True
+                    if any(str(x.get("username", "")).lower() == un for x in srv.profiles().values()):
+                        # one name, one person: a staff login that equals a client's let the browser tab decide who you were
+                        h._json({"error": "That username belongs to a client. Staff and client usernames must differ."}, 409)
+                        return True
                     accts[un] = {"name": name, "email": email, "role": role, "passwordHash": hash_pw(pw), "tokenVersion": 0, "active": True,
                                  "createdAt": time.strftime("%Y-%m-%dT%H:%M:%S%z"), "createdBy": who["sub"]}
                     srv.jwrite(STAFF_FILE, accts)
@@ -3493,6 +3571,9 @@ def handle(h, method, srv):
                 if any(x.get("username", "").lower() == un or x.get("email", "").lower() == email for x in ps.values()):
                     h._json({"error": "That username or email already exists."}, 409)
                     return True
+                if un in {str(k).lower() for k in _accounts(srv)} | {str(k).lower() for k in _staff_creds(srv)}:
+                    h._json({"error": "That username belongs to a staff account. Staff and client usernames must differ."}, 409)
+                    return True
                 pid = "u" + secrets.token_hex(4)
                 # a client created to try the platform out is a sample, decided here and not by the list:
                 # sample clients are left out of the counts, so a test record can never inflate a number
@@ -3615,6 +3696,21 @@ def handle(h, method, srv):
             b = _body(h)
             rec, err = gmail_sync.resolve(srv, str(b.get("mailId", "")), str(b.get("action", "")), str(b.get("captureId", "")), who["sub"], b.get("kind"))
             h._json({"error": err} if err else rec, 400 if err else 200)
+            return True
+        if p == "/api/p/staff/account-ok" and method == "POST":
+            # staff checked a capture held for "applied from another LinkedIn account" (a nickname, a maiden name)
+            # and confirm it was the client's own account: it then shows on the client's list
+            cid_ = str(_body(h).get("captureId") or "")
+            with srv.LOCK:
+                caps = srv.jread("captures.json", []) or []
+                cap = next((c for c in caps if c.get("id") == cid_), None)
+                if not cap or not cap.get("accountMismatch"):
+                    h._json({"error": "no held capture with that id"}, 404)
+                    return True
+                cap["accountCleared"] = {"by": who.get("sub"), "at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())}
+                srv.jwrite("captures.json", caps)
+            _audit(srv, who.get("sub"), "confirmed the LinkedIn account was the client's", cid_, (cap["accountMismatch"] or {}).get("account", ""))
+            h._json({"ok": True})
             return True
         if p == "/api/p/staff/capture-meta" and method == "POST":
             b = _body(h)
@@ -4013,6 +4109,7 @@ def handle(h, method, srv):
             acct = _accounts(srv).get(sub) or {}
             nm = acct.get("name") or ("Y-Axis admin" if sub in _staff_creds(srv) else sub)
             h._json({"ok": True, "token": _staff_token(srv, {"sub": sub, "admin": bool(who.get("adm")), "v": int(who.get("v", 0))}, "consultant", ext=True),
+                     "refresh": _issue_refresh(srv, sub, int(who.get("v", 0))),
                      "name": nm, "server": getattr(srv, "PUBLIC_URL", "")})
             return True
         if p == "/api/p/staff/reconcile" and method == "POST":

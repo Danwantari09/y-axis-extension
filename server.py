@@ -34,7 +34,7 @@ STAFF_PASSWORD = os.environ.get("STAFF_PASSWORD", "")
 MAX_BODY = int(os.environ.get("MAX_BODY_MB", "25")) * 1024 * 1024
 # routes anyone can call without signing in: a sign-in form never needs more than a few kilobytes
 PUBLIC_MAX_BODY = 64 * 1024
-PUBLIC_POSTS = ("/api/p/login", "/api/p/forgot", "/api/p/reset", "/api/ext/login", "/api/login",
+PUBLIC_POSTS = ("/api/p/login", "/api/p/forgot", "/api/p/reset", "/api/ext/login", "/api/ext/refresh", "/api/login",
                 "/api/telegram/webhook")
 if HOSTED:
     if not STAFF_USER or len(STAFF_PASSWORD) < 12 or STAFF_PASSWORD in ("staff-demo-1", "change-me-please"):
@@ -821,6 +821,17 @@ def clean_meta(m):
     if isinstance(miss, list):
         out["fieldsMissing"] = [{"label": str((x or {}).get("label", ""))[:80],
                                  "reason": str((x or {}).get("reason", ""))[:120]} for x in miss[:40] if isinstance(x, dict)]
+    # where each field was read from, and which ones could not be read: the review queue needs to know a role that
+    # came from the page title, and a confirmation that only the network saw. Booleans stay booleans.
+    for k in ("jobTitleSource", "companySource", "locationSource", "jobTitleNotRead", "companyNotRead", "siteHost",
+              "readAtSubmit", "confirmedBy", "accountNotRead", "accountName", "accountClientUnknown"):
+        v = m.get(k)
+        if isinstance(v, bool):
+            out[k] = v
+        elif v is not None and not isinstance(v, (dict, list)):
+            v = str(v).strip()[:200]
+            if v:
+                out[k] = v
     return out
 
 
@@ -1317,9 +1328,53 @@ def cap_status(c):
         return "needs_review", [vwhy] + why
     if c.get("unconfirmed"):
         return "unconfirmed", ["submit clicked, no confirmation page seen"] + why
+    m = c.get("meta") or {}
+    am = c.get("accountMismatch")
+    if isinstance(am, dict) and am.get("account"):
+        why.insert(0, "applied from LinkedIn account %s, not %s" % (am.get("account"), am.get("client") or "the client"))
+    if c.get("kind") == "confirmation" and str(c.get("shotStrategy") or "").lower().startswith("the viewport"):
+        why.append("the picture is the whole screen: nothing on the page carried the confirmation wording")
+    if (TITLE_SOURCE.search(str(m.get("jobTitleSource") or "")) or _truthy(m.get("jobTitleNotRead"))
+            or _truthy(m.get("companyNotRead"))):
+        why.append("role read from the page title")
     if why:
         return "needs_review", why
     return "confirmed", []
+
+
+TITLE_SOURCE = re.compile(r"(page|document|tab)[ ._-]?title|^\s*title\s*$", re.I)
+
+
+def _truthy(v):
+    return v is True or (isinstance(v, str) and v.strip().lower() not in ("", "false", "0", "no"))
+
+
+def _name_tokens(n):
+    return [t for t in re.split(r"[^a-z]+", str(n or "").lower()) if t and t not in ("mr", "mrs", "ms", "dr", "miss")]
+
+
+def account_matches(account, client_name):
+    """Is the signed-in LinkedIn account plausibly the client? First names equal; last names equal, or one of them
+    is an initial of the other. A name that cannot be read either side is not a mismatch."""
+    a, c = _name_tokens(account), _name_tokens(client_name)
+    if not a or not c:
+        return True
+    if a[0] != c[0]:
+        return False
+    if len(a) == 1 or len(c) == 1:
+        return True
+    la, lc = a[-1], c[-1]
+    return la == lc or (len(la) == 1 and lc.startswith(la)) or (len(lc) == 1 and la.startswith(lc))
+
+
+NET_ONLY_EVIDENCE = "site's own success response"
+
+
+def _netonly_claim(p):
+    m = p.get("meta") if isinstance(p.get("meta"), dict) else {}
+    cb = str(p.get("confirmedBy") or m.get("confirmedBy") or "").strip().lower()
+    return (cb == "network-only" or p.get("netOnly") is True
+            or NET_ONLY_EVIDENCE in str(p.get("evidence") or "").lower().replace("\u2019", "'"))
 
 
 def clean_url(u):
@@ -1789,10 +1844,19 @@ def save_capture(p):
         log_sf_cleared([_r])
     log_sf_cleared(clear_site_name_company(rec, run="ingest"))
     if (not p.get("unconfirmed") and rec.get("kind") == "confirmation" and not shotfile and not fullfile
-            and len(str(rec.get("evidence") or "").strip()) < 8 and p.get("confirmedBy") not in ("network", "both")
+            and len(str(rec.get("evidence") or "").strip()) < 8 and p.get("confirmedBy") != "both"
             and not confirmation_on_page(rec)):
-        # nothing shows the employer received it: no picture, no confirmation wording, no answer from the site.
+        # nothing shows the employer received it: no picture, no confirmation wording on the page. A network answer
+        # alone is no longer enough: a reply to a click is not proof that the application went in.
         # Filed, but labelled unconfirmed, so it never reads the same as an application with proof behind it.
+        p = dict(p, unconfirmed=True)
+    net_only = False
+    if (rec.get("kind") == "confirmation" and _netonly_claim(p)
+            and not rec["shotStrategy"].lower().startswith(("the confirmation element", "the job header"))
+            and not confirmation_on_page(rec)):
+        # the site answered its apply request, but nothing on the page said the application was received and the
+        # picture is not of a confirmation: that waits for staff, and is never shown to the client as applied
+        net_only = True
         p = dict(p, unconfirmed=True)
     if p.get("unconfirmed"):
         rec["unconfirmed"] = True   # submit was clicked but no confirmation page was seen
@@ -1811,8 +1875,12 @@ def save_capture(p):
             rec["evidence"] = "confirmed by the page we captured: " + said[:200]
     if rec["proofBlocked"]:
         rec["shotUnverified"] = rec.get("shotUnverified") or ("the picture may not show the confirmation: " + rec["proofBlocked"])
-    if p.get("confirmedBy") in ("network", "state", "both"):
+    if p.get("confirmedBy") in ("network", "state", "both") and not net_only:
         rec["confirmedBy"] = p["confirmedBy"]   # which signal confirmed this application
+    if net_only and rec.get("unconfirmed"):
+        rec["confirmedBy"] = "network-only"
+        rec["evidenceBeforeReview"] = rec.get("evidence") or ""
+        rec["evidence"] = "the site answered; nothing on the page confirmed"
     if rec["clientId"] in ("", "unassigned"):
         rec["clientId"] = "unassigned"
         rec["detected"] = detected_person(rec["fields"])   # who the form says it was for, to assign later
@@ -1820,6 +1888,7 @@ def save_capture(p):
         if mm:                                              # contact details equal a registered client's
             rec["clientId"] = mm[0]
             rec["match"] = {"basis": mm[1], "value": mm[2], "auto": True, "how": "rules (no LLM)", "time": time.strftime("%Y-%m-%dT%H:%M:%S%z")}
+    check_account(rec)
     # check the screenshot actually came out; if not, keep the capture but fall back to the page link
     if shotfile:
         if GEMINI_KEY:
@@ -1971,6 +2040,12 @@ def save_capture(p):
                         break
         except Exception:
             pass
+        if not rec.get("duplicateOf"):
+            d = find_recent_duplicate(rec, caps)
+            if d:
+                # kept, never dropped: hidden from the client like any later copy, and staff can split it again
+                rec["duplicateOf"] = d["id"]
+                rec["duplicateWhy"] = "the same page and role were filed for this client within ten minutes"
         caps.append(rec)
         jwrite("captures.json", caps)
     # A capture that was matched to a client by email or phone is assigned in every way that matters, so it
@@ -1991,6 +2066,72 @@ def save_capture(p):
         except Exception as e:
             rec["receiptError"] = "receipt writer failed: " + str(e)[:120]
     return rec
+
+
+def check_account(rec):
+    """Whose LinkedIn sent this application. A signed-in account that is not plausibly the client is held for
+    review with both names on the row; an account that could not be read on LinkedIn is noted, not blocked."""
+    m = rec.get("meta") or {}
+    # the extension sends "LinkedIn account: <name>" in account and the bare name in accountName
+    acct = re.sub(r"^\s*(linkedin|naukri|indeed)\s+account\s*:\s*", "", str(m.get("accountName") or m.get("account") or ""), flags=re.I).strip()
+    if rec.get("clientId") in ("", "unassigned"):
+        return
+    with LOCK:
+        cname = str((profiles().get(rec["clientId"]) or {}).get("name") or "")
+    if acct:
+        if cname and not account_matches(acct, cname):
+            rec["accountMismatch"] = {"account": acct[:120], "client": cname[:120]}
+        return
+    try:
+        host = (urlsplit(rec.get("url") or "").hostname or "").lower()
+    except Exception:
+        host = ""
+    if (host == "linkedin.com" or host.endswith(".linkedin.com")) and _truthy(m.get("accountNotRead")):
+        why = m.get("accountNotRead")
+        rec["accountNote"] = "the signed-in LinkedIn account could not be read" + (
+            ": " + str(why)[:160] if isinstance(why, str) and why.strip().lower() not in ("true", "1", "yes") else "")
+
+
+def _norm_title(t):
+    return re.sub(r"[^a-z0-9]+", " ", str(t or "").lower()).strip()
+
+
+def _posting_url(c):
+    u = str((c.get("job") or {}).get("url") or "").strip()
+    if not u:
+        return ""
+    try:
+        return jobcat.canon_url(u)
+    except Exception:
+        return clean_url(u)
+
+
+def find_recent_duplicate(rec, caps, window=600):
+    """The same client, the same kind, the same page (or the same posting) and the same role within ten minutes:
+    the extension stamps every attempt with a fresh key, so this is what catches a capture filed twice."""
+    try:
+        t_new = _parse_time(rec.get("time"))
+    except Exception:
+        return None
+    title = _norm_title((rec.get("meta") or {}).get("jobTitle"))
+    url, purl = rec.get("url") or "", _posting_url(rec)
+    for c in reversed(caps):
+        if c.get("id") == rec.get("id") or c.get("duplicateOf"):
+            continue
+        if c.get("clientId") != rec.get("clientId") or c.get("kind") != rec.get("kind"):
+            continue
+        if c.get("unconfirmed") and not rec.get("unconfirmed"):
+            continue      # a confirmed copy is never hidden behind an unconfirmed one
+        if not ((url and c.get("url") == url) or (purl and _posting_url(c) == purl)):
+            continue
+        if _norm_title((c.get("meta") or {}).get("jobTitle")) != title:
+            continue
+        try:
+            if abs(t_new - _parse_time(c.get("time", ""))) <= window:
+                return c
+        except Exception:
+            continue
+    return None
 
 
 def _parse_time(t):
@@ -3114,7 +3255,7 @@ class Handler(SimpleHTTPRequestHandler):
                     self._to_sign_in(path)
                 return True
             owner = None
-            m = re.match(r"^/data/shots/(cap-\d+)(-full)?\.png$", path)
+            m = re.match(r"^/data/shots/(cap-\d+)(-full|-late)?\.png$", path)
             if m:
                 c = next((c for c in jread("captures.json", []) if c["id"] == m.group(1)), None)
                 owner = c and c.get("clientId")
@@ -3517,23 +3658,40 @@ class Handler(SimpleHTTPRequestHandler):
             if not cap_id or not shot.startswith("data:image/png;base64,"):
                 self._json({"error": "captureId and a png screenshot are required"}, 400)
                 return
-            rel = "data/shots/%s.png" % cap_id
-            with open(os.path.join(ROOT, rel), "wb") as f:
-                f.write(base64.b64decode(shot.split(",", 1)[1]))
-            ok, why, how = check_screenshot_file(os.path.join(ROOT, rel))
+            # A late picture only ever fills a gap. It is written to its own file, never over the capture's own
+            # picture, and a capture that already has one refuses it: good proof used to be overwritten, or set to
+            # nothing when the late picture failed its check, and the receipt was deleted with it.
+            rel = "data/shots/%s-late.png" % cap_id
             with LOCK:
                 caps = jread("captures.json", [])
                 cap = next((c for c in caps if c["id"] == cap_id), None)
                 if not cap:
-                    self._json({"error": "capture not found"}, 404)
+                    self._json({"ok": False, "error": "capture not found"}, 404)
                     return
-                cap["screenshot"] = rel if ok else None
+                if cap.get("screenshot") or cap.get("lateShot"):
+                    self._json({"ok": False, "error": "this capture already has a screenshot"}, 409)
+                    return
+                try:
+                    with open(os.path.join(ROOT, rel), "wb") as f:
+                        f.write(base64.b64decode(shot.split(",", 1)[1]))
+                except Exception:
+                    self._json({"ok": False, "error": "the screenshot could not be read"}, 400)
+                    return
+                ok, why, how = check_screenshot_file(os.path.join(ROOT, rel))
+                now = time.strftime("%Y-%m-%dT%H:%M:%S%z")
+                cap["screenshot"] = rel
+                cap["lateShot"] = {"file": rel, "at": now, "ok": ok}
+                cap["shotAddedBy"] = "by hand"
+                cap["shotAddedAt"] = now
                 cap["shotCheck"] = {"ok": ok, "how": how, "detail": why + " (added after the capture)"}
-                cap.pop("proofLink", None) if ok else None
+                if ok:
+                    cap.pop("proofLink", None)
+                else:
+                    cap["shotUnverified"] = why
+                # "unconfirmed" is left exactly as it was: a picture added later is not a confirmation
                 jwrite("captures.json", caps)
-                rs = jread("receipts.json", [])
-                jwrite("receipts.json", [r for r in rs if r.get("captureId") != cap_id])
             if cap.get("kind") == "confirmation" and not cap.get("duplicateOf"):
+                # make_receipt keeps the receipt number of the receipt it replaces
                 threading.Thread(target=make_receipt, args=(cap_id,), daemon=True).start()
             self._json({"ok": ok, "detail": why})
             return

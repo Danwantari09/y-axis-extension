@@ -1,4 +1,4 @@
-let API = "http://localhost:8000", TOKEN = "";
+let API = "https://yaxis-status.onrender.com", TOKEN = "";
 const sel = document.getElementById("client"), msg = document.getElementById("msg"), watch = document.getElementById("watch");
 /* The hosted server sleeps when idle and takes up to ~50 s to wake. Wake it as soon as the popup
    opens and give the first call a second chance, instead of showing "cannot reach the server". */
@@ -66,7 +66,7 @@ async function doSignIn() {
     const r = await fetch(url + "/api/ext/login", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ username: un, password: pw, kind: "consultant" }) });
     const j = await r.json().catch(() => null);
     if (!r.ok || !j || !j.token) { err.textContent = (j && j.error) || ("Sign-in failed (" + r.status + ")."); return; }
-    await chrome.storage.local.set({ backendUrl: url, token: j.token, acct: { token: j.token, clientId: j.clientId, name: j.name, consultant: true }, authProblem: { on: false } });
+    await chrome.storage.local.set({ backendUrl: url, token: j.token, acct: { token: j.token, clientId: j.clientId, name: j.name, consultant: true, refresh: String(j.refresh || "") }, authProblem: { on: false } });
     document.getElementById("so-pw").value = "";
     await load();
   } catch (e) { err.textContent = "Could not reach " + url + "."; }
@@ -103,8 +103,10 @@ async function resumeSite() {
   let tab = null, host = "";
   try { [tab] = await chrome.tabs.query({ active: true, currentWindow: true }); host = new URL(tab.url).hostname; } catch (e) { return; }
   if (!host || !/^https?:/.test(tab.url)) return;
-  const key = "resumeChoice:" + host;
-  const local = ((await chrome.storage.local.get([key])) || {})[key] || null;
+  /* per client and site (item 9): one client's "skip" must not decide for another client on the same site */
+  const rk = await chrome.runtime.sendMessage({ type: "resumeKey", host: host, tabId: tab.id }).catch(() => null);
+  const key = (rk && rk.key) || "";
+  const local = key ? (((await chrome.storage.local.get([key])) || {})[key] || null) : null;
   const srv = await chrome.runtime.sendMessage({ type: "resumeMemory", host: host, tabId: tab.id }).catch(() => null);
   const mem = srv && srv.remembered;
   let what = "";

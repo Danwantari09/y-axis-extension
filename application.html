@@ -121,7 +121,8 @@ details summary{cursor:pointer;font-size:12.5px;color:var(--brand2);font-weight:
   <a href="/dashboard.html"><img src="assets/yaxis-logo.png" alt="Y-Axis"></a>
   <a class="back" href="/dashboard.html">&larr; My applications</a>
   <span class="who" id="who"></span>
-</div></div>
+  <a class="back" href="#" id="signout" style="margin-left:auto">Sign out</a>
+</div></div><script>(function(){var b=document.getElementById("signout");if(b)b.onclick=function(e){e.preventDefault();try{fetch("/api/p/logout",{method:"POST"});}catch(x){}try{["jssTok","jssRole","jssName","jssAdm"].forEach(function(k){localStorage.removeItem(k);sessionStorage.removeItem(k);});}catch(x){}location.href="/dashboard.html";};})();</script>
 <div class="wrap" id="root"><div class="load"><div class="sk h"></div><div class="sk p"></div><div class="sk b"></div></div></div>
 <script>
 function safeUrl(u){var s=String(u==null?"":u).trim(),k=s.replace(/[\s\x00-\x1f]/g,"");return(/^(https?:|mailto:|tel:)/i.test(k)||!/^[a-z][a-z0-9+.\-]*:/i.test(k))?s:"";}
@@ -154,7 +155,7 @@ else{
        whose record is being read. The client's own path below is unchanged. */
     Promise.all([api("/api/p/staff/record?id="+encodeURIComponent(ID)),api("/api/p/capture?id="+encodeURIComponent(ID))]).then(function(res){
       var rec=res[0].j||{},cap=res[1].j||{};
-      if(res[0].s===401){fail("Please sign in first",'<p><a href="/dashboard.html?next='+encodeURIComponent("/application.html?id="+ID)+'">Sign in</a> as staff to read this record.</p>');return;}
+      if(res[0].s===401){(function(){try{["jssTok","jssRole","jssName","jssAdm"].forEach(function(k){localStorage.removeItem(k);sessionStorage.removeItem(k);});}catch(x){}location.replace("/dashboard.html?next="+encodeURIComponent(location.pathname+location.search));})();return;}
       if(res[0].s!==200||!rec.client){fail("That record could not be opened",'<p>'+esc(rec.error||"The server did not return the record.")+'</p><p><a href="/dashboard.html">Back to the dashboard</a></p>');return;}
       if(!rec.job){fail("This capture is not one of "+rec.client.name+"'s applications",'<p>'+esc(rec.why||"")+'</p><p><a href="/capture.html?id='+encodeURIComponent(ID)+'">Open the capture itself</a></p>');return;}
       render(rec.job,cap,rec.dashboard||{});
@@ -163,7 +164,7 @@ else{
   } else {
   Promise.all([api("/api/p/me/dashboard"),api("/api/p/capture?id="+encodeURIComponent(ID))]).then(function(res){
     var dash=res[0].j||{},cap=res[1].j||{};
-    if(res[0].s===401||res[1].s===401){fail("Please sign in first",'<p><a href="/dashboard.html">Sign in</a> to see this application.</p>');return;}
+    if(res[0].s===401||res[1].s===401){(function(){try{["jssTok","jssRole","jssName","jssAdm"].forEach(function(k){localStorage.removeItem(k);sessionStorage.removeItem(k);});}catch(x){}location.replace("/dashboard.html?next="+encodeURIComponent(location.pathname+location.search));})();return;}
     var jobs=(dash.jobs||[]);
     var j=jobs.filter(function(x){return x.id===ID;})[0];
     if(!j){fail("That application is not on your record",'<p>Nothing under that reference is filed for you. It may belong to another client, or it may have been removed by your consultant.</p><p><a href="/dashboard.html">Back to my applications</a></p>');return;}

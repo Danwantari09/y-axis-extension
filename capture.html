@@ -39,7 +39,8 @@ a.link{color:var(--brand2);text-decoration:none;font-size:13.5px}
   <a href="/dashboard.html"><img src="assets/yaxis-logo.png" alt="Y-Axis"></a>
   <a class="back" href="#" id="backapp">&larr; The application</a>
   <span class="acts"><a href="#" id="dl" class="btn" style="display:none">Download PDF</a><span id="dlwait" class="mut small" style="display:none">Preparing the PDF…</span><a href="/dashboard.html?tab=proofs" class="btn secondary">All proofs</a></span>
-</div></div>
+  <a class="back" href="#" id="signout" style="margin-left:12px">Sign out</a>
+</div></div><script>(function(){var b=document.getElementById("signout");if(b)b.onclick=function(e){e.preventDefault();try{fetch("/api/p/logout",{method:"POST"});}catch(x){}try{["jssTok","jssRole","jssName","jssAdm"].forEach(function(k){localStorage.removeItem(k);sessionStorage.removeItem(k);});}catch(x){}location.href="/dashboard.html";};})();</script>
 <div class="wrap" id="main"><p class="miss">Loading…</p></div>
 <script>
 function esc(s){return String(s==null?"":s).replace(/[&<>"]/g,function(c){return({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"})[c];});}
@@ -58,7 +59,7 @@ function cleanPlace(v) {
 }
 var id = new URLSearchParams(location.search).get("id") || "", t = tok();
 fetch("/api/p/capture?id=" + encodeURIComponent(id), { cache: "no-store", headers: t ? { Authorization: "Bearer " + t } : {} })
-  .then(function (r) { if (r.status === 401) throw new Error("Sign in on the dashboard first, then open this page again."); if (r.status === 403) throw new Error("That capture belongs to another client."); return r.json(); })
+  .then(function (r) { if (r.status === 401) { (function(){try{["jssTok","jssRole","jssName","jssAdm"].forEach(function(k){localStorage.removeItem(k);sessionStorage.removeItem(k);});}catch(x){}location.replace("/dashboard.html?next="+encodeURIComponent(location.pathname+location.search));})(); return new Promise(function () {}); } if (r.status === 403) throw new Error("That capture belongs to another client."); return r.json(); })
   .then(function (d) {
     var c = d.capture || {}, m = c.meta || {}, j = c.job || {}, r = d.resume || {};
     window._cap = c;
@@ -107,6 +108,8 @@ fetch("/api/p/capture?id=" + encodeURIComponent(id), { cache: "no-store", header
         "<tr><th>Posting</th><td>" + ((d.links && d.links.posting) ? "<a class='link' href='" + esc(d.links.posting) + "' target='_blank' rel='noopener'>" + esc(d.links.posting) + "</a>" : "<span class='mut'>the posting's address was not captured</span>") + "</td></tr>" +
         (c.url && j.url && c.url !== j.url ? "<tr><th>Applied at</th><td><a class='link' href='" + esc(c.url) + "' target='_blank' rel='noopener'>" + esc(c.url) + "</a></td></tr>" : "") +
       "</table></div>" +
+      ((d.viewer !== "client" && c.accountMismatch && !c.accountCleared)
+        ? "<div class='box' style='border-color:#e6b8b0;background:#fbefec'><h2>Held: another LinkedIn account</h2><p>This was filed while LinkedIn was signed in as <b>" + esc(c.accountMismatch.account || "") + "</b>, not " + esc(c.accountMismatch.client || "the client") + ". The client does not see it. If that account is the client's own (a nickname, another spelling), release it.</p><p><button id='acctok'>It is the client's account: show it to them</button></p></div>" : "") +
       "<div class='box'><h2>What was submitted</h2>" + answers + "</div>" +
       // what the form refused is a note for the consultant, and only when there is something in it
       ((d.viewer !== "client" && (d.missing || []).length)
@@ -194,6 +197,11 @@ document.addEventListener("click", function (ev) {
   var id2 = ev.target.id;
   if (id2 === "usebase") sendResume({ captureId: id, mode: "base" });
   if (id2 === "skipres") sendResume({ captureId: id, mode: "skip" });
+  if (id2 === "acctok") {
+    fetch("/api/p/staff/account-ok", { method: "POST", headers: Object.assign({ "Content-Type": "application/json" }, t ? { Authorization: "Bearer " + t } : {}),
+      body: JSON.stringify({ captureId: id }) }).then(function (r) { return r.json(); })
+      .then(function (j) { if (j.ok) location.reload(); else alert(j.error || "could not release it"); });
+  }
   if (id2 === "askagain") {
     // undo this client's answer for this site: the question comes back here and in the extension
     var cc = window._cap || {};

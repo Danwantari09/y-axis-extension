@@ -103,6 +103,16 @@ var CONFIRM = /(application (has been |was )?(received|submitted|sent|complete)|
        sites put it in the path (/apply, /easy-apply) */
     return /applicanttrackingsystem|(?:^|[\/?#&=])(?:easy-?)?apply(?:[\/?#&=]|$)/i.test(location.pathname + location.search);
   }
+  /* a page that is the site's application form rather than the posting: /apply, /easy-apply, the ATS query
+     LinkedIn adds, or a confirmation address. Its text is fields and buttons, so it is never a job snapshot. */
+  function isApplyFlowPage() {
+    try {
+      var u = location.pathname + location.search;
+      if (/applicanttrackingsystem|(?:^|[\/?#&=])(?:easy-?)?apply(?:[\/?#&=]|$)/i.test(u)) return true;
+      if (CONFIRM_PATH.test(location.pathname)) return true;
+      return applyContext();
+    } catch (e) { return false; }
+  }
   function controls() {
     var all = deepAll("input, select, textarea").filter(function (e) { return !inChat(e); });
     if (!IS_LI) {
@@ -486,7 +496,8 @@ var CONFIRM = /(application (has been |was )?(received|submitted|sent|complete)|
       });
     } catch (e) {}
     function mt(n) { var e = document.querySelector('meta[property="' + n + '"],meta[name="' + n + '"]'); return e && e.content ? e.content : ""; }
-    if (!m.company) m.company = (mt("og:site_name") || "").slice(0, 120);
+    /* og:site_name is deliberately not used for the employer: it names the website ("Ennismore Careers"), which is
+       how the site's own name ended up on a Hoxton job. It is read only as evidence, in the console line. */
     /* LinkedIn: titles come as "Company hiring Title in Place | LinkedIn", and the logged-in app
        renders the job card with stable class names. Read both. */
     if (IS_LI) {
@@ -528,7 +539,7 @@ var CONFIRM = /(application (has been |was )?(received|submitted|sent|complete)|
       /* the page title on a job page reads "Job title | Company | LinkedIn" */
       if (/\/jobs\/view\//.test(location.pathname)) {
         var tparts = document.title.replace(/^\(\d+\)\s*/, "").split(/\s+\|\s+/).map(function (x) { return x.trim(); }).filter(function (x) { return x && !/^linkedin$/i.test(x); });
-        if (tparts.length >= 2) { if (!m.jobTitle) m.jobTitle = tparts[0].slice(0, 120); if (!m.company) m.company = tparts[1].slice(0, 120); }
+        if (tparts.length >= 2) { if (!m.titleRole) m.titleRole = tparts[0].slice(0, 120); if (!m.company) m.company = tparts[1].slice(0, 120); }
       }
       /* the Easy Apply window names the company ("Apply to Acme"), and the confirmation too ("Your application was sent to Acme") */
       deepAll("h1,h2,h3,[role=heading]").forEach(function (h) {
@@ -552,6 +563,25 @@ var CONFIRM = /(application (has been |was )?(received|submitted|sent|complete)|
     if (at && !m.jobTitle) m.jobTitle = at[1].trim();
     var h1 = document.querySelector("h1");
     if (!m.jobTitle && h1 && !CONFIRM.test(h1.innerText || "")) m.jobTitle = (h1.innerText || "").replace(/\s+/g, " ").trim().slice(0, 120);
+    /* LinkedIn's Easy Apply modal covers the job page but does not replace it: the posting's own heading is still
+       in the document while the modal is open, and it is the only place the ROLE appears - the modal's confirmation
+       names the company alone ("Your application was sent to Kuche7!"). Read it before giving up on the role. */
+    if (!m.jobTitle) {
+      var linked = document.querySelector('[data-testid="jobsearch-JobInfoHeader-title"], .job-details-jobs-unified-top-card__job-title, .top-card-layout__title, h1.t-24, h1[class*="job-title"]');
+      if (linked) {
+        var lt = String(linked.innerText || linked.textContent || "").replace(/\s+/g, " ").trim();
+        if (lt && !CONFIRM.test(lt) && lt.length <= 120) { m.jobTitle = lt; m.jobTitleSource = "the job heading behind the form"; }
+      }
+    }
+    /* Only now, with every heading on the page read and none of them usable, does the document title supply the
+       role - and it is labelled as what it is, because a site's own document title is the weakest source there is. */
+    if (!m.jobTitle && m.titleRole) { m.jobTitle = m.titleRole; m.jobTitleSource = "the document title (no heading on the page)"; }
+    delete m.titleRole;
+    /* the modal's own company line, when the posting header did not give one */
+    if (!m.company) {
+      var cm = String(pageText()).match(/your application was sent to\s+([^!.\n]{2,80})/i);
+      if (cm) { m.company = cm[1].replace(/\s+/g, " ").trim().slice(0, 120); m.companySource = "the confirmation wording on the page"; }
+    }
     var t = pageText();
     /* whole words only ("Preferences" is not a reference), and the value must contain a digit */
     var ref = t.match(/\b(?:reference|ref(?:\s*(?:no|number|id))?|application\s*(?:id|number|ref)|req(?:uisition)?\s*(?:id|no))\b\.?\s*[:#.\-]?\s*(?=[A-Z0-9\-\/]*\d)([A-Z0-9][A-Z0-9\-\/]{3,})\b/i);
@@ -610,7 +640,7 @@ var CONFIRM = /(application (has been |was )?(received|submitted|sent|complete)|
     try { m.sf = sfFromPage(m, jobPageText(), t); } catch (e) {}
     try {
       var who = NK ? nkIdentity() : (IS_LI ? liIdentity() : null);
-      if (who && who.name) m.account = (NK ? "Naukri account: " : "LinkedIn account: ") + who.name;
+      if (who && who.name) { m.account = (NK ? "Naukri account: " : "LinkedIn account: ") + who.name; m.accountName = String(who.name).slice(0, 80); }
     } catch (e) {}
     if (m.jobTitle && NOT_A_JOB_TITLE.test(m.jobTitle)) { m.jobTitleRejected = m.jobTitle; m.jobTitle = ""; }
     return m;
@@ -789,19 +819,217 @@ var CONFIRM = /(application (has been |was )?(received|submitted|sent|complete)|
       return false;
     } catch (e) { return false; }
   }
+  /* The posting's own text, not the page's. LinkedIn keeps a "similar jobs" rail under the ad, and each entry
+     there carries its own title and pay: reading the page's whole text hands a neighbouring job's figures to this
+     one. This returns the description block plus the top card, and nothing from the rail. */
+  function liPostingText() {
+    try {
+      var parts = [];
+      var desc = deepOne('.description__text, .show-more-less-html__markup, .jobs-description__content, .jobs-box__html-content, [class*="jobs-description"], #job-details');
+      if (desc) parts.push(String(desc.innerText || "").trim());
+      var card = deepOne('.job-details-jobs-unified-top-card, .topcard, .job-details-jobs-unified-top-card__content--two-pane, .jobs-unified-top-card');
+      if (card) parts.push(String(card.innerText || "").trim());
+      if (!parts.length) return "";
+      return parts.join("\n").replace(/\s+/g, " ").trim().slice(0, 6000);
+    } catch (e) { return ""; }
+  }
   function cardText() {
     var card = deepOne(".job-details-jobs-unified-top-card, .jobs-unified-top-card, .jobs-search__job-details--container, .job-view-layout");
     return card ? String(card.innerText || "").replace(/\s+/g, " ").trim().slice(0, 1200) : "";
   }
+  /* A posting usually states its employer and its place in structured data before it says them in prose: the
+     schema.org JobPosting block (hiringOrganization, jobLocation) and the itemprop attributes every ATS emits.
+     Reading those first is what stops a page that names "The Hoxton, Holborn" twice from reporting "not on the
+     page". Only what the page itself carries is used; nothing is guessed from the host. */
+  function ldJob() {
+    try {
+      var out = {};
+      var lds = document.querySelectorAll('script[type="application/ld+json"]');
+      for (var i = 0; i < lds.length; i++) {
+        var raw = lds[i].textContent || "";
+        if (!/JobPosting/i.test(raw)) continue;
+        var j = null;
+        try { j = JSON.parse(raw); } catch (e) { continue; }
+        var arr = Array.isArray(j) ? j : (j["@graph"] || [j]);
+        for (var k = 0; k < arr.length; k++) {
+          var o = arr[k] || {};
+          if (!/JobPosting/i.test(String(o["@type"] || ""))) continue;
+          var org = o.hiringOrganization || {};
+          if (org && (org.name || typeof org === "string")) out.company = String(org.name || org).trim();
+          var loc = o.jobLocation || (Array.isArray(o.jobLocation) ? o.jobLocation[0] : null) || {};
+          var addr = (Array.isArray(loc) ? (loc[0] || {}) : loc).address || {};
+          if (addr) {
+            out.city = String(addr.addressLocality || "").trim();
+            out.state = String(addr.addressRegion || "").trim();
+            out.country = String(addr.addressCountry || "").trim();
+          }
+          if (!out.title && o.title) out.title = String(o.title).trim();
+          if (!out.description && o.description) out.description = String(o.description).replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+          if (out.company || out.city) return out;
+        }
+      }
+      return out;
+    } catch (e) { return {}; }
+  }
+  var POSTCODE_RE = /\b(?:WC|EC|E|N|NW|SE|SW|W)\d{1,2}[A-Z]?\s?\d[A-Z]{2}\b|\b[A-Z]{2}\s?\d{5}\b/;
+  var NAME_RE = /^[A-Z][A-Za-z0-9'&.\- ]{2,40}$/;
+  var NOT_A_NAME_RE = /^(careers?|jobs?|home|apply|apply now|contact|about|menu|search|the site|job details|company description|job description|description|location|address|overview|summary|details|share|save|print|take me back|back to jobs|back to search|back)$/i;
+  function addressLines(sourceText) {
+    return String(sourceText || "").replace(/\r/g, "").split(/\n+/)
+      .map(function (s) { return String(s || "").replace(/\s+/g, " ").trim(); })
+      .filter(Boolean);
+  }
+  /* The brand the address block prints, without caring how the block is split across elements.
+
+     The live page renders "THE HOXTON, HOLBORN | 199-206 HIGH HOLBORN, LONDON WC1V 7BD, UK" in two pieces, and the
+     pipe may be its own element, so the rule never depends on the pipe: find the line that carries the postcode,
+     take its first comma token; if that is not a name (it is the street, so it has digits), take the line above and
+     its first comma token; then one more line above. Headings and site words are refused, so the walk cannot pick
+     "Job details" as an employer. */
+  function employerFromAddressBlock(sourceText) {
+    try {
+      var lines = addressLines(sourceText || document.body.innerText || "");
+      for (var i = 0; i < lines.length; i++) {
+        if (!POSTCODE_RE.test(lines[i])) continue;
+        /* ONLY the line carrying the postcode, and only the left of the pipe, before its first comma. The page's
+           back link sits on the line above the block ("Take me back"), and walking upward picked it as an employer;
+           anchoring on the postcode line itself cannot do that. If this line has no name before the postcode,
+           refuse - do not climb. */
+        var line = lines[i];
+        if (line.indexOf("|") < 0) {
+          /* no pipe: the name can only be there if the line has a comma before the postcode */
+          var before = line.split(POSTCODE_RE)[0] || "";
+          if (before.indexOf(",") < 0) return "";
+        }
+        var left = line.split("|")[0];
+        var first = left.split(",")[0].replace(/\s+/g, " ").trim();
+        if (!first || !NAME_RE.test(first) || /\d/.test(first) || NOT_A_NAME_RE.test(first)) return "";
+        if (first.split(" ").length > 6) return "";      /* a sentence is not an employer */
+        /* the address block prints the brand and then the district ("THE HOXTON, HOLBORN | ..."). A single word
+           before the comma is the district on its own ("HOLBORN | ..."), which is a place, not an employer. */
+        if (first.split(" ").length < 2) return "";
+        return first;
+      }
+      return "";
+    } catch (e) { return ""; }
+  }
+  /* One line in the console naming where the employer came from, on every capture. Four attempts at this field were
+     guesses at a page nobody here can open; this makes the next check read the answer instead. */
+  function traceEmployer(step, value, extra) {
+    try {
+      var ld = ldJob();
+      var block = (function () {
+        var lines = addressLines(String(document.body.innerText || ""));
+        for (var i = 0; i < lines.length; i++) {
+          if (POSTCODE_RE.test(lines[i])) return lines.slice(Math.max(0, i - 2), i + 1).join("\\n");
+        }
+        return "(no line with a postcode found)";
+      })();
+      console.info("YAXIS-EMPLOYER step=" + step + " value=" + JSON.stringify(String(value || "")) +
+        " | title=" + JSON.stringify(String(document.title || "")) +
+        " | og:site_name=" + JSON.stringify(String((document.querySelector('meta[property="og:site_name"]') || {}).content || "")) +
+        " | jsonld.hiringOrganization=" + JSON.stringify(String(ld.company || "")) +
+        " | addressBlock=" + JSON.stringify(block) +
+        (extra ? " | " + extra : ""));
+    } catch (e) {}
+  }
+  /* The address a page prints, when it prints one: a UK postcode ("London WC1V 6DR"), a US ZIP ("Austin, TX
+     78701"), or a plain "District, City". Read from the text only, and only the part that looks like an address -
+     a page that prints its address should not report "not on the page". */
+  function addressLine(text) {
+    try {
+      var s = String(text || "");
+      var uk = s.match(/\b([A-Z][A-Za-z'\-]+(?:\s+[A-Z][A-Za-z'\-]+)?)\s*,?\s*((?:WC|EC|E|N|NW|SE|SW|W)\d{1,2}[A-Z]?\s?\d[A-Z]{2})\b/);
+      if (uk) return uk[1] + ", United Kingdom";
+      var uk2 = s.match(/\b(London|Manchester|Birmingham|Leeds|Bristol|Edinburgh|Glasgow|Liverpool|Sheffield|Nottingham|Cambridge|Oxford|Reading|Slough)\b[^.]{0,30}?\b((?:WC|EC|E|N|NW|SE|SW|W)\d{1,2}[A-Z]?\s?\d[A-Z]{2})\b/);
+      if (uk2) return uk2[1] + ", United Kingdom";
+      var us = s.match(/\b([A-Z][A-Za-z'\- ]{2,30}),\s*([A-Z]{2})\s+(\d{5})\b/);
+      if (us) return us[1].trim() + ", " + us[2] + ", United States";
+      return "";
+    } catch (e) { return ""; }
+  }
+  function itemprop(prop) {
+    try {
+      var el = document.querySelector('[itemprop="' + prop + '"]');
+      if (!el) return "";
+      return String(el.getAttribute("content") || el.innerText || el.textContent || "").replace(/\s+/g, " ").trim();
+    } catch (e) { return ""; }
+  }
   function sfFromPage(m, text, rawText) {
     var t = String(text || "");
     var raw = String(rawText || t);
+    var ld = ldJob();
+    if (!m.company) {
+      /* Precedence, in this order, and the first one that yields a real employer wins:
+           1. the page's own address block ("THE HOXTON, HOLBORN | 199-206 HIGH HOLBORN, LONDON WC1V 7BD, UK")
+           2. the posting's structured data (schema.org hiringOrganization, itemprop)
+           3. the posting header's company link
+           4. "Role at Employer" in the title
+         Anything that is really the site's own name - the domain brand, og:site_name, the title's "| <site>" suffix,
+         or a header brand that contains the site's name - is refused rather than passed off as the employer. When
+         none of the four yields a name the employer stays blank: an honest gap beats a plausible wrong name that
+         nobody will ever correct. */
+      var siteWord = (String(location.hostname || "").split(".").slice(-2)[0] || "").toLowerCase();
+      var siteName = (function () {
+        var s = document.querySelector('meta[property="og:site_name"]');
+        return s ? String(s.getAttribute("content") || "").trim().toLowerCase() : "";
+      })();
+      var titleSuffix = (function () {
+        var parts = String(document.title || "").split(/[|·•]/);
+        return parts.length > 1 ? parts[parts.length - 1].trim().toLowerCase() : "";
+      })();
+      var siteBrandish = function (v) {
+        var s = String(v || "").trim().toLowerCase();
+        if (!s) return true;
+        if (siteWord && s.indexOf(siteWord) >= 0) return true;
+        if (siteName && (s === siteName || s.indexOf(siteName) >= 0)) return true;
+        if (titleSuffix && (s === titleSuffix || s.indexOf(titleSuffix) >= 0)) return true;
+        if (/^(careers?|jobs?|home|apply|apply now|welcome)$/.test(s)) return true;
+        return false;
+      };
+      var co = "", coFrom = "";
+      /* 1. the address block, from the posting text first and then the page body */
+      var eb = employerFromAddressBlock(raw) || employerFromAddressBlock(String(document.body.innerText || ""));
+      if (eb && !siteBrandish(eb)) { co = eb; coFrom = "the address block on the page"; }
+      /* 2. structured data */
+      if (!co) {
+        var sd = ld.company || itemprop("hiringOrganization") || "";
+        if (sd && !siteBrandish(sd)) { co = sd; coFrom = "the posting's own structured data"; }
+      }
+      /* 3. the posting header's company link */
+      if (!co) {
+        var cl = document.querySelector('a[href*="/company/"] .topcard__org-name-link, a[href*="/company/"], .topcard__org-name-link, [data-testid="jobsearch-JobInfoHeader-companyName"]');
+        if (cl) {
+          var ct = String(cl.innerText || cl.textContent || "").replace(/\s+/g, " ").trim();
+          if (ct && !siteBrandish(ct)) { co = ct; coFrom = "the posting's company link"; }
+        }
+      }
+      /* 4. "Role at Employer" in the title */
+      if (!co) {
+        var at = String(document.title || "").match(/\s+at\s+([^|·•]{2,60})/i);
+        if (at && !siteBrandish(at[1])) { co = at[1].trim(); coFrom = "the tab title"; }
+      }
+      if (co) { m.company = clean1(co, 120); m.companySource = coFrom; }
+      else { m.company = ""; m.companySource = ""; }        /* declined: the field is empty, never a fallback */
+      /* whatever the earlier readers put there, a value that is really the site's own name is not an employer */
+      if (m.company && siteBrandish(m.company)) { m.company = ""; m.companySource = ""; }
+      if (m.company && !m.companySource) m.companySource = "the page's own fields, read before this pass";
+    }
     var locRaw = m.location || "";
     if (!locRaw && IS_LI) {
       var card = deepOne(".job-details-jobs-unified-top-card__primary-description-container, .jobs-unified-top-card__primary-description, .job-details-jobs-unified-top-card__tertiary-description-container");
       if (card) locRaw = clean1(String(card.innerText || "").split(/[·•|]/)[0], 120);
     }
-    if (!locRaw) locRaw = sfPlace(t) || sfPlace(raw);
+    if (!locRaw) {
+      var lds = [ld.city, ld.state, ld.country].filter(Boolean).join(", ");
+      if (!lds) {
+        var ipc = itemprop("addressLocality"), ipr = itemprop("addressRegion"), ipn = itemprop("addressCountry");
+        lds = [ipc, ipr, ipn].filter(Boolean).join(", ");
+      }
+      locRaw = lds || sfPlace(t) || sfPlace(raw) || addressLine(raw);
+      if (lds) m.locationSource = "the posting's own structured data";
+      else if (locRaw) m.locationSource = "the address line on the page";
+    }
     var loc = sfLocation(locRaw);
     var assumed = (loc.assumed || []).slice();
     var cs = CITY_STATE[String(loc.city || "").toLowerCase()];
@@ -838,6 +1066,10 @@ var CONFIRM = /(application (has been |was )?(received|submitted|sent|complete)|
       domain: "", industry: "", jssIndustry: "", expiryDate: "", companyEmail: "",
       visaSponsorship: oneJob ? sfVisa(facts) : "", occupationCode: "", htaCta: "",
       review: assumed.concat(oneJob ? [] : ["salary", "employmentType", "expMin", "expMax", "skills", "visaSponsorship"]),
+      /* one line in the console for every read of the page, naming where the employer came from and what the page
+         actually held - the next check reads the answer instead of guessing at it */
+      _employerTrace: traceEmployer(String(m.company ? (m.companySource || "the page's own fields") : "no source - employer not read"), m.company,
+        "addressCandidate=" + JSON.stringify(employerFromAddressBlock(raw) || employerFromAddressBlock(String(document.body.innerText || "")))),
     };
   }
 
@@ -908,10 +1140,18 @@ var CONFIRM = /(application (has been |was )?(received|submitted|sent|complete)|
           document.documentElement.appendChild(el);
         }
         var dot = "#1c7a4d", txt = "";
+        /* the banner is the loud version of the pill, and it follows the same decision */
+        try { paintNoClient(ci); } catch (e) {}
+        /* a dead pick is shown as a dead pick however it arrives: by its own source, by the id it carries, or by a
+           name that is really an id or a placeholder */
+        var looksStale = ci.source === "stale-pick" || !!ci.staleId ||
+          (ci.name && (/^u[0-9a-f]{6,}$/i.test(String(ci.name)) || /^the client you picked$/i.test(String(ci.name))));
+        if (looksStale) { ci = Object.assign({}, ci, { source: "stale-pick" }); }
         if (ci.source === "auto") txt = "Filing for <b>" + (ci.name || "").replace(/</g, "&lt;") + "</b> <span style=\"color:#1c7a4d;\">· auto-detected</span>";
         else if (ci.source === "picked") txt = "Working on <b>" + (ci.name || "").replace(/</g, "&lt;") + "</b> <span style=\"color:#5c7264;\">· every capture files here</span>";
         else if (ci.source === "signed-in") txt = ci.consultant ? "Consultant mode <span style=\"color:#5c7264;\">· filed by the email or phone on the form</span>" : "Filing for <b>" + (ci.name || "").replace(/</g, "&lt;") + "</b> " + (ci.authOk === false ? "<span style=\"color:#b3362a;\">· sign-in needed</span>" : "<span style=\"color:#5c7264;\">· signed in</span>");
         else if (ci.source === "unsure") { dot = "#b26a00"; txt = "Which client is this for?"; }
+        else if (ci.source === "stale-pick") { dot = "#b26a00"; txt = "The client you picked is no longer on the client list - pick again in the extension popup"; }
         else { dot = "#b3261e"; txt = "No client picked yet - choose one in the extension popup"; }
         var html = '<span style="width:8px;height:8px;border-radius:50%;background:' + dot + ';display:inline-block;flex:none;"></span><span>' + txt + '</span>';
         if (ci.source === "unsure" && ci.candidates && ci.candidates.length) {
@@ -984,11 +1224,15 @@ var CONFIRM = /(application (has been |was )?(received|submitted|sent|complete)|
      A job page saves nothing by itself. The consultant presses "Capture this job", checks the fields
      the page gave, and only then is a job record sent. The application proof is a separate thing:
      it stays automatic on submit, because that is the client's evidence. */
-  var JOB_FIELDS = [["jobLink", "Job Link"], ["jobName", "Job Name"], ["domain", "Domain"], ["country", "Country"], ["state", "State"], ["city", "City"],
-    ["jssIndustry", "JSS Industry"], ["industry", "Industry"], ["expiryDate", "Expiry Date"], ["salaryType", "Salary Type"], ["salary", "Salary"],
-    ["companyEmail", "Company Email ID"], ["jobDescription", "Job Description"], ["employmentType", "Employment Type"], ["visaSponsorship", "Visa sponsorship"],
-    ["skills", "Skills Required"], ["expMin", "Work Experience Min"], ["expMax", "Work Experience Max"], ["occupationCode", "Occupation Code"],
-    ["workType", "Work Type"], ["capturedAt", "Job captured date"], ["createdBy", "Job Created By"], ["htaCta", "HTA-CTA"], ["province", "Province"]];
+  /* What a consultant is asked for when logging an application by hand. Eight fields on the form, four behind
+     "More details", and nothing else: a person logging an application may not know the salary or the skills, and
+     the record saves without them. A field that is no longer asked for is still stored if the page gave it - only
+     the questions changed, not the record. */
+  var JOB_FIELDS_MAIN = [["jobLink", "Job Link"], ["jobName", "Job Name"], ["company", "Employer"], ["city", "City"],
+    ["country", "Country"], ["jobDescription", "Job Description"], ["salary", "Salary"], ["skills", "Skills Required"]];
+  var JOB_FIELDS_MORE = [["employmentType", "Employment Type"], ["visaSponsorship", "Visa sponsorship"],
+    ["expMin", "Work Experience Min"], ["expMax", "Work Experience Max"]];
+  var JOB_FIELDS = JOB_FIELDS_MAIN.concat(JOB_FIELDS_MORE);
   var ON_SAVE = { expiryDate: "capture date + 30 days", visaSponsorship: "what the ad says, else No", createdBy: "you, signed in", industry: "company name lookup", jssIndustry: "company name lookup" };
   function esc1(s) { return String(s == null ? "" : s).replace(/[&<>"]/g, function (ch) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[ch]; }); }
   /* a sentence that starts with a lowercase word reads like a fragment: the asks are written as clauses ("solve the
@@ -1013,8 +1257,10 @@ var CONFIRM = /(application (has been |was )?(received|submitted|sent|complete)|
     }
     return '<input id="jssf-' + f[0] + '" value="' + esc1(v) + '" placeholder="' + esc1(f[2] ? 'filled on save: ' + f[2] : 'not on the page') + '" style="width:100%;box-sizing:border-box;font:12px Inter,system-ui,sans-serif;border:1px solid #d8e2d5;border-radius:8px;padding:6px 8px;color:#12261b;">';
   }
-  function readPanelSf() {
-    var out = {};
+  function readPanelSf(base) {
+    /* start from what the page itself recorded, then overwrite only the fields this panel shows: a field that is no
+       longer asked for keeps its value instead of being dropped by the save */
+    var out = Object.assign({}, base || {});
     JOB_FIELDS.forEach(function (f) {
       var el = document.getElementById("jssf-" + f[0]);
       if (!el) return;
@@ -1030,10 +1276,14 @@ var CONFIRM = /(application (has been |was )?(received|submitted|sent|complete)|
   function openJobPanel(sf, meta) {
     var old = document.getElementById("jss-cap-panel");
     if (old) old.remove();
-    var rows = jobFieldsFor(sf).map(function (r, i) {
-      var f = JOB_FIELDS[i];
-      return '<div style="display:flex;gap:10px;padding:5px 0;border-top:1px solid #eef2ee;align-items:flex-start;"><div style="flex:0 0 148px;color:#5c7264;font-size:11.5px;padding-top:6px;">' + esc1(r[0]) + '</div><div style="flex:1;">' + panelInput([f[0], r[1] && f[0] === "jobDescription" ? String((sf || {})[f[0]] || "") : r[1], r[2]]) + '</div></div>';
-    }).join("");
+    var allRows = jobFieldsFor(sf);
+    function rowHtml(i) {
+      var r = allRows[i], f = JOB_FIELDS[i];
+      var req = (f[0] === "jobLink" || f[0] === "jobName") ? ' <span style="color:#b3261e;">*</span>' : "";
+      return '<div style="display:flex;gap:10px;padding:5px 0;border-top:1px solid #eef2ee;align-items:flex-start;"><div style="flex:0 0 148px;color:#5c7264;font-size:11.5px;padding-top:6px;">' + esc1(r[0]) + req + '</div><div style="flex:1;">' + panelInput([f[0], r[1] && f[0] === "jobDescription" ? String((sf || {})[f[0]] || "") : r[1], r[2]]) + '</div></div>';
+    }
+    var rows = JOB_FIELDS_MAIN.map(function (f, i) { return rowHtml(i); }).join("");
+    var moreRows = JOB_FIELDS_MORE.map(function (f, i) { return rowHtml(JOB_FIELDS_MAIN.length + i); }).join("");
     var p = document.createElement("div");
     p.id = "jss-cap-panel";
     p.style.cssText = "position:fixed;right:16px;bottom:16px;z-index:2147483647;width:460px;max-height:78vh;overflow:auto;background:#fff;border:1px solid #d8e2d5;border-radius:14px;box-shadow:0 12px 40px rgba(14,47,30,.22);font-family:Inter,system-ui,sans-serif;color:#12261b;padding:14px 16px;";
@@ -1047,12 +1297,13 @@ var CONFIRM = /(application (has been |was )?(received|submitted|sent|complete)|
       + '<input id="jss-cap-resume" type="file" accept=".pdf,.doc,.docx,.txt" style="width:100%;font:11.5px Inter,system-ui,sans-serif;">'
       + '<div style="font-size:11.5px;color:#5c7264;margin:8px 0 3px;">How was it applied?</div>'
       + '<select id="jss-cap-how" style="width:100%;font:12px Inter,system-ui,sans-serif;border:1px solid #d8e2d5;border-radius:8px;padding:6px 8px;color:#12261b;">'
-      + '<option>Naukri Easy Apply</option><option>Naukri apply</option><option>Company site</option><option>Email</option><option>Other</option></select>'
+      + '<option value="">Choose how it was applied</option><option>Naukri Easy Apply</option><option>Naukri apply</option><option>LinkedIn Easy Apply</option><option>Company site</option><option>Email</option><option>Other</option></select>'
       + '<div id="jss-cap-mmsg" style="font-size:11.5px;margin-top:8px;min-height:16px;"></div>'
       + '<button id="jss-cap-manual" style="pointer-events:auto;font:600 12px Inter,system-ui,sans-serif;background:#fff;color:#12261b;border:1px solid #12261b;border-radius:999px;padding:8px 16px;cursor:pointer;margin-top:4px;">Save application record</button>'
       + '</div>'
-      + '<div style="margin-top:12px;font-size:11.5px;color:#5c7264;">The fields the page gave. Correct any of them here:</div>'
+      + '<div style="margin-top:12px;font-size:11.5px;color:#5c7264;">The fields the page gave. Correct any of them here. Only Job Link and Job Name are needed:</div>'
       + rows
+      + '<details style="margin-top:8px;"><summary style="cursor:pointer;font-size:11.5px;color:#5c7264;padding:4px 0;">More details</summary>' + moreRows + '</details>' 
       + '<div id="jss-cap-msg" style="font-size:11.5px;margin-top:10px;min-height:16px;"></div>'
       + '<div style="display:flex;gap:8px;margin-top:6px;"><button id="jss-cap-save" style="pointer-events:auto;font:600 12px Inter,system-ui,sans-serif;background:#12261b;color:#fff;border:0;border-radius:999px;padding:8px 16px;cursor:pointer;">Save job record</button>'
       + '<button id="jss-cap-cancel" style="pointer-events:auto;font:12px Inter,system-ui,sans-serif;background:#fff;color:#5c7264;border:1px solid #d8e2d5;border-radius:999px;padding:8px 14px;cursor:pointer;">Cancel</button></div>';
@@ -1079,7 +1330,14 @@ var CONFIRM = /(application (has been |was )?(received|submitted|sent|complete)|
     save.onclick = function () {
       var msg = document.getElementById("jss-cap-msg");
       save.disabled = true; save.textContent = "Saving..."; msg.style.color = "#5c7264"; msg.textContent = "";
-      var m2 = Object.assign({}, meta || {}); m2.sf = readPanelSf();
+      var sfNow = readPanelSf((meta || {}).sf || {});
+      if (!String(sfNow.jobLink || "").trim() || !String(sfNow.jobName || "").trim()) {
+        save.disabled = false; save.textContent = "Save job record";
+        msg.style.color = "#b3261e";
+        msg.textContent = "Job Link and Job Name are needed: without them the record cannot be tied to a job. Everything else can be left empty.";
+        return;
+      }
+      var m2 = Object.assign({}, meta || {}); m2.sf = sfNow;
       chrome.runtime.sendMessage({ type: "captureJob", payload: { url: location.origin + location.pathname, title: document.title, time: new Date().toISOString(), meta: m2, pageText: pageText().slice(0, 6000) } }, function (r) {
         if (chrome.runtime.lastError || !r || !r.ok) {
           save.disabled = false; save.textContent = "Save job record";
@@ -1104,7 +1362,7 @@ var CONFIRM = /(application (has been |was )?(received|submitted|sent|complete)|
         var b64 = String(fr.result || "").split(",")[1] || "";
         var bufP = file.arrayBuffer ? file.arrayBuffer() : Promise.resolve(new ArrayBuffer(0));
         bufP.then(function (buf) { return crypto.subtle.digest("SHA-256", buf); }).then(function (h) {
-          var m2 = Object.assign({}, meta || {}); m2.sf = readPanelSf();
+          var m2 = Object.assign({}, meta || {}); m2.sf = readPanelSf((meta || {}).sf || {});
           chrome.runtime.sendMessage({ type: "captureManual", payload: {
             url: location.origin + location.pathname, title: document.title, time: new Date().toISOString(),
             meta: m2, pageText: pageText().slice(0, 6000),
@@ -1307,12 +1565,28 @@ function siteName() {
   }
   /* One prompt per site, wherever a form asks for a resume: use the base resume on file, choose a different one, or
      skip. The answer is remembered for the site, so the person is asked once and not on every application. */
-  var RESUME_MEM = "resumeChoice:" + location.hostname;
+  /* Remembered per CLIENT and site (item 9): "resumeChoice:<clientId>|<host>". A per-site key let one client's Skip
+     decide for the next client applied for on the same site. The key comes from the background (which client this
+     tab is filed under); with no client known nothing is remembered. Old per-site keys are ignored - asking again is
+     the safe answer. */
+  var RESUME_MEM = "";
   var resumePromptUp = false;
+  function resumeKeyNow(cb) {
+    try {
+      chrome.runtime.sendMessage({ type: "resumeKey", host: location.hostname }, function (r) {
+        if (chrome.runtime.lastError) { RESUME_MEM = ""; cb(""); return; }
+        RESUME_MEM = (r && r.key) || ""; cb(RESUME_MEM);
+      });
+    } catch (e) { RESUME_MEM = ""; cb(""); }
+  }
   function resumeChoice(cb) {
-    try { chrome.storage.local.get([RESUME_MEM], function (o) { cb((o || {})[RESUME_MEM] || null); }); } catch (e) { cb(null); }
+    resumeKeyNow(function (k) {
+      if (!k) { cb(null); return; }
+      try { chrome.storage.local.get([k], function (o) { cb((o || {})[k] || null); }); } catch (e) { cb(null); }
+    });
   }
   function rememberResumeChoice(v) {
+    if (!RESUME_MEM) return;              /* no client known: nothing to remember it against */
     try { var o = {}; o[RESUME_MEM] = { choice: v, at: Date.now() }; chrome.storage.local.set(o); } catch (e) {}
   }
   function resumeInputsWaiting() {
@@ -1338,7 +1612,7 @@ function siteName() {
           var mem = r && r.remembered;
           if (mem && (mem.skipped || mem.choice === "skip")) { rememberResumeChoice("skip"); return; }
           if (mem && (mem.sha256 || mem.name)) {
-            var o = {}; o[RESUME_MEM] = { choice: "base", at: Date.now(), fromServer: true }; try { chrome.storage.local.set(o); } catch (e) {}
+            if (RESUME_MEM) { var o = {}; o[RESUME_MEM] = { choice: "base", at: Date.now(), fromServer: true }; try { chrome.storage.local.set(o); } catch (e) {} }
             offerBaseResume();
             return;
           }
@@ -1360,7 +1634,7 @@ function siteName() {
       + '<div class="b"><div class="t">RESUME</div>This form asks for a resume.'
       + '<div><button id="rbase">Use the base resume on file</button><button class="g" id="rupl">Choose a different one</button>'
       + '<button class="g" id="rskip">Skip</button></div>'
-      + '<div class="n">Asked once: your answer is remembered for ' + location.hostname + '.</div></div>';
+      + '<div class="n">' + (RESUME_MEM ? 'Asked once: your answer is remembered for this client on ' + location.hostname + '.' : 'No client is picked yet, so this answer is not remembered.') + '</div></div>';
     var close = function () { resumePromptUp = false; r.innerHTML = ""; };
     reportBlocked("resume-choice");
     r.querySelector("#rbase").onclick = function () { reportBlocked(""); rememberResumeChoice("base"); close(); offerBaseResume(); trace("resume prompt: base resume chosen", location.hostname); };
@@ -1402,7 +1676,17 @@ function siteName() {
   /* 3. a submit. Fires before the page navigates, so the answers are saved first. */
   /* appLike: the form carries an applicant identity (email/phone) or a resume, and the button is
      not a step/search button. Only such a submit may later be filed as "Submit clicked, unconfirmed". */
-  var STEP_BTN = /^(next|continue|save|save (and|&) continue|search|find|filter|review|back|discard|cancel|close|dismiss|remove|delete|withdraw|sign in|log ?in|subscribe)\b/i;
+  var STEP_BTN = /^(next|continue|save|save (and|&) continue|search|find|filter|review|back|discard|cancel|close|dismiss|remove|delete|withdraw|sign in|log ?in|subscribe|upload)\b/i;
+  /* #20: the button that OPENS an application. Never a submit intent, whatever else is on the page. */
+  var APPLY_BTN = /^(easy apply|apply|apply now|quick apply|1-click apply|one click apply|apply for (this )?job|apply on company (site|website))$/i;
+  /* (b) only a final submit-like control counts: Easy Apply's Next / Review / resume upload are steps */
+  function isFinalSubmit(t) {
+    t = String(t || "").replace(/\s+/g, " ").trim();
+    if (!t || t.length > 40 || APPLY_BTN.test(t) || STEP_BTN.test(t)) return false;
+    if (/\b(next|continue|review|upload|save|back|cancel|search)\b/i.test(t)) return false;
+    return /^(submit\b|send( my| your)? application|finish\b|complete( your| my)? application|confirm and submit)/i.test(t);
+  }
+  var lastFinalSubmit = 0;
   function intent(why, btnText) {
     /* A submit inside an apply window counts even when the job details could not be read: dropping it
        silently is how a real application goes missing with no record anywhere. */
@@ -1417,11 +1701,14 @@ function siteName() {
        missed and the application was lost with no record at all. */
     var inApply = applyContext();
     b.appLike = (c.files.length > 0 || b.signals.emails.length > 0 || b.signals.phones.length > 0 || inApply)
-      && (c.fields.length >= 3 || inApply) && !STEP_BTN.test(String(btnText || "").trim());
+      && (c.fields.length >= 3 || inApply) && !STEP_BTN.test(String(btnText || "").trim())
+      && !APPLY_BTN.test(String(btnText || "").replace(/\s+/g, " ").trim());   // #20: "Apply" opens, it does not submit
     send(b);
   }
   document.addEventListener("submit", function (e) {
-    var sb = e.submitter; intent("submit event", sb ? (sb.innerText || sb.value || "") : "");
+    var sb = e.submitter; var sbt = sb ? (sb.innerText || sb.value || "") : "";
+    if (isFinalSubmit(sbt)) lastFinalSubmit = Date.now();
+    intent("submit event", sbt);
   }, true);
   document.addEventListener("click", function (e) {
     var el = evTarget(e).closest && evTarget(e).closest("button, input[type=submit], [role=button]");
@@ -1431,7 +1718,9 @@ function siteName() {
     if (el.closest("form") && (el.getAttribute("type") || (el.tagName === "BUTTON" ? "submit" : "")).toLowerCase() === "submit") return;
     /* LinkedIn's Review step shows few or no fields, so a submit inside the open apply window counts on its own */
     var inApplyBox = IS_LI && applyBoxes().some(function (bx) { return containsDeep(bx, el); });
-    if (/submit|send application|apply now|finish/i.test((el.innerText || el.value || "").trim()) && (visibleControls() > 3 || inApplyBox)) intent("button click", el.innerText || el.value || "");
+    /* #20 / (b): only a final submit-like control; "Apply" / "Apply now" / "Easy Apply" and Easy Apply's Next or Review
+       steps never are, however many controls the page shows */
+    if (isFinalSubmit(el.innerText || el.value || "") && (visibleControls() > 3 || inApplyBox)) intent("button click", el.innerText || el.value || "");
   }, true);
 
   /* 4. the confirmation. Page load, or a single-page app that changes in place.
@@ -1449,9 +1738,23 @@ function siteName() {
   /* 0. the site's own request. A 2xx to an apply endpoint is the strongest confirmation there is: the
      application reached the site's own server, whatever the page then chose to draw. net.js runs in the
      page's world and reports only method, host, path, status and ids - never a request body. */
-  var netSignal = null, netSeen = 0;
+  var netSignal = null, netSeen = 0, netWait = null;
+  var NET_HOW = "the site's own success response", NET_WAIT_MS = 6000;
+  /* (d) net.js puts a random per-page nonce on <html data-ys-net> before any page script runs; it is read here
+     once and taken off, and a report without it (the page's own postMessage, another frame) is ignored. */
+  var NET_NONCE = (function () {
+    try { var de = document.documentElement, n = (de && de.getAttribute("data-ys-net")) || ""; if (n) de.removeAttribute("data-ys-net"); return n; }
+    catch (e) { return ""; }
+  })();
+  /* a 2xx alone may be filed (as network-only, for review) only after a final submit, or after a one-click Apply
+     off LinkedIn that opened no form - never after Easy Apply's Apply / Next / Review steps */
+  function netOnlyMayFile() {
+    if (lastFinalSubmit && Date.now() - lastFinalSubmit < 120000) return true;
+    return !IS_LI && !!applyClick && Date.now() - applyClick.t < 300000 && !applyBoxes().length && visibleControls() <= 3;
+  }
   window.addEventListener("message", function (e) {
     if (e.source !== window || !e.data || !e.data.__yaxNet) return;
+    if (!NET_NONCE || e.data.n !== NET_NONCE) return;
     var d = e.data.ev || {};
     if (d.kind !== "apply" || !d.host) return;
     netSeen++;
@@ -1459,7 +1762,18 @@ function siteName() {
     var hot = (applyClick && Date.now() - applyClick.t < 300000) || recentIntent || Date.now() < traceUntil;
     if (!d.ok || !hot) return;
     if (!netSignal) netSignal = d;
-    if (!done && mayConfirmHere()) confirmVia("the site's own success response", "HTTP " + d.status + " to " + d.method + " " + d.path);
+    if (done || netWait || !mayConfirmHere()) return;
+    /* #19: the site's 2xx is a HINT. Keep looking at the page for a few seconds: the page confirming makes it
+       "both"; if nothing on the page confirms, it is filed as "network-only" - unconfirmed, needs review. */
+    var started = Date.now();
+    netWait = setInterval(function () {
+      checkConfirm();
+      if (done) { clearInterval(netWait); netWait = null; return; }
+      if (Date.now() - started < NET_WAIT_MS) return;
+      clearInterval(netWait); netWait = null;
+      if (!netOnlyMayFile()) { trace("network reply not filed", "no final submit was clicked and nothing on the page confirmed"); return; }
+      confirmVia(NET_HOW, "HTTP " + d.status + " to " + d.method + " " + d.path);
+    }, 500);
   }, false);
   /* ---- recorder: for 90 s after an apply/submit click (also across the next page loads in this tab)
      note what the site does - clicked control, new short visible texts, address/title changes,
@@ -1542,9 +1856,31 @@ function siteName() {
     }
     return "blocked";
   }
+  /* LinkedIn also runs promos that are not in a dialog at all: a sticky panel that slides over the page and stays
+     there. Looking only inside [role=dialog] missed those, so the page itself is checked for a fixed or sticky
+     element that covers more than about a fifth of the screen and carries promo wording. Static sidebars do not
+     count, or every LinkedIn page would look blocked. */
+  function promoOverlay() {
+    var vw = window.innerWidth || 1, vh = window.innerHeight || 1, area = vw * vh;
+    var els = document.querySelectorAll("div,section,aside,dialog,[role=dialog],.artdeco-modal");
+    for (var i = 0; i < els.length; i++) {
+      var e = els[i];
+      if (!e.offsetParent) continue;
+      var cs;
+      try { cs = getComputedStyle(e); } catch (err) { continue; }
+      if (cs.position !== "fixed" && cs.position !== "sticky") continue;
+      var r = e.getBoundingClientRect();
+      if (r.width * r.height < area * 0.2) continue;
+      var txt = e.innerText || "";
+      if (!txt.trim() || CONFIRM.test(txt) || !PROMO.test(txt)) continue;
+      return e;
+    }
+    return null;
+  }
   function notReadyWhy() {
     if (blockingOverlay()) return "a loading overlay was still on the page";
     if (promoState() === "blocked") return "a promotion was covering the page";
+    if (promoOverlay()) return "a promotion was sitting over the page";
     return "";
   }
 
@@ -1601,6 +1937,9 @@ function siteName() {
      is a notice another message can paint over, and then the person never learns why nothing was saved. */
   var BOARD_TITLE = /\b(jobs?|openings?|vacanc(?:y|ies)|careers?)\b/i;
   function looksLikeBoard() {
+    /* One posting on the page settles it: a title that happens to contain "jobs" ("... | LinkedIn Jobs") is the
+       site's name, not a listing. Without this the toast contradicted a panel that had just read the role. */
+    try { if (pageCarriesOneJob()) return ""; } catch (e) {}
     var t = String(document.title || "").replace(/\s+/g, " ").trim();
     if (!BOARD_TITLE.test(t)) return "";
     var sep = /[|\u00b7\u2022]|\s[-\u2013\u2014]\s/.test(t);
@@ -1802,6 +2141,7 @@ function siteName() {
         if (!CONFIRM.test(t)) continue;
         if (!best || t.length < best.t.length) best = { el: e, t: t };
       }
+      if (!best && confirmHint && confirmHint.el && confirmHint.el.offsetParent) best = { el: confirmHint.el, t: confirmHint.t };
       if (!best) return { rule: rule.id, name: rule.name, found: false };
       try { best.el.scrollIntoView({ block: "center", inline: "nearest" }); } catch (err) {}
       var r = best.el.getBoundingClientRect();
@@ -1813,9 +2153,37 @@ function siteName() {
     } catch (e) { return { rule: rule.id, name: rule.name, found: false }; }
   }
 
+  /* #21/#22: on LinkedIn, ask BEFORE the shot is framed whether the signed-in account is the client's. A clear
+     mismatch files nothing and says so here; no answer within 3 s and the capture goes on (the background checks
+     again before captureVisibleTab). */
   function sendConfirm(how, text, blockedWhy) {
     if (!IS_TOP && !jobContext() && !recentIntent) return;
     if (!mayConfirmHere()) return;
+    if (!IS_LI) return sendConfirmNow(how, text, blockedWhy);
+    var meta0 = {};
+    try { meta0 = extractMeta() || {}; } catch (e) {}
+    var acc = String(meta0.accountName || "").trim();
+    if (!acc) return sendConfirmNow(how, text, blockedWhy);    /* not read: filed, marked accountNotRead by the background */
+    var answered = false;
+    var go = function (r) {
+      if (answered) return;
+      answered = true;
+      if (r && r.mismatch) {
+        trace("not filed: wrong LinkedIn account", acc);
+        show('<div class="t">NOT FILED</div>' + String(r.text || ""), 30000, false);
+        return;
+      }
+      sendConfirmNow(how, text, blockedWhy);
+    };
+    setTimeout(function () { go(null); }, 3000);
+    try {
+      chrome.runtime.sendMessage({ type: "accountCheck", url: location.origin + location.pathname, meta: { accountName: acc, account: meta0.account || "" } }, function (r) {
+        if (chrome.runtime.lastError) { go(null); return; }
+        go(r);
+      });
+    } catch (e) { go(null); }
+  }
+  function sendConfirmNow(how, text, blockedWhy) {
     paintPill();
     var b = base(); b.type = "confirmation"; b.how = how; b.pageText = pageText().slice(0, 1500);
     b.shotRegion = proofRegion();   // the job header down to the confirmation, so the picture proves both
@@ -1824,7 +2192,7 @@ function siteName() {
     /* which signal confirmed this: the site's own 2xx, a change on the page, or both */
     if (netSignal) {
       b.net = { host: netSignal.host, path: netSignal.path, method: netSignal.method, status: netSignal.status, ids: netSignal.ids || [], at: netSignal.at };
-      b.confirmedBy = (how === "the site's own success response") ? "network" : "both";
+      b.confirmedBy = (how === NET_HOW) ? "network-only" : "both";
     } else {
       b.confirmedBy = "state";
     }
@@ -1835,6 +2203,26 @@ function siteName() {
     if (resumeBuiltOnSite(cc)) b.resumeBuiltOnSite = true;
     if (cc.fields.length || cc.files.length) b.signals = signals(cc);
     send(b);
+  }
+  /* The element that actually carried the confirmation wording at the moment the site confirmed. Detection reads a
+     dialog's combined text, which is far longer than the shot rule accepts, so without this the shot search finds
+     nothing on a page that plainly says "your application was sent" and falls back to the viewport - the pre-submit
+     form, presented as the confirmation. Kept as the shot's target, not as a second way to detect. */
+  var confirmHint = null;
+  function tightConfirmEl(root) {
+    try {
+      if (!root) return null;
+      var best = null, all = root.querySelectorAll("*");
+      for (var i = 0; i < all.length; i++) {
+        var e = all[i];
+        if (!e.offsetParent) continue;
+        if (e.querySelector("input,textarea,select")) continue;      // a container of fields is the form, not the wording
+        var t = (e.innerText || "").replace(/\s+/g, " ").trim();
+        if (!t || t.length > 2000 || !CONFIRM.test(t)) continue;
+        if (!best || t.length < best.t.length) best = { el: e, t: t };
+      }
+      return best;
+    } catch (e) { return null; }
   }
   function liDialogText() {
     var t = "";
@@ -1856,9 +2244,9 @@ function siteName() {
       var boxes = applyBoxes();
       for (var bi = 0; bi < boxes.length; bi++) {
         var bt = String(boxes[bi].innerText || "").replace(/\s+/g, " ").trim();
-        if (bt && CONFIRM.test(bt)) return confirmVia("LinkedIn apply window", (bt.match(CONFIRM) || [""])[0]);
+        if (bt && CONFIRM.test(bt)) { confirmHint = tightConfirmEl(boxes[bi]); return confirmVia("LinkedIn apply window", (bt.match(CONFIRM) || [""])[0]); }
       }
-      var lt = liDialogText(); if (CONFIRM.test(lt)) return confirmVia("LinkedIn confirmation", (lt.match(CONFIRM) || [""])[0]);
+      var lt = liDialogText(); if (CONFIRM.test(lt)) { confirmHint = tightConfirmEl(applyBoxes()[0] || document.body); return confirmVia("LinkedIn confirmation", (lt.match(CONFIRM) || [""])[0]); }
     }
     if (CONFIRM.test(headlineText()) && visibleControls() <= 3) return confirmVia("confirmation page");
     if (CONFIRM_PATH.test(location.pathname) && (CONFIRM.test(headlineText()) || CONFIRM.test(pageText().slice(0, 3000)))) return confirmVia("confirmation address", (headlineText().match(CONFIRM) || pageText().match(CONFIRM) || [""])[0]);
@@ -1872,6 +2260,7 @@ function siteName() {
       var blocks = document.querySelectorAll("p,div,span,li,section");
       for (var i = 0; i < blocks.length; i++) {
         var bl = blocks[i]; if (!bl.offsetParent || bl.children.length > 4) continue;
+        if (ownUi(bl) || inLiveForm(bl)) continue;      // (e) not our own notice, not a form still being filled
         var bt = (bl.innerText || "").trim();
         if (bt.length > 8 && bt.length <= 300 && CONFIRM.test(bt)) return confirmVia("confirmation text after submit", bt);
       }
@@ -1895,17 +2284,37 @@ function siteName() {
       applyClick = { t: Date.now(), applied: appliedButtons() };
       /* the page the person clicked Apply on IS the job page: keep its details now (title, company,
          description), before the site moves to its confirmation page */
-      if (!CONFIRM.test(headlineText())) { noteJobHost(); var jb = base(); jb.type = "jobSeen"; jb.pageText = pageText().slice(0, 6000); send(jb); }
+      /* an apply-flow page holds the form, not the ad: it may add fields to the application but it must never
+         replace the posting that was read on the job page itself */
+      if (!CONFIRM.test(headlineText()) && !isApplyFlowPage()) { noteJobHost(); var jb = base(); jb.type = "jobSeen"; jb.pageText = pageText().slice(0, 6000); send(jb); }
       /* tell the extension which job this click belongs to, so a popup tab it opens inherits the role and
          company instead of filing an application with neither */
       var jm = extractMeta();
       send({ type: "applyClicked", job: { url: location.origin + location.pathname, title: document.title, role: jm.jobTitle || "", company: jm.company || "" } });
       done = false;   // a new application may start on the same page
+      confirmHint = null;
       var k = 0, iv2 = setInterval(function () { checkConfirm(); if (done || ++k > 40) clearInterval(iv2); }, 500);
       var b = base(); b.type = "submitIntent"; var c = collect(); b.fields = c.fields; b.files = c.files; b.signals = signals(c); b.why = "apply button: " + t;
       b.appLike = false;   // a one-click apply only counts once the site confirms it
       send(b);
     }
+  }, true);
+  /* The button that actually submits is rarely called "Apply": LinkedIn's Easy Apply window ends on "Submit
+     application", Workday on "Submit", most ATSs on "Send application". Those clicks started no wait at all, so the
+     confirmation was only ever caught if it happened to appear inside the 20-second window opened by the first Apply
+     click. This gives a submit its own wait: eight seconds, half a second at a time, then it stops. */
+  document.addEventListener("click", function (e) {
+    if (!IS_TOP) return;
+    var el = evTarget(e).closest && evTarget(e).closest("button,[role=button],a,input[type=submit]");
+    if (!el) return;
+    var t = (el.innerText || el.value || "").replace(/\s+/g, " ").trim();
+    if (!isFinalSubmit(t)) return;
+    lastFinalSubmit = Date.now();
+    if (done) return;
+    var k = 0, iv = setInterval(function () {
+      checkConfirm();
+      if (done || ++k > 16) clearInterval(iv);       // 16 x 500 ms = eight seconds
+    }, 500);
   }, true);
   /* chatbot questions (Naukri's recruiter questions, some ATS bots): typed answers vanish into chat
      bubbles after Enter, so keep each answer when it is sent */
@@ -1940,6 +2349,54 @@ function siteName() {
     });
     return t.filter(function (x) { return x && x.length <= 400; });
   }
+  /* (e) new confirmation wording counts only on an element that is visible, is not our own UI, and is not inside a
+     form or dialog that still has fields to fill (a form's help text quoting "application submitted" is not proof) */
+  function ownUi(el) {
+    try { return !!(el && el.closest && el.closest('[data-ys-ui],#jss-pill,#jss-auth,#jss-cap-panel,#jss-cap,#jss-notajob,#jss-ask,#jss-proof,#jss-noclient')); } catch (e) { return false; }
+  }
+  var EDITABLE = 'input:not([type]),input[type=text],input[type=email],input[type=tel],input[type=number],input[type=url],input[type=file],input[type=date],textarea,select';
+  function inLiveForm(el) {
+    try {
+      var f = el && el.closest && el.closest("form,dialog,[role=dialog]");
+      if (!f) return false;
+      var eds = f.querySelectorAll(EDITABLE);
+      for (var i = 0; i < eds.length; i++) {
+        var x = eds[i];
+        if (x.disabled || x.readOnly || x.getAttribute("aria-hidden") === "true") continue;
+        if (x.offsetParent || x.type === "file") return true;
+      }
+      return false;
+    } catch (e) { return false; }
+  }
+  function visibleEl(el) {
+    try {
+      if (!el || !el.getBoundingClientRect) return false;
+      if (!el.offsetParent && getComputedStyle(el).position !== "fixed") return false;
+      var r = el.getBoundingClientRect(), cs = getComputedStyle(el);
+      return r.width > 0 && r.height > 0 && cs.visibility !== "hidden" && cs.opacity !== "0";
+    } catch (e) { return false; }
+  }
+  function confirmNodeHit(muts) {
+    var seen = [];
+    for (var i = 0; i < muts.length; i++) {
+      var m = muts[i], cand = [];
+      if (m.type === "characterData" && m.target.parentElement) cand.push(m.target.parentElement);
+      (m.addedNodes || []).forEach(function (nd) {
+        if (nd.nodeType === 3 && nd.parentElement) cand.push(nd.parentElement);
+        else if (nd.nodeType === 1) cand.push(nd);
+      });
+      for (var j = 0; j < cand.length; j++) {
+        var el = cand[j];
+        if (seen.indexOf(el) !== -1) continue;
+        seen.push(el);
+        var t = el.innerText || "";
+        if (!t || t.length > 400 || !CONFIRM.test(t)) continue;
+        if (!visibleEl(el) || ownUi(el) || inChat(el) || inLiveForm(el)) continue;
+        return t;
+      }
+    }
+    return "";
+  }
   checkJob(); checkConfirm();
   /* sites that draw the job after load (Naukri, LinkedIn, Workday): look again a little later */
   [1500, 4000, 8000].forEach(function (ms) { setTimeout(function () { if (!done) checkJob(); }, ms); });
@@ -1962,7 +2419,7 @@ function siteName() {
     if (Date.now() < traceUntil) newNodeText(muts).filter(function (x) { return x.trim().length > 2 && x.length <= 240; }).slice(0, 3).forEach(function (x) { trace("text appeared", x); });
     if (done) return;
     if (applyClick && Date.now() - applyClick.t < 180000) {
-      var hit = newNodeText(muts).filter(function (x) { return CONFIRM.test(x); })[0];
+      var hit = confirmNodeHit(muts);
       if (hit) return confirmVia("pop-up message", hit);
     }
     clearTimeout(moT); moT = setTimeout(checkConfirm, 300);   // throttle the full-page checks
@@ -2038,7 +2495,7 @@ function siteName() {
     if (!e.data || e.data.__yaxSignIn !== 1) return;
     if (e.origin !== location.origin) return;
     try {
-      chrome.runtime.sendMessage({ type: "siteSignIn", token: String(e.data.token || ""), name: String(e.data.name || ""), origin: e.origin }, function (r) {
+      chrome.runtime.sendMessage({ type: "siteSignIn", token: String(e.data.token || ""), name: String(e.data.name || ""), origin: e.origin, refresh: String(e.data.refresh || "") }, function (r) {
         if (chrome.runtime.lastError || !r || !r.ok) return;
         try { window.postMessage({ __yaxSignedIn: 1, name: r.name || e.data.name || "" }, location.origin); } catch (err) {}
       });
@@ -2056,16 +2513,10 @@ function siteName() {
       return;
     }
     if (m && m.type === "siteToken") {
-      /* only for the site the extension is signed in to, never another origin */
-      if (m.origin && location.origin === m.origin) {
-        try {
-          localStorage.setItem("jssTok", m.token);
-          localStorage.setItem("jssRole", m.role || "staff");
-          localStorage.setItem("jssName", m.name || "");
-          localStorage.setItem("jssAdm", "");
-        } catch (e) {}
-      }
-      if (respond) respond({ ok: true });
+      /* #17: never written. Putting the extension's staff token into the page's localStorage (jssTok/jssRole) took
+         over whatever session the tab had - a client's own dashboard included - and bounced them out. The page's
+         session is the page's; an older build that still sends this is ignored. */
+      if (respond) respond({ ok: false, ignored: true });
       return;
     }
     if (m && m.type === "notAJob") {
@@ -2087,6 +2538,9 @@ function siteName() {
       });
     }
     else if (m.kind === "error") show('<div class="t">JOB SEARCH STUDIO</div>' + m.text, 9000);
+    else if (m.kind === "info") show('<div class="t">JOB SEARCH STUDIO</div>' + m.text, 8000);   /* "Filed for X", "folded into": sent, never shown */
+    else if (m.kind === "warn") show('<div class="t">JOB SEARCH STUDIO</div>' + m.text, 15000);   /* unconfirmed / network-only: was sent but never shown */
+    else if (m.kind === "account") show('<div class="t">NOT FILED</div>' + m.text, 30000, false);   /* #21: wrong account, nothing filed */
     else if (m.kind === "held") {
       /* a held capture says what it is short of, with a box for each, and the client to file it under. Its own element
          again: this panel is the whole point of the message and must not be painted over. */
@@ -2147,15 +2601,109 @@ function siteName() {
       r.getElementById("no").onclick = function () { r.innerHTML = ""; };
     }
   });
+  /* one plain element per purpose: a notice painted into a shared slot can be painted over, and a control inside a
+     closed shadow root cannot be reached by anything except a person's own click. This one is a plain button in the
+     page's DOM, so both a person and a test can press it. */
+  function plainBox(id) {
+    var el = document.getElementById(id);
+    if (!el) {
+      el = document.createElement("div");
+      el.id = id;
+      el.setAttribute("data-ys-ui", "1");
+      el.style.cssText = "all:initial;position:fixed;z-index:2147483646;left:18px;bottom:18px;display:block;" +
+        "max-width:min(380px,calc(100vw - 36px));background:#fff;color:#12261b;border:1px solid #e0b4ae;border-radius:12px;" +
+        "box-shadow:0 10px 30px rgba(14,47,30,.18);padding:12px 14px;font:13px/1.45 Inter,system-ui,sans-serif;";
+      document.documentElement.appendChild(el);
+    }
+    return el;
+  }
+  /* An application filed with no client picked is held for review and reaches the consultant as a queue row hours
+     later. Saying so in the pill is not enough: the banner is unmissable, it sits at the top of the page, and it
+     names what to do. */
+  function paintNoClient(ci) {
+    var el = document.getElementById("jss-noclient");
+    var bad = ci && (ci.source === "none" || ci.source === "unsure" || ci.source === "stale-pick");
+    if (!bad) { if (el) { try { el.remove(); } catch (e) {} } return; }
+    if (!el) {
+      el = document.createElement("div");
+      el.id = "jss-noclient";
+      el.setAttribute("data-ys-ui", "1");
+      el.style.cssText = "all:initial;position:fixed;z-index:2147483646;top:0;left:0;right:0;display:block;" +
+        "background:#b3261e;color:#fff;font:600 13px/1.4 Inter,system-ui,sans-serif;padding:10px 16px;text-align:center;" +
+        "box-shadow:0 2px 10px rgba(0,0,0,.18);";
+      document.documentElement.appendChild(el);
+    }
+    el.textContent = (ci.source === "stale-pick"
+      ? "No client picked: the client you picked is no longer on the client list. "
+      : "No client picked - an application filed now is held for review, not filed under anyone. ") +
+      "Pick the client in the extension popup before you apply.";
+  }
+  function paintProofPrompt(cap, m) {
+    var el = plainBox("jss-proof");
+    var who = [String((m && m.company) || "").trim(), String((m && m.role) || "").trim()].filter(Boolean).join(" · ");
+    var btn = function (label, act) {
+      var b = document.createElement("button");
+      b.textContent = label;
+      b.style.cssText = "all:initial;display:inline-block;margin-top:9px;margin-right:8px;cursor:pointer;font:600 12.5px Inter,system-ui,sans-serif;" +
+        "background:" + (act === "take" ? "#12261b" : "#fff") + ";color:" + (act === "take" ? "#fff" : "#5c7264") + ";" +
+        "border:1px solid " + (act === "take" ? "#12261b" : "#d8e2d5") + ";border-radius:999px;padding:7px 14px;";
+      return b;
+    };
+    el.innerHTML = "";
+    var title = document.createElement("div");
+    title.textContent = "PROOF NOT CAPTURED";
+    title.style.cssText = "all:initial;display:block;font:700 11px Inter,system-ui,sans-serif;letter-spacing:.08em;color:#b3261e;margin-bottom:5px;";
+    el.appendChild(title);
+    var body = document.createElement("div");
+    body.textContent = "No screenshot was filed with this application" + (who ? " (" + who + ")" : "") + ". " + String((m && m.why) || "");
+    el.appendChild(body);
+    var take = btn("Take the screenshot now", "take");
+    take.onclick = function () {
+      body.textContent = "Taking the screenshot - hold the page still for a moment.";
+      take.disabled = true;
+      try {
+        chrome.runtime.sendMessage({ type: "proofTake", captureId: cap }, function (res) {
+          if (chrome.runtime.lastError) { body.textContent = "Not taken: Chrome closed the connection before the picture was filed. Use the extension icon to capture this page."; return; }
+          if (res && res.ok) { el.innerHTML = ""; var ok = document.createElement("div"); ok.textContent = "PROOF ADDED - the screenshot is now on this application's record."; el.appendChild(ok); setTimeout(function () { try { el.remove(); } catch (e) {} }, 8000); return; }
+          body.textContent = "Not taken: " + String((res && res.error) || "the picture could not be filed");
+          take.disabled = false;
+        });
+      } catch (e) { body.textContent = "Not taken: " + String(e.message || e); take.disabled = false; }
+    };
+    var no = btn("Not now", "no");
+    no.onclick = function () { try { el.remove(); } catch (e) {} };
+    el.appendChild(take);
+    el.appendChild(no);
+  }
+
   chrome.runtime.onMessage.addListener(function (m, s, reply) {
     if (!IS_TOP) return;
     if (m.type === "collectNow") { var c = collect(); var b = base(); b.fields = c.fields; b.files = c.files; b.pageText = pageText().slice(0, 6000); if (c.fields.length || c.files.length) b.signals = signals(c); reply(b); }
+    if (m.type === "advertOverlay") { if (reply) reply({ on: !!promoOverlay() }); return; }
+    if (m.type === "proofPrompt") {
+      /* The picture is missing and the page is still here. Say so now, with a button that takes it, instead of
+         leaving a gap that only shows up on the record weeks later.
+         It lives in the page's own DOM, not inside the closed shadow root the notices use: a button a person can see
+         but a script cannot click is a button that cannot be proven to work, and this one has to be. */
+      paintProofPrompt(String(m.captureId || ""), m);
+      return;
+    }
     if (m.type === "hideOwnUI") {
       /* our own pills, notices and buttons are not part of the page. A screenshot that shows them turns a proof of
          the application into a picture of our toolbar, and a client reading the receipt sees our warnings, so they
          are hidden while the picture is taken and put back straight after. */
-      var ours = document.querySelectorAll("#jss-pill,#jss-auth,#jss-cap-panel,#jss-cap,[data-ys-ui]");
+      var ours = document.querySelectorAll("#jss-pill,#jss-auth,#jss-cap-panel,#jss-cap,#jss-notajob,#jss-ask,#jss-proof,#jss-noclient,[data-ys-ui]");
       for (var hi = 0; hi < ours.length; hi++) ours[hi].style.visibility = m.on ? "hidden" : "";
+      /* and a rule on the document itself, so a notice that appears in the next half second - "application
+         detected", a warning, the prompt above - is hidden too instead of landing inside the frame */
+      var st = document.getElementById("jss-hide-ui");
+      if (m.on) {
+        if (!st) {
+          st = document.createElement("style"); st.id = "jss-hide-ui";
+          st.textContent = "#jss-pill,#jss-auth,#jss-cap-panel,#jss-cap,#jss-notajob,#jss-ask,#jss-proof,#jss-noclient,[data-ys-ui]{visibility:hidden !important}";
+          (document.head || document.documentElement).appendChild(st);
+        }
+      } else if (st) { st.remove(); }
       if (reply) reply({ ok: true, hidden: ours.length });
       return;
     }
