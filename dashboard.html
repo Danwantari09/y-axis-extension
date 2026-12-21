@@ -469,12 +469,14 @@ function effortBlock(jobs){
    +tile(e.week.length,'Roles in the last 7 days',e.weekCos+' compan'+(e.weekCos===1?'y':'ies'),'week')
    +tile(e.month.length,'Roles in the last 30 days',e.monthCos+' compan'+(e.monthCos===1?'y':'ies'),'month')
    +tile(e.total,'Roles put forward in all',e.week.length+' of them in the last 7 days','all');
-  if(e.timed>0){
-    h+='<div class="stat"><span>Time we spent applying</span><b>'+hms(e.seconds)+'</b><div class="small muted">measured on '+e.timed+' of '+e.total+' applications</div></div>';
+  /* staff only (decided 21 Dec): a few minutes per form reads as little work to a client, so the client view never shows it */
+  var staffTime=ROLE==="staff"&&e.timed>0;
+  if(staffTime){
+    h+='<div class="stat"><span>Time spent applying <span class="small muted">(staff only)</span></span><b>'+hms(e.seconds)+'</b><div class="small muted">measured on '+e.timed+' of '+e.total+' applications</div></div>';
   }
   h+='</div>';
-  if(!e.timed){
-    /* no time figure to show: nothing is printed rather than a line about its absence */
+  if(!staffTime){
+    /* no time figure to show, or a client is looking: nothing is printed rather than a line about its absence */
   }else{
     /* the median, because one slow form would move an average: measured on the captures that hold both timestamps */
     var med=(e.samples||[]).slice().sort(function(a,b){return a-b})[Math.floor(((e.samples||[]).length-1)/2)];

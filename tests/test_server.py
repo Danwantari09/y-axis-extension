@@ -347,6 +347,29 @@ class HostedServerTests(unittest.TestCase):
         self.assertEqual(st, 200, d)
         return {x.get("id") or x.get("captureId") for x in (d.get("jobs") or [])}
 
+    def test_applying_time_is_for_staff_only(self):
+        """Decided 21 Dec: a client never receives the applying time, nor the start times it could be worked out from."""
+        pid, un, pw = self._client("Timing Person")
+        t1 = time.gmtime()
+        t0 = time.gmtime(time.time() - 180)
+        fmt = "%Y-%m-%dT%H:%M:%S+0000"
+        j = self._post_capture(pid, time=time.strftime(fmt, t1), title="Application received",
+                               url="https://careers.acme-test.org/apply/timing", evidence="confirmation wording on the page",
+                               meta={"formStartedAt": time.strftime(fmt, t0), "pageSeenAt": time.strftime(fmt, t0),
+                                     "submittedAt": time.strftime(fmt, t1)})
+        cid = j["id"]
+        st, staff_view, _ = self.s.req("GET", "/api/p/capture?id=" + cid, token=self.admin)
+        self.assertEqual(st, 200, staff_view)
+        self.assertIn("durationSeconds", json.dumps(staff_view), "staff still see the time")
+        _, lj, _ = self._login_client(un, pw)
+        for path in ("/api/p/capture?id=" + cid, "/api/p/me/dashboard"):
+            st, body, _ = self.s.req("GET", path, token=lj["token"])
+            self.assertEqual(st, 200, (path, body))
+            text = json.dumps(body)
+            self.assertIn(cid, text, path)
+            for k in ("durationSeconds", "durationBasis", "formStartedAt", "pageSeenAt"):
+                self.assertNotIn(k, text, "%s leaks %s to the client" % (path, k))
+
     def test_network_only_capture_waits_for_review(self):
         pid, un, pw = self._client("Netonly Person")
         j = self._post_capture(pid, confirmedBy="network-only", netOnly=True,

@@ -601,9 +601,8 @@ a{color:#12261b}.mut{color:#6c6c64}.miss{color:#8a6d1f}.proof{break-before:page;
 </table>
 <h2>Fit against that resume</h2><p>%s</p>
 <h2>What changed</h2><p>%s</p>
-<h2>Who applied, and how long it took</h2><table>
+<h2>Who applied</h2><table>
 <tr><th>Filed by</th><td>%s</td></tr>
-<tr><th>Duration</th><td>%s</td></tr>
 </table>
 <h2>What happens next</h2><p>%s</p>
 <div class="proof"><h2>The proof</h2>%s</div>
@@ -627,7 +626,7 @@ a{color:#12261b}.mut{color:#6c6c64}.miss{color:#8a6d1f}.proof{break-before:page;
         _fit_line(fit),
         e(wc.get("line") or "nothing to say"),
         e(payload.get("whoApplied") or "") or "<span class='miss'>not recorded</span>",
-        (dur(payload.get("durationSeconds")) + ("<br><span class='mut'>%s</span>" % e(payload.get("durationBasis")) if payload.get("durationBasis") else "")),
+        # no Duration row: this PDF goes to the client, and the applying time is staff only (decided 21 Dec)
         e(_follow_up_text(nxt.get("line") or "")) or "<span class='miss'>not recorded</span>",
         ("".join("<p><img src='%s'></p>" % u for u in shot_imgs)) if shot_imgs else
         ("<p class='miss'>no screenshot was filed</p>" if not (any(wanted) or payload.get("proofIncomplete"))
@@ -1000,6 +999,35 @@ def _valid(srv, p):
         if int(srv.jread("meta.json", {}).get("consultantV", 0)) != int(p.get("cv", 0)):
             return None
     return p
+
+
+# The applying time (first field, or page seen, to submit) is for staff only, decided 21 Dec: a few minutes per
+# form reads to a client as little work. Clients and shared-link viewers get every reply without it, including the
+# raw start times it could be worked out from. Done where replies leave, so no endpoint can forget it.
+_STAFF_ONLY_KEYS = frozenset(("durationSeconds", "durationBasis", "secondsToSubmit", "formStartedAt", "pageSeenAt"))
+
+
+def _without_staff_only(o):
+    if isinstance(o, dict):
+        return {k: _without_staff_only(v) for k, v in o.items() if k not in _STAFF_ONLY_KEYS}
+    if isinstance(o, list):
+        return [_without_staff_only(v) for v in o]
+    return o
+
+
+def _hide_time_from_clients(h, srv):
+    if getattr(h, "_time_filter_on", False):
+        return
+    h._time_filter_on = True
+    send = h._json
+
+    def _json(obj, code=200):
+        try:
+            staff = (_who(h, srv) or {}).get("role") in ("staff", "consultant")
+        except Exception:
+            staff = False
+        return send(obj if staff else _without_staff_only(obj), code)
+    h._json = _json
 
 
 def _who(h, srv):
@@ -1949,6 +1977,8 @@ def _ask(srv, cid, q):
 
 def handle(h, method, srv):
     p = urlparse(h.path).path
+    if p.startswith("/api/p/"):
+        _hide_time_from_clients(h, srv)
     if p == "/api/telegram/webhook" and method == "POST":
         got = h.headers.get("X-Telegram-Bot-Api-Secret-Token", "")
         if not telegram_notify.enabled(srv) or not hmac.compare_digest(got, telegram_notify.webhook_secret(srv)):

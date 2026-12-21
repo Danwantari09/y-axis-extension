@@ -125,6 +125,8 @@ details summary{cursor:pointer;font-size:12.5px;color:var(--brand2);font-weight:
 </div></div><script>(function(){var b=document.getElementById("signout");if(b)b.onclick=function(e){e.preventDefault();try{fetch("/api/p/logout",{method:"POST"});}catch(x){}try{["jssTok","jssRole","jssName","jssAdm"].forEach(function(k){localStorage.removeItem(k);sessionStorage.removeItem(k);});}catch(x){}location.href="/dashboard.html";};})();</script>
 <div class="wrap" id="root"><div class="load"><div class="sk h"></div><div class="sk p"></div><div class="sk b"></div></div></div>
 <script>
+/* the applying time is for staff only (decided 21 Dec): a few minutes per form reads as little work to a client */
+var IS_STAFF=(function(){try{return localStorage.getItem("jssRole")==="staff"}catch(e){return false}})();
 function safeUrl(u){var s=String(u==null?"":u).trim(),k=s.replace(/[\s\x00-\x1f]/g,"");return(/^(https?:|mailto:|tel:)/i.test(k)||!/^[a-z][a-z0-9+.\-]*:/i.test(k))?s:"";}
 function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c];});}
 function tok(){try{return localStorage.getItem("jssTok")||sessionStorage.getItem("jssTok")||"";}catch(e){return "";}}
@@ -261,7 +263,7 @@ function render(j,cap,dash){
   h+='<div class="glance">'+
     '<div class="gl"><span>Applied</span><b>'+(fmt(j.date)||"not recorded")+"</b><i>"+(j.date?clock(j.date):"the capture carries no time")+"</i></div>"+
     '<div class="gl"><span>Filed by</span>'+(who?"<b>"+esc(who)+"</b><i>the Y-Axis consultant who submitted it</i>":'<b style="color:var(--ink3);font-weight:600">Not recorded</b><i>the capture did not say who was signed in when it was filed</i>')+"</div>"+
-    (dur(cap.durationSeconds)?'<div class="gl"><span>Time taken</span><b>'+esc(dur(cap.durationSeconds))+"</b><i>first field touched to submit</i></div>":"")+
+    (IS_STAFF&&dur(cap.durationSeconds)?'<div class="gl"><span>Time taken (staff only)</span><b>'+esc(dur(cap.durationSeconds))+"</b><i>first field touched to submit</i></div>":"")+
     /* one line: the file that went, or the base resume on the profile, with a link to open it. Nothing else. */
     '<div class="gl"><span>Resume sent</span>'+(rs.name
       ?'<b style="font-size:13.5px;word-break:break-word">'+esc(rs.name)+"</b>"+(rs.stored?'<i><a href="'+esc(safeUrl(dlResume))+'">Open</a></i>':"")
@@ -360,7 +362,7 @@ function render(j,cap,dash){
   main+='<div class="rrow"><div class="k">Filed</div><div class="v">'+(fmt(j.date,1)?esc(fmt(j.date,1))+", "+esc(clock(j.date)):"not recorded")+"</div></div>";
   main+='<div class="rrow"><div class="k">Filed by</div>'+(who?'<div class="v">'+esc(who)+"</div>":'<div class="v miss">not recorded</div>')+"</div>";
   /* a receipt lists what is on the record: a row with nothing in it is left out rather than printed as "not recorded" */
-  if(dur(cap.durationSeconds))main+='<div class="rrow"><div class="k">Time taken</div><div class="v">'+esc(dur(cap.durationSeconds))+"</div></div>";
+  if(IS_STAFF&&dur(cap.durationSeconds))main+='<div class="rrow"><div class="k">Time taken (staff only)</div><div class="v">'+esc(dur(cap.durationSeconds))+"</div></div>";
   main+='<div class="rrow"><div class="k">Site</div><div class="v">'+esc(e.site||"—")+"</div></div>";
   main+='<div class="rrow"><div class="k">Resume</div>'+(rs.name?'<div class="v">'+esc(rs.name)+(rs.sha256?'<br><span class="mono" style="font-size:10.5px">'+esc(rs.sha256)+"</span>":"")+"</div>":(baseNm?'<div class="v">'+esc(baseNm)+' <span class="muted">(base resume)</span></div>':'<div class="v miss">none</div>'))+"</div>";
   if(fit.pct!=null)main+='<div class="rrow"><div class="k">Match</div>'+(
