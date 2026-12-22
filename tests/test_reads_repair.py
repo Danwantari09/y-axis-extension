@@ -71,6 +71,30 @@ class ReadsRepair(unittest.TestCase):
         self.assertNotIn("n", fixed)
         self.assertEqual(again, [])                                # runs once: nothing left to repair
 
+    def test_title_company_from_the_old_splitter_is_read_again(self):
+        caps = [{"id": "m", "clientId": "c", "kind": "confirmation", "url": "https://www.naukri.com/myapply/saveApply",
+                 "meta": {"jobTitle": "Product Manager - Wallet", "company": "Gurugram - Mobikwik - 3 to 5 years of experience",
+                          "companySource": "saved job page title"},
+                 "job": {"title": "Product Manager - Wallet - Gurugram - Mobikwik - 3 to 5 years of experience"},
+                 "companyRefused": "Mobikwik", "companyNotRead": "x"}]
+        store = {"captures.json": caps}
+        old_r, old_w = S.jread, S.jwrite
+        S.jread = lambda f, d=None: store.get(f, d)
+        S.jwrite = lambda f, v: store.__setitem__(f, v)
+        try:
+            S.repair_reads(now="T")
+            again = S.repair_reads(now="T2")
+        finally:
+            S.jread, S.jwrite = old_r, old_w
+        c = store["captures.json"][0]
+        self.assertEqual(c["meta"]["company"], "Mobikwik")
+        self.assertNotIn("companyRefused", c)
+        self.assertEqual(again, [])
+
+    def test_page_titles_on_naukri_and_careers_sites(self):
+        self.assertEqual(S._title_parts("Product Manager - Bengaluru - Redbus - 2 to 4 years of experience"), ("Product Manager", "Redbus"))
+        self.assertEqual(S._title_parts("Product Owner - DigitalONE - SOM | Vodafone"), ("Product Owner - DigitalONE - SOM", "Vodafone"))
+
 
 if __name__ == "__main__":
     unittest.main()

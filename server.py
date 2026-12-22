@@ -890,6 +890,20 @@ def _title_parts(t):
         parts = [x.strip() for x in t.split("|") if x.strip() and x.strip().lower() != "linkedin"]
         if len(parts) >= 2:
             return parts[0][:120], parts[1][:120]
+    # Naukri: "Product Manager - Wallet - Gurugram - Mobikwik - 3 to 5 years of experience" - the employer is the part
+    # right before the experience band; everything before that is the role and the place
+    m = re.match(r"^(.+?)\s+-\s+(?:.+\s+-\s+)?([^-]{2,80}?)\s+-\s+\d+\s*(?:to|-)\s*\d+\s+years?\s+of\s+experience\s*$", t, re.I)
+    if m:
+        whole = [x.strip() for x in re.split(r"\s+-\s+", t)]
+        k = next(i for i, x in enumerate(whole) if re.match(r"^\d+\s*(?:to|-)\s*\d+\s+years?", x, re.I))
+        if k >= 2:
+            return " - ".join(whole[:k - 2])[:120] if k > 2 else whole[0][:120], whole[k - 1][:120]
+    # a careers site: "Product Owner - DigitalONE - SOM | Vodafone" - the last part after a bar is the site's owner
+    if "|" in t:
+        left, right = t.rsplit("|", 1)
+        left, right = left.strip(), right.strip()
+        if ROLE_WORDS.search(left) and right and not ROLE_WORDS.search(right) and len(right) <= 60 and right.lower() not in ("jobs", "careers", "job", "home"):
+            return left[:120], right[:120]
     return "", ""
 
 
@@ -3033,6 +3047,16 @@ def repair_reads(now=None):
             what = []
             meta = c.get("meta") if isinstance(c.get("meta"), dict) else None
             co = str(c.get("companyRefused") or "").strip()
+            # a company filled from a page title by the older splitter ("Bengaluru - Redbus - 2 to 4 years of
+            # experience") is read again with the current one, or replaced by the name the page itself showed
+            if meta is not None and meta.get("companySource") in ("saved job page title", "page title") and \
+                    re.search(r"years? of experience|\s-\s", str(meta.get("company") or ""), re.I):
+                jt_, co_ = _title_parts((c.get("job") or {}).get("title") or c.get("title") or "")
+                if co and not board_own_name(co, c.get("url") or ""):
+                    co_ = co
+                if co_ and co_ != meta.get("company"):
+                    meta["company"] = co_
+                    what.append("company")
             if co and meta is not None and not str(meta.get("company") or "").strip() and not board_own_name(co, c.get("url") or ""):
                 meta["company"] = co
                 meta["companySource"] = "the job page, as the extension read it (restored: an older rule had dropped it)"
@@ -3040,6 +3064,11 @@ def repair_reads(now=None):
                 c.pop("companyNotRead", None)
                 meta.pop("companyNotRead", None)
                 what.append("company")
+            elif co and meta is not None and meta.get("company") == co:
+                # already right (restored above or by hand): the refusal note no longer describes the record
+                if c.pop("companyRefused", None) is not None or c.pop("companyNotRead", None) is not None:
+                    meta.pop("companyNotRead", None)
+                    what.append("refusal note cleared")
             if meta is not None and meta.get("location"):
                 t = tidy_place(meta["location"])
                 if t != meta["location"]:
