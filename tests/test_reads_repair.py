@@ -132,3 +132,27 @@ class HeadingIsNotASkill(unittest.TestCase):
         self.assertEqual(m["terms"], ["sql", "roadmap"])
         m = srv.jd_match("Requirements\n- requirements gathering with stakeholders", "")
         self.assertIn("requirements", m["terms"])
+
+
+class HeadingSkillRepair(unittest.TestCase):
+    def test_a_record_checked_once_drops_a_heading_skill(self):
+        caps = [{"id": "h", "clientId": "c", "kind": "confirmation", "url": "https://careers.example.org/done",
+                 "meta": {"jobTitle": "PM", "company": "Acme"}, "jdOnlyAt": "earlier",
+                 "job": {"jdText": "About the role\nRequirements\n- SQL\n- Analytics\n- Roadmap\n"},
+                 "match": {"terms": ["sql", "requirements", "roadmap", "analytics"],
+                           "matched": ["sql", "requirements", "roadmap"], "missing": ["analytics"], "pct": 75}}]
+        store = {"captures.json": caps}
+        old_r, old_w, old_m = S.jread, S.jwrite, S.make_receipt
+        S.jread = lambda f, d=None: store.get(f, d)
+        S.jwrite = lambda f, v: store.__setitem__(f, v)
+        S.make_receipt = lambda *a, **k: None
+        try:
+            fixed = dict(S.repair_reads(now="T"))
+            again = S.repair_reads(now="T2")
+        finally:
+            S.jread, S.jwrite, S.make_receipt = old_r, old_w, old_m
+        m = store["captures.json"][0]["match"]
+        self.assertEqual(m["matched"], ["sql", "roadmap"])
+        self.assertEqual(m["pct"], 67)
+        self.assertIn("h", fixed)
+        self.assertEqual(again, [])

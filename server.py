@@ -2506,6 +2506,7 @@ def jd_for(cap):
     return jd_only(job.get("pageText") or "")
 
 
+SKILLS_CHECK_V = 2   # raise when the skill finder changes, so the startup repair checks stored matches again
 _JD_HEADING = re.compile(r"^\s*[#*\-\u2022]*\s*((key|job|the|minimum|basic|our|your|technical|other|role|must[- ]have|"
                          r"good[- ]to[- ]have|preferred)\s+){0,2}(requirements?|responsibilities|qualifications?|skills?|"
                          r"what you bring|what we need)\s*:?\s*$", re.I)
@@ -3229,7 +3230,8 @@ def repair_reads(now=None):
         remake, touched = [], bool(fixed)
         for c in caps:
             m = c.get("match")
-            if not isinstance(m, dict) or not (c.get("job") or {}).get("pageText") or c.get("jdOnlyAt"):
+            # version 2: section headings ("Requirements") are no longer skills, so records checked once are checked again
+            if not isinstance(m, dict) or int(c.get("skillsCheckV") or 0) >= SKILLS_CHECK_V:
                 continue
             jd = jd_for(c)
             if not jd:
@@ -3237,6 +3239,7 @@ def repair_reads(now=None):
             terms = set(jd_match(jd, "x")["terms"])
             stray = [k for k in (list(m.get("matched") or []) + list(m.get("missing") or [])) if k not in terms]
             c["jdOnlyAt"] = now or time.strftime("%Y-%m-%dT%H:%M:%S%z")
+            c["skillsCheckV"] = SKILLS_CHECK_V
             touched = True
             if stray:
                 # filtered, not measured again: the stored lists were measured against the resume that went (which
