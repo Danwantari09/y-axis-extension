@@ -1740,6 +1740,140 @@ def _jl(j):
     return "%s, %s (%s%s)" % (j["company"], j["title"], j["stage"].lower(), "" if j["real"] else ", SAMPLE")
 
 
+# ---------------------------------------------------------------- the Ask chat: intents, context, retrieval
+# Rules answer first, from the client's own records - every number in an answer is read off a record. The AI path,
+# when a key is set, only re-words or answers from the records RETRIEVED for the question, and is refused when it
+# writes a number those records do not hold. Follow-ups ("and the lowest?", "what about Mobikwik") are read with the
+# last turns the page sends, so a short question keeps the topic of the one before it.
+
+_SCORE_Q = re.compile(r"\bscore|\bmatch|\bfit\b|\bjd\b|job description|percent|%|how well", re.I)
+_SKILL_Q = re.compile(r"\bskill|keyword|\bneed|requir|ask(s|ed)? for|mention|\bnames?\b", re.I)
+_FOLLOW = re.compile(r"^(and|also|what about|how about|same for|for|then|ok and|and the|the)\b|\b(it|that|this one|those|them|same)\b", re.I)
+
+
+def _intent(ql):
+    if _SCORE_Q.search(ql):
+        return "score"
+    if re.search(r"reject|declin|not selected", ql):
+        return "reject"
+    if re.search(r"interview|offer|shortlist", ql):
+        return "stage"
+    if re.search(r"resume|\bcv\b", ql):
+        return "resume"
+    if _SKILL_Q.search(ql):
+        return "skill"
+    if re.search(r"how many|count|total|this week|last week|today|yesterday|month|latest|recent|status|proof|receipt", ql):
+        return "record"
+    return ""
+
+
+def _with_context(q, history):
+    """A follow-up keeps the topic of the turn before it: a short question with no topic of its own, or one that
+    starts "and ..."/"what about ...", is read together with the last question asked."""
+    hist = [h for h in (history or []) if isinstance(h, dict) and str(h.get("q") or "").strip()][-4:]
+    if not hist:
+        return q
+    ql = q.lower().strip()
+    # the topic is the latest earlier question that had one: "jd score" -> "and the lowest?" -> "what about X" stays on scores
+    last = next((str(h.get("q") or "") for h in reversed(hist) if _intent(str(h.get("q") or "").lower())), "")
+    if last and not _intent(ql) and (len(ql.split()) <= 5 or _FOLLOW.search(ql)):
+        return q + " (" + last + ")"
+    return q
+
+
+def _score_of(j):
+    e = j.get("effort") or {}
+    k = e.get("skills") or {}
+    if e.get("resumeKind") == "pending" or not k or (k.get("total") or 0) < 3 or k.get("pct") is None:
+        return None
+    return k
+
+
+def _score_line(j):
+    k = _score_of(j)
+    if not k:
+        why = ("the resume sent has not been compared yet" if (j.get("effort") or {}).get("resumeKind") == "pending"
+               else "its ad named too few known skills to score")
+        return "%s, %s: no score - %s." % (j["company"] or "Company not recorded", j["title"], why)
+    line = "%s, %s: %d%% match - %d of the %d skills the ad names are in the resume sent" % (
+        j["company"] or "Company not recorded", j["title"], k["pct"], k["sent"], k["total"])
+    if k.get("base") is not None and k.get("basePct") is not None and k["base"] != k["sent"]:
+        line += " (tailored: the base resume had %d%%)" % k["basePct"]
+    return line + "."
+
+
+def _ask_score(ql, jobs):
+    """Scores, from the records: highest, lowest, average, one company's, or all of them ranked."""
+    scored = [j for j in jobs if _score_of(j)]
+    R = {"answer": None, "sources": ["your applications", "rules-based keyword match"], "labels": ["REAL record"]}
+    # the client's own words decide "highest"/"lowest"/a company; the earlier question carried along only sets the topic
+    own = ql.split(" (")[0] if " (" in ql else ql
+    named = [j for j in jobs if j["company"] and len(j["company"]) > 2 and j["company"].lower() in own] or \
+            ([j for j in jobs if j["company"] and len(j["company"]) > 2 and j["company"].lower() in ql] if own == ql else [])
+    ql = own if re.search(r"highest|best|top|most|strongest|max|lowest|worst|least|weakest|min|poor|average|avg|mean|overall", own) else ql
+    if named:
+        R["answer"] = "\n".join(_score_line(j) for j in named)
+        return R
+    if not scored:
+        R["answer"] = ("None of your %d application%s has a match score yet: a score needs the job ad to name at least three skills "
+                       "from the checker list." % (len(jobs), "" if len(jobs) == 1 else "s")) if jobs else "You have no applications on file yet."
+        return R
+    srt = sorted(scored, key=lambda j: (-_score_of(j)["pct"], -_score_of(j)["total"]))
+    note = "The score is a keyword count: the skills the job ad names that also appear in the resume sent, not a verdict."
+    if re.search(r"highest|best|top|most|strongest|max", ql):
+        top = _score_of(srt[0])["pct"]
+        ties = [j for j in srt if _score_of(j)["pct"] == top]
+        R["answer"] = ("Highest match: " if len(ties) == 1 else "Highest match, a tie:\n") + "\n".join(_score_line(j) for j in ties) + "\n" + note
+    elif re.search(r"lowest|worst|least|weakest|min|poor", ql):
+        low = _score_of(srt[-1])["pct"]
+        ties = [j for j in srt if _score_of(j)["pct"] == low]
+        R["answer"] = ("Lowest match: " if len(ties) == 1 else "Lowest match, a tie:\n") + "\n".join(_score_line(j) for j in ties)
+        miss = sorted({k for j in ties for k in ((j.get("effort") or {}).get("keywordsMissing") or [])})
+        if miss:
+            R["answer"] += "\nSkills those ads name that the resume does not show: %s." % ", ".join(miss)
+    elif re.search(r"average|avg|mean|overall", ql):
+        avg = round(sum(_score_of(j)["pct"] for j in scored) / len(scored))
+        R["answer"] = "Average match across %d scored application%s: %d%%. %s" % (len(scored), "" if len(scored) == 1 else "s", avg, note)
+    else:
+        R["answer"] = "Your applications by match score:\n" + "\n".join("- " + _score_line(j) for j in srt)
+        rest = [j for j in jobs if not _score_of(j)]
+        if rest:
+            R["answer"] += "\nNot scored:\n" + "\n".join("- " + _score_line(j) for j in rest)
+    return R
+
+
+def _ask_skill(ql, jobs):
+    """Which jobs name a given skill, and whether the resume shows it - from each record's own skill lists."""
+    terms = sorted({k for j in jobs for k in (((j.get("effort") or {}).get("keywordsMatched") or []) + ((j.get("effort") or {}).get("keywordsMissing") or []))},
+                   key=len, reverse=True)
+    asked = [t for t in terms if re.search(r"(?<![a-z])" + re.escape(t) + r"(?![a-z])", ql)]
+    if not asked:
+        return None
+    out = []
+    for t in asked[:3]:
+        hit = [j for j in jobs if t in (((j.get("effort") or {}).get("keywordsMatched") or []) + ((j.get("effort") or {}).get("keywordsMissing") or []))]
+        have = [j for j in hit if t in ((j.get("effort") or {}).get("keywordsMatched") or [])]
+        out.append("%s is named by %d job ad%s: %s. The resume sent shows it for %s." % (
+            t.upper() if len(t) <= 4 else t.capitalize(), len(hit), "" if len(hit) == 1 else "s",
+            ", ".join(j["company"] or j["title"] for j in hit),
+            ", ".join(j["company"] or j["title"] for j in have) if have else "none of them"))
+    return {"answer": "\n".join(out), "sources": ["your applications", "rules-based keyword match"], "labels": ["REAL record"]}
+
+
+def _retrieve(q, jobs, k=6):
+    """The records a question is about, for the AI path: a word-overlap rank over each record's company, role,
+    place, stage and the ad's skills, with a named company always first. Only these go to the model."""
+    words = {w for w in re.findall(r"[a-z0-9+#.]{2,}", q.lower()) if w not in ("the", "my", "is", "of", "and", "for", "which", "what", "has", "have", "with", "job", "jobs")}
+    def text(j):
+        e = j.get("effort") or {}
+        return " ".join([j.get("company") or "", j.get("title") or "", j.get("location") or "", j.get("stage") or "",
+                         " ".join(e.get("keywordsMatched") or []), " ".join(e.get("keywordsMissing") or [])]).lower()
+    ranked = sorted(jobs, key=lambda j: (-(10 if j.get("company") and j["company"].lower() in q.lower() else 0)
+                                         - sum(1 for w in words if w in text(j))))
+    hits = [j for j in ranked if any(w in text(j) for w in words) or (j.get("company") or "").lower() in q.lower()]
+    return (hits or ranked)[:k]
+
+
 def _ask_more(srv, ql, jobs):
     """Extra rules on the client's own jobs: date ranges, stages, a named company, lists. None when no rule fits."""
     R = {"answer": None, "sources": ["your applications"], "labels": ["REAL record"]}
@@ -1797,6 +1931,12 @@ def _ask0(srv, cid, q):
     ql = q.lower()
     jobs = _jobs_for(srv, cid)
     src = []
+    if _SCORE_Q.search(ql) and not re.search(r"\bwhy\b|reject", ql):
+        return _ask_score(ql, jobs)
+    if _SKILL_Q.search(ql) and jobs:
+        sk = _ask_skill(ql, jobs)
+        if sk:
+            return sk
     if re.search(r"\bsend\b|\bshare\b|\bforward\b", ql) and re.search(r"resume|cv", ql):
         return {"answer": "Sending your resume is your consultant's job, not mine: ask them and they will send the version you want." +
                           ((" The resume on your latest application was %s." % jobs[0]["effort"]["resumeFile"]) if jobs and jobs[0]["effort"]["resumeFile"] else ""),
@@ -1879,7 +2019,7 @@ _NO_DATA = ["That one is not on your record, so I won't guess at it.",
             "That is not recorded for you yet.",
             "I can't see that in your record."]
 
-_RECORD_Q = re.compile(r"\bmy\b|\bme\b|appl|job|status|interview|offer|reject|declin|resume|\bcv\b|receipt|proof|consultant|record|capture|shortlist|filed|submit|happened with|news (from|about)|heard (from|back)|update on|anything from|reply from|response from|status of", re.I)
+_RECORD_Q = re.compile(r"\bmy\b|\bme\b|appl|job|\bjd\b|score|match|skill|status|interview|offer|reject|declin|resume|\bcv\b|receipt|proof|consultant|record|capture|shortlist|filed|submit|happened with|news (from|about)|heard (from|back)|update on|anything from|reply from|response from|status of", re.I)
 _MIXED_Q = re.compile(r"should i|what do i do|what next|next step|right roles|right job|good enough|on track|am i (doing|applying|ready)|advice|improve|better chance|worth applying", re.I)
 _ASK_PROOF = re.compile(r"where .*(from|come|coming)|source|proof|receipt|screenshot|evidence|which (application|record|one)|show me (the|that)|\blink\b", re.I)
 
@@ -1931,13 +2071,21 @@ def _cites(srv, cid, q, jobs):
     return out
 
 
-def _facts(srv, cid):
+def _facts(srv, cid, q=None):
     out = []
-    for j in _jobs_for(srv, cid):
+    jobs = _jobs_for(srv, cid)
+    for j in (_retrieve(q, jobs) if q else jobs):
         e = j["effort"]
-        out.append({"company": j["company"], "title": j["title"], "stage": j["stage"], "date": (j["date"] or "")[:10], "rejectionReason": j["rejectionReason"],
+        k = _score_of(j)
+        out.append({"matchPct": k["pct"] if k else None, "skillsInAd": k["total"] if k else None, "skillsInResumeSent": k["sent"] if k else None,
+                    "baseResumeMatchPct": (k or {}).get("basePct"), "resumeKind": e.get("resumeKind") or "",
+                    "location": j.get("location") or "", "receiptNo": j.get("receiptNo") or "",
+                    "company": j["company"], "title": j["title"], "stage": j["stage"], "date": (j["date"] or "")[:10], "rejectionReason": j["rejectionReason"],
                     "keywordsMatched": e["keywordsMatched"], "keywordsMissing": e["keywordsMissing"], "resumeFile": e["resumeFile"],
                     "dataIsReal": bool(j["real"]), "appliedAt": j["date"], "events": [{"label": e["label"], "at": (e["at"] or "")[:10]} for e in j["events"]]})
+    if q:
+        # retrieved records only, with the whole file's totals so a question about all of them is not answered from a few
+        return {"allApplications": _summary_line(jobs) if jobs else "none", "retrievedForThisQuestion": out}
     return out
 
 
@@ -1976,7 +2124,7 @@ def _llm_text(srv, system, user, temp=0.1):
 def _ai_word(srv, cid, q, a):
     """Re-word the rules answer from the client's own facts. The rules answer stays as the fallback and keeps its source chips.
     Rejected (fallback used) when the model's text contains a number that is not in the facts."""
-    facts = json.dumps(_facts(srv, cid), ensure_ascii=False)
+    facts = json.dumps(_facts(srv, cid, q), ensure_ascii=False)
     txt, model = _llm_text(srv, AI_SYSTEM, "FACTS:\n%s\n\nRULES ANSWER (checked against the record):\n%s\n\nQUESTION: %s" % (facts, a["answer"], q))
     if not txt:
         return None
@@ -1986,12 +2134,16 @@ def _ai_word(srv, cid, q, a):
     return txt, model
 
 
-def _ask(srv, cid, q):
+def _ask(srv, cid, q, history=None):
     """Three ways in: the rules answer from the client's own record, a record question the rules missed
     (answered only from the facts, or said plainly to be missing), and a general question answered as advice.
     Sources are attached only when the client asks where something came from."""
+    asked = q
+    q = _with_context(q, history)
     ql = q.lower()
     a = _ask0(srv, cid, q)
+    convo = "\n".join("Client: %s\nAssistant: %s" % (str(h.get("q") or "")[:200], str(h.get("a") or "")[:300])
+                       for h in (history or [])[-3:] if isinstance(h, dict))
     has_llm = bool(getattr(srv, "GEMINI_KEY", "") or getattr(srv, "GROQ_KEY", "") or getattr(srv, "XAI_KEY", ""))
     jobs = _jobs_for(srv, cid)
     if a.get("answer"):
@@ -2024,11 +2176,12 @@ def _ask(srv, cid, q):
     elif _RECORD_Q.search(ql):
         txt, model = None, None
         if has_llm:
-            facts = json.dumps(_facts(srv, cid), ensure_ascii=False) if jobs else "[]"
+            facts = json.dumps(_facts(srv, cid, q), ensure_ascii=False) if jobs else "[]"
             today = time.strftime("%Y-%m-%d")
             for _try in range(2):
                 txt, model = _llm_text(srv, AI_SYSTEM + " If the FACTS do not answer it, reply with exactly NOT_ON_FILE and nothing else.",
-                                       "FACTS (today is %s, India time):\n%s\n\nQUESTION: %s" % (today, facts, q[:600]))
+                                       "FACTS (today is %s, India time):\n%s\n\n%sQUESTION: %s" % (
+                                           today, facts, ("CONVERSATION SO FAR (for what the question refers to; facts come only from FACTS):\n" + convo + "\n\n") if convo else "", asked[:600]))
                 if txt:
                     break
             if txt and ("NOT_ON_FILE" in txt or any(n not in set(re.findall(r"\d+", facts + q + today)) for n in re.findall(r"\d+", txt))):
@@ -2042,7 +2195,8 @@ def _ask(srv, cid, q):
         if txt:
             a = {"answer": txt, "sources": [], "labels": [], "mode": "general", "model": model, "answered": True}
         else:
-            a = {"answer": "I can answer questions about your own applications, and general questions about roles, visas, interviews and applying. Ask me either.",
+            a = {"answer": "I can answer questions about your own applications - for example \"which job has the highest match?\", "
+                           "\"which jobs ask for SQL?\", \"how many applications this week?\" - and general questions about roles, interviews and applying.",
                  "sources": [], "labels": [], "mode": "rules", "answered": False}
     a["cites"] = _cites(srv, cid, q, jobs)
     return a
@@ -3085,7 +3239,10 @@ def handle(h, method, srv):
             h._json({"ok": True, "token": tok})
             return True
         if p == "/api/p/me/ask" and method == "POST":
-            h._json(_ask(srv, cid, str(_body(h).get("q", ""))[:300]))
+            _b = _body(h)
+            _hist = [{"q": str(x.get("q") or "")[:300], "a": str(x.get("a") or "")[:600]}
+                     for x in (_b.get("history") or [])[-6:] if isinstance(x, dict)]
+            h._json(_ask(srv, cid, str(_b.get("q", ""))[:300], _hist))
             return True
         if p == "/api/p/me/tailor" and method == "POST":
             out, err = srv.tailor_capture(str(_body(h).get("captureId", "")), cid)

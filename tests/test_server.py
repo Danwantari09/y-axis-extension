@@ -556,14 +556,14 @@ class HostedServerTests(unittest.TestCase):
 
 
     # ---- a resume that went for the job but was not kept: compared from its text, flagged, or attached by staff ----
-    def _resume_client(self):
-        pid, _, _ = self._client("Resume Compare Person")
+    def _resume_client(self, creds=False):
+        pid, un, pw = self._client("Resume Compare Person")
         path = os.path.join(self.s.app, "data", "profiles.json")
         pr = self._profiles()
         pr[pid].update({"resumeConsent": True, "consent": True, "resume": "Product manager. Roadmap. Stakeholder management."})
         with open(path, "w", encoding="utf-8") as f:
             json.dump(pr, f)
-        return pid
+        return (pid, un, pw) if creds else pid
 
     def _resume_capture(self, pid, resume):
         key = secrets.token_hex(4)
@@ -604,6 +604,39 @@ class HostedServerTests(unittest.TestCase):
             cap = next(c for c in json.load(f) if c["id"] == cap["id"])
         self.assertNotIn("resumeUnreadable", cap)
         self.assertTrue(cap["resume"]["stored"])
+
+    def test_the_ask_chat_answers_scores_skills_and_follow_ups(self):
+        pid, un, pw = self._resume_client(creds=True)
+        cap1 = self._resume_capture(pid, {"name": "A.txt", "sha256": "ef" * 32, "size": 60,
+                                          "dataB64": base64.b64encode(b"Roadmap. Stakeholder management. SQL. Analytics.").decode()})
+        cap2 = self._resume_capture(pid, {"name": "B.txt", "sha256": "12" * 32, "size": 40,
+                                          "dataB64": base64.b64encode(b"Roadmap only.").decode()})
+        # name the two employers apart, as real captures are
+        path = os.path.join(self.s.app, "data", "captures.json")
+        with open(path, encoding="utf-8") as f:
+            caps = json.load(f)
+        for c in caps:
+            if c["id"] == cap1["id"]:
+                c["meta"]["company"] = "Northwind"
+            if c["id"] == cap2["id"]:
+                c["meta"]["company"] = "Litware"
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump(caps, f)
+        st, j, _ = self._login_client(un, pw)
+        self.assertEqual(st, 200, j)
+        tok = j["token"]
+        hist = []
+        def ask(q):
+            st, a, _ = self.s.req("POST", "/api/p/me/ask", {"q": q, "history": hist}, token=tok)
+            self.assertEqual(st, 200, a)
+            hist.append({"q": q, "a": a["answer"]})
+            return a["answer"]
+        self.assertIn("Northwind", ask("which has the highest jd score"))
+        low = ask("and the lowest?")
+        self.assertIn("Litware", low)
+        self.assertNotIn("Northwind", low.split("\n")[0])
+        self.assertIn("100% match", ask("what about Northwind"))
+        self.assertIn("SQL is named by", ask("which jobs ask for sql"))
 
     def test_a_client_cannot_attach_a_resume(self):
         pid, un, pw = self._client("Attach Refused Person")
