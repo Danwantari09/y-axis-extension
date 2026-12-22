@@ -130,6 +130,13 @@ button.yx-tile:hover .go{opacity:1}
 .yx-thumb i{display:grid;place-items:center;width:16px;height:16px;border-radius:50%;background:#dcfce7;color:#15803d;font-style:normal;font-size:10px;font-weight:900}
 .yx-thumb u{display:block;width:24px;height:3px;border-radius:2px;background:#e5e8ec;text-decoration:none}
 .yx-thumb.no{border-style:dashed}.yx-thumb.no i{background:#fff1d6;color:#a86b00}
+.yx-thumb.sc{width:auto;min-width:54px;height:auto;min-height:56px;padding:7px 8px;gap:1px;border-color:#bfe3cf;background:#f4fbf7}
+.yx-thumb.sc b{font:800 19px/1 Mulish,system-ui,sans-serif;color:#127a4b;letter-spacing:-.02em}
+.yx-thumb.sc b small{font-size:12px;font-weight:700;color:#5f7d6c}
+.yx-thumb.sc em{font-style:normal;font-size:10px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#5f7d6c}
+.yx-thumb.sc s{text-decoration:none;font-size:10.5px;color:#6b7280;margin-top:2px}
+.yx-thumb.sc.mid{border-color:#f3d9a4;background:#fffaf0}.yx-thumb.sc.mid b{color:#a86b00}
+.yx-thumb.sc.lo{border-color:#e5e8ec;background:#fff}.yx-thumb.sc.lo b{color:#4b5563}
 .yx-bs{display:flex;flex-wrap:wrap;gap:6px}
 .yb{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:800;border-radius:999px;padding:3px 10px;background:#f1f3f5;color:#3d424b}
 .yb svg{width:12px;height:12px}
