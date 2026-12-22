@@ -642,10 +642,16 @@ var CONFIRM = /(application (has been |was )?(received|submitted|sent|complete)|
           }
         } catch (e) {}
       }
-      /* the page title on a job page reads "Job title | Company | LinkedIn" */
-      if (/\/jobs\/view\//.test(location.pathname)) {
+      /* the page title on a job page reads "Job title | Company | LinkedIn" - and so does the two-pane search
+         (/jobs/search-results/) for the job open on the right. The title names that job; the card walk above can land
+         on a neighbouring card in the list, which once put "Product Manager" in the company field. */
+      if (/\/jobs\/(view|search|search-results|collections)\//.test(location.pathname)) {
         var tparts = document.title.replace(/^\(\d+\)\s*/, "").split(/\s+\|\s+/).map(function (x) { return x.trim(); }).filter(function (x) { return x && !/^linkedin$/i.test(x); });
-        if (tparts.length >= 2) { if (!m.titleRole) m.titleRole = tparts[0].slice(0, 120); if (!m.company) m.company = tparts[1].slice(0, 120); }
+        if (tparts.length === 2 && !/\bjobs?\b/i.test(tparts[1])) {
+          if (!m.titleRole) m.titleRole = tparts[0].slice(0, 120);
+          m.company = tparts[1].slice(0, 120);
+          if (!m.jobTitle || m.jobTitle === m.company) m.jobTitle = tparts[0].slice(0, 120);
+        }
       }
       /* the Easy Apply window names the company ("Apply to Acme"), and the confirmation too ("Your application was sent to Acme") */
       deepAll("h1,h2,h3,[role=heading]").forEach(function (h) {
@@ -915,6 +921,9 @@ var CONFIRM = /(application (has been |was )?(received|submitted|sent|complete)|
       var p = String(location.pathname || "");
       /* LinkedIn's two-pane search (/jobs/search/?currentJobId=...) lists jobs on the left and opens ONE on the right:
          with that id in the address and its top card drawn, the page is that one job, not a board */
+      if (IS_LI && /\/jobs\/(search|search-results|collections)\//.test(p) &&
+          document.title.replace(/^\(\d+\)\s*/, "").split(/\s+\|\s+/).length === 3 && /\|\s*LinkedIn\s*$/i.test(document.title) &&
+          !/\bjobs?\b/i.test(document.title.split("|")[1] || "")) return true;
       if (IS_LI && /[?&]currentJobId=\d{6,}/.test(location.search) &&
           deepOne('.job-details-jobs-unified-top-card, .jobs-unified-top-card, .jobs-search__job-details, .jobs-details, .jobs-details__main-content')) return true;
       if (/\/(jobs?|positions|careers|openings|vacanc(?:y|ies)|apply)\/[^\/?#]*\d{4,}/i.test(p)) return true;
@@ -2039,6 +2048,14 @@ function siteName() {
       && (c.fields.length >= 3 || inApply) && !STEP_BTN.test(String(btnText || "").trim())
       && !APPLY_BTN.test(String(btnText || "").replace(/\s+/g, " ").trim());   // #20: "Apply" opens, it does not submit
     send(b);
+    /* LinkedIn never reloads after Easy Apply: the confirmation is drawn on this same page, so the wait for it starts
+       here, at the submit, not only after a page load */
+    if (b.appLike && isFinalSubmit(String(btnText || ""))) {
+      lastFinalSubmit = Date.now();
+      recentIntent = true;
+      setTimeout(function () { recentIntent = false; }, 180000);
+      [700, 1500, 3000, 6000].forEach(function (ms) { setTimeout(checkConfirm, ms); });
+    }
     /* the picture can only be taken of a tab that is on screen: say so at the one moment it matters */
     if (IS_TOP && b.appLike && !keepTabShown) {
       keepTabShown = true;
@@ -2601,6 +2618,18 @@ function siteName() {
     if (!IS_TOP && !jobContext() && !recentIntent) return;
     /* measured from the click that submitted, not from the last thing touched: an apply window left open on a review
        step confirmed on wording that was already there before anyone clicked */
+    if (IS_LI) {
+      /* the current LinkedIn closes the window and writes "Application status - Application submitted now" on the job
+         panel; read only within 3 minutes of a submit clicked in this page */
+      if (lastFinalSubmit && Date.now() - lastFinalSubmit < 180000) {
+        var ls = deepAll("section,div,li,p,span").filter(function (e) {
+          if (!e.offsetParent || inChat(e) || ownUi(e)) return false;
+          var tx = String(e.innerText || "").replace(/\s+/g, " ").trim();
+          return tx.length <= 160 && /\bapplication submitted\b/i.test(tx);
+        });
+        if (ls.length) { var lsEl = ls[ls.length - 1]; confirmHint = tightConfirmEl(lsEl); return confirmVia("LinkedIn application status", "Application submitted"); }
+      }
+    }
     if (IS_LI && applyClick && Date.now() - applyClick.t < 180000) {
       /* the apply window itself says "Your application was sent to X" before any toast appears */
       var boxes = applyBoxes();
