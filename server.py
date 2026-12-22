@@ -1296,6 +1296,35 @@ def edit_capture_meta(cap_id, title, company, by):
     return {"ok": True}, None
 
 
+def staff_confirm_capture(cap_id, evidence, by):
+    """Staff confirm a submit the extension saved as unconfirmed, on evidence they name (the site's own words, its
+    email). The record keeps who, when and the evidence, so the confirmation is never mistaken for the page's own."""
+    evidence = re.sub(r"\s+", " ", str(evidence or "")).strip()[:300]
+    if len(evidence) < 12:
+        return None, "say what shows it was submitted (at least a few words): the site's own message, an email, a status"
+    with LOCK:
+        caps = jread("captures.json", [])
+        c = next((x for x in caps if x.get("id") == cap_id), None)
+        if not c:
+            return None, "capture not found"
+        if c.get("kind") == "job":
+            return None, "this capture is a job page, not an application"
+        if not c.get("unconfirmed"):
+            return None, "this capture is already confirmed"
+        at = time.strftime("%Y-%m-%dT%H:%M:%S%z")
+        c["unconfirmed"] = False
+        c["confirmedBy"] = "staff"
+        c["staffConfirmed"] = {"by": by, "at": at, "evidence": evidence}
+        c["evidence"] = "confirmed by %s: %s" % (by, evidence)
+        c.setdefault("history", []).append({"time": at, "edit": "confirmed by staff", "by": by, "evidence": evidence})
+        jwrite("captures.json", caps)
+    try:
+        ensure_receipt_no(cap_id)
+    except Exception:
+        pass
+    return {"ok": True}, None
+
+
 # ---- is this capture evidence of an application, or junk that must never reach a client? ----
 # A confirmation only proves an application when it happened on the site the job was applied on.
 # Generic thank-you wording is everywhere (a mail thread, a search page, a browser-support notice),

@@ -4050,6 +4050,13 @@ def handle(h, method, srv):
             rec, err = srv.edit_capture_meta(str(b.get("captureId", "")), b.get("title"), b.get("company"), who["sub"])
             h._json({"error": err} if err else {"ok": True}, 400 if err else 200)
             return True
+        if p == "/api/p/staff/confirm-capture" and method == "POST":
+            b = _body(h)
+            rec, err = srv.staff_confirm_capture(str(b.get("captureId", "")), b.get("evidence"), who["sub"])
+            if not err:
+                _audit(srv, who["sub"], "confirmed an unconfirmed capture", str(b.get("captureId", "")), str(b.get("evidence", ""))[:200])
+            h._json({"error": err} if err else {"ok": True}, 400 if err else 200)
+            return True
         if p == "/api/p/staff/receipt-audit" and method == "GET":
             """Records that carried a receipt number while their proof file was missing - the shape that made a
             record contradict itself ("Receipt filed JSS-...", and "receipt" in missing[]). Read-only."""

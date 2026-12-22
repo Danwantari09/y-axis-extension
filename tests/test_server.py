@@ -645,6 +645,35 @@ class HostedServerTests(unittest.TestCase):
                                                                      "dataB64": base64.b64encode(b"x").decode()}, token=j["token"])
         self.assertEqual(st, 403)
 
+    def test_staff_confirm_an_unconfirmed_submit_with_evidence(self):
+        pid, un, pw = self._resume_client(creds=True)
+        key = secrets.token_hex(4)
+        body = {"clientId": pid, "kind": "confirmation", "captureKey": key, "trigger": "auto", "unconfirmed": True,
+                "url": "https://careers.acme-test.org/apply/" + key, "title": "Product Manager",
+                "time": time.strftime("%Y-%m-%dT%H:%M:%S+0000", time.gmtime()), "fields": [],
+                "meta": {"jobTitle": "Product Manager", "company": "Acme"}}
+        st, j, _ = self.s.req("POST", "/api/capture", body, token=self._consultant())
+        self.assertEqual(st, 200, j)
+        cid = j["id"]
+        st, lj, _ = self._login_client(un, pw)
+        ids = lambda: [x["id"] for x in self.s.req("GET", "/api/p/me/dashboard", token=lj["token"])[1].get("jobs", [])]
+        self.assertNotIn(cid, ids())
+        # a client may not confirm, and staff must say what shows it
+        st, _, _ = self.s.req("POST", "/api/p/staff/confirm-capture", {"captureId": cid, "evidence": "the site said it was submitted"}, token=lj["token"])
+        self.assertEqual(st, 403)
+        st, e, _ = self.s.req("POST", "/api/p/staff/confirm-capture", {"captureId": cid, "evidence": "ok"}, token=self.admin)
+        self.assertEqual(st, 400, e)
+        st, e, _ = self.s.req("POST", "/api/p/staff/confirm-capture",
+                              {"captureId": cid, "evidence": "LinkedIn showed Application submitted now after the submit"}, token=self.admin)
+        self.assertEqual(st, 200, e)
+        self.assertIn(cid, ids())
+        with open(os.path.join(self.s.app, "data", "captures.json"), encoding="utf-8") as f:
+            c = next(x for x in json.load(f) if x["id"] == cid)
+        self.assertEqual(c["confirmedBy"], "staff")
+        self.assertIn("Application submitted", c["staffConfirmed"]["evidence"])
+        st, e, _ = self.s.req("POST", "/api/p/staff/confirm-capture", {"captureId": cid, "evidence": "again, the same evidence"}, token=self.admin)
+        self.assertEqual(st, 400)
+
 
 class UnitTests(unittest.TestCase):
     def test_private_addresses_are_not_fetchable(self):
