@@ -12,7 +12,8 @@
     shield:'<path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6z"/>',
     check:'<path d="M5 12.5l4.5 4.5L19 7.5"/>',
     clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
-    reply:'<path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 6 6v5"/>'
+    reply:'<path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 6 6v5"/>',
+    spark:'<path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/><path d="M19 16v4M17 18h4"/>'
   };
   function ic(k){return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+P[k]+'</svg>';}
   function day(d){var x=new Date(d||"");return isNaN(x.getTime())?"":x.toLocaleDateString("en-IN",{day:"numeric",month:"short",timeZone:"Asia/Kolkata"});}
@@ -52,7 +53,13 @@
      keywords reads as a promise. */
   function steps(j){
     var e=j.effort||{},S=[],ps=proofState(j),r=reply(j),n=answersN(j),rw=resumeWord(j);
-    if(rw)S.push([rw==="Tailored for this job"?"Tailored":"Resume",resumeLine(j,rw==="Tailored for this job"?"For this job":rw),"ok","file"]);
+    var k=e.skills,tl=e.resumeKind==="tailored"||rw==="Tailored for this job";
+    if(tl){
+      /* a resume changed for this job is its own step: the base resume, then what it became */
+      S.push(["Base resume",k&&k.total>=3&&k.base!=null?(k.basePct!=null?k.basePct+"% \u00b7 ":"")+k.base+"/"+k.total+" skills":"On file","ok","file"]);
+      S.push(["Tailored",k&&k.total>=3?(k.pct!=null?k.pct+"% \u00b7 ":"")+k.sent+"/"+k.total+" skills":"For this job","tl","spark",
+              k&&k.total>=3&&k.basePct!=null&&k.pct!=null?k.basePct+"\u2192"+k.pct+"%":""]);
+    }else if(rw)S.push(["Resume",k&&k.total>=3&&k.pct!=null?rw+" \u00b7 "+k.pct+"% match":rw,"ok","file"]);
     if(n)S.push(["Questions",n+" answered","ok","form"]);
     S.push(["Sent",day(j.date)||"Sent","ok","mail"]);
     S.push(["Proof",ps==="ok"?"Saved":ps==="wait"?"Waiting":"Being checked",ps==="ok"?"ok":"warn","shield"]);
@@ -70,7 +77,7 @@
   window.yxMiniJourney=function(j){
     var S=steps(j);
     return '<div class="yx-mj" style="--n:'+S.length+'" aria-label="'+esc(S.map(function(s){return s[0]+": "+s[1]}).join(", "))+'">'+S.map(function(s){
-      return '<span class="s j-'+s[2]+'"><i></i><b>'+esc(s[0])+'</b></span>';
+      return '<span class="s j-'+s[2]+'"><i></i><b>'+esc(s[0])+'</b>'+(s[4]?'<small>'+esc(s[4])+'</small>':'')+'</span>';
     }).join("")+'</div>';
   };
   /* the banner at the top of the application page */
@@ -86,7 +93,8 @@
   window.yxBadges=function(j){
     var ps=proofState(j),rw=resumeWord(j),n=answersN(j),b=[];
     b.push(ps==="ok"?'<span class="yb ok">'+ic("check")+'Confirmed</span>':ps==="wait"?'<span class="yb warn">Waiting to confirm</span>':'<span class="yb warn">Proof being checked</span>');
-    if(rw)b.push('<span class="yb">'+esc(rw==="Sent"?"Resume sent":rw)+'</span>');
+    if((j.effort||{}).resumeKind==="tailored")b.push('<span class="yb tl">Tailored resume</span>');
+    else if(rw)b.push('<span class="yb">'+esc(rw==="Sent"?((j.effort||{}).resumeKind==="base"?"Base resume sent":"Resume sent"):rw)+'</span>');
     if(n)b.push('<span class="yb">'+n+(n===1?" question":" questions")+' answered</span>');
     if(j.reapplyOf)b.push('<span class="yb warn">Re-applied</span>');
     var w=(j.effort||{}).written||[];

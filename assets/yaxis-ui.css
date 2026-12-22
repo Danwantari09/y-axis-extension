@@ -337,3 +337,12 @@ h1 .yx-ai{font-size:11px;padding:2px 8px;transform:translateY(-4px)}
 .ap-wrh span{font-size:12px;font-weight:800;color:var(--ink3);white-space:nowrap}
 .ap-wr p{margin:8px 0 0;font-size:14.5px;line-height:1.6;white-space:pre-wrap;color:#2c3038}
 .ap-chg li.add{border-left-color:#2b5b8a}
+
+/* the Tailored step: a resume changed for this job, in the brand red so it reads apart from the green steps */
+.yx-mj .s.j-tl i{background:#e3262f;border-color:#e3262f}
+.yx-mj .s.j-tl b{color:#b3141c}
+.yx-mj .s small{display:block;font-size:10.5px;font-weight:800;color:#b3141c;margin-top:1px}
+.yx-jr .s.j-tl i{background:#e3262f;border-color:#e3262f;color:#fff}
+.yx-jr .s.j-tl small{color:#b3141c;font-weight:700}
+/* the resume filter's chips on a card */
+.yb.tl{background:#fdeceb;color:#b3141c}

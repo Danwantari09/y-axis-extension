@@ -1423,9 +1423,16 @@ def _job(srv, c, rc, outs):
                        and not re.search(r"^(enter )?(keyword|designation|skills?, designations?|location|search)|^select experience$",
                                          str(f.get("label") or "").strip(), re.I)),
         # the ad's skills found in the resume that went, and in the base resume when a different one went
-        "skills": (lambda m: {"total": len(m.get("terms") or []), "sent": len(m.get("matched") or []),
-                              "base": (len((m.get("base") or {}).get("matched") or []) if m.get("base") else None)}
+        "skills": (lambda m: {"total": len(m.get("terms") or []), "sent": len(m.get("matched") or []), "pct": m.get("pct"),
+                              "base": (len((m.get("base") or {}).get("matched") or []) if m.get("base") else None),
+                              "basePct": ((m.get("base") or {}).get("pct") if m.get("base") else None)}
                    if (m.get("terms") or []) else None)(c.get("match") or {}),
+        # which resume went, for the card's step and the filter: "tailored" only when a file other than the base one
+        # was measured (match.base) or the resume builder made one; "base" when the base resume or the same file went
+        # a resume picked from those saved on the site, under another name, is "other": not known to be the base
+        "resumeKind": ("tailored" if (c.get("match") or {}).get("base") or c.get("tailored")
+                       else "other" if (c.get("resume") or {}).get("fromSite") and not (c.get("resume") or {}).get("matchesBase")
+                       else "base" if ((c.get("resume") or {}).get("name") or c.get("resumeSource")) else ""),
         # answers written for this job (a cover letter, "why this company"): the label and how long, not the text
         "written": [{"label": str(f.get("label") or f.get("name") or "")[:60], "words": len(str(f.get("value") or "").split())}
                     for f in (c.get("fields") or []) if isinstance(f, dict) and len(str(f.get("value") or "").split()) >= 25

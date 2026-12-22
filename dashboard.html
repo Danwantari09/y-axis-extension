@@ -378,8 +378,9 @@ function yxScore(j){
   var k=(j.effort||{}).skills,ok=yxProofState(j)==="ok";
   if(k&&k.total>=3){
     var r=k.sent/k.total,lv=r>=0.7?"hi":r>=0.4?"mid":"lo",chg=k.base!=null&&k.base!==k.sent;
-    var tip=k.sent+" of the "+k.total+" skills this ad names are in the resume sent"+(chg?" (the base resume had "+k.base+")":"")+". A keyword count from the ad, not a verdict.";
-    return '<span class="yx-thumb sc '+lv+'" title="'+esc(tip)+'"><b>'+k.sent+'<small>/'+k.total+'</small></b><em>skills</em>'+(chg?'<s>was '+k.base+'</s>':'')+'</span>';
+    var tip="Job ad to resume match: "+k.sent+" of the "+k.total+" skills this ad names are in the resume sent"+(chg?" (the base resume had "+k.base+")":"")+". A keyword count from the ad, not a verdict.";
+    var pc=k.pct!=null?k.pct:Math.round(100*r);
+    return '<span class="yx-thumb sc '+lv+'" title="'+esc(tip)+'"><b>'+pc+'<small>%</small></b><em>match</em><s>'+k.sent+'/'+k.total+' skills</s>'+(chg&&k.basePct!=null?'<s class="was">was '+k.basePct+'%</s>':'')+'</span>';
   }
   return '<span class="yx-thumb '+(ok?"":"no")+'" title="'+(ok?"The employer's confirmation page is saved":"No confirmation page saved yet")+'"><i>'+(ok?"&#10003;":"!")+'</i><u></u><u style="width:18px"></u></span>';
 }
@@ -603,7 +604,7 @@ function clientCard(j){
   /* a 0 is not "you fit nothing", it is "the posting named no skill the checker recognises". A bare
      circle reads as a verdict, so an unscored match is said in words on the card as it is on the record. */
   var ring=p==null?"":(p===0?'<div class="cring ns" title="the posting named no skill the checker recognises, so there was nothing to compare">not scored</div>':'<div class="cring '+(p>=70?"hi":p>=40?"mid":"")+'">'+p+'%</div>');
-  return '<a class="ccard" data-proof="'+(j.proof&&j.proof.screenshot?"ok":"none")+'" data-id="'+esc(j.id)+'" data-stage="'+esc(String(j.stage||"Applied"))+'" data-date="'+esc(j.date||"")+'" data-q="'+esc((role+" "+co+" "+place+" "+(j.receiptNo||"")).toLowerCase())+'" href="/application.html?id='+encodeURIComponent(j.id)+'">'+
+  return '<a class="ccard" data-res="'+esc((j.effort||{}).resumeKind||"")+'" data-proof="'+(j.proof&&j.proof.screenshot?"ok":"none")+'" data-id="'+esc(j.id)+'" data-stage="'+esc(String(j.stage||"Applied"))+'" data-date="'+esc(j.date||"")+'" data-q="'+esc((role+" "+co+" "+place+" "+(j.receiptNo||"")).toLowerCase())+'" href="/application.html?id='+encodeURIComponent(j.id)+'">'+
     '<div class="ch">'+(co?'<span class="yx-logo" aria-hidden="true">'+esc(yxInitials(co))+'</span>':'<span class="yx-logo gen" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg></span>')+'<div class="cr"><b>'+esc(role||co||"Application")+(role?yxAI(j,"jobTitle"):yxAI(j,"company"))+'</b>'+
     (role&&co?'<span>'+esc(co)+yxAI(j,"company")+'</span>':'')+'</div>'+
     yxScore(j)+'</div>'+
@@ -619,7 +620,7 @@ function clientCards(jobs){
 /* Filters for the application cards: search, status, period and order. They hide and reorder the cards in place,
    so typing never re-renders the page, and the cards left visible are the ones Previous / Next walk through
    on the application page. */
-function jfState(){return ST.jf||(ST.jf={q:"",stage:"",days:"",sort:"new"});}
+function jfState(){return ST.jf||(ST.jf={q:"",stage:"",days:"",sort:"new",res:""});}
 function jfBar(jobs){
   if(jobs.length<2)return "";
   var stages={};jobs.forEach(function(j){var s=String(j.stage||"Applied");stages[s]=(stages[s]||0)+1;});
@@ -627,6 +628,8 @@ function jfBar(jobs){
   return '<div class="jfbar" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 12px">'+
     '<input id="jf-q" type="search" placeholder="Search role, company, place, receipt" value="'+esc(f.q)+'" style="flex:1 1 220px;min-width:180px;width:auto;margin:0">'+
     '<select id="jf-stage" style="width:auto;flex:0 1 auto;margin:0">'+opt("","All statuses",f.stage)+Object.keys(stages).map(function(s){return opt(s,s+" ("+stages[s]+")",f.stage)}).join("")+'</select>'+
+    (function(){var nt=jobs.filter(function(j){return (j.effort||{}).resumeKind==="tailored"}).length,nb=jobs.filter(function(j){return (j.effort||{}).resumeKind==="base"}).length;
+      return (nt||nb)?'<select id="jf-res" style="width:auto;flex:0 1 auto;margin:0">'+opt("","Any resume",f.res||"")+opt("tailored","Tailored for the job ("+nt+")",f.res||"")+opt("base","Base resume ("+nb+")",f.res||"")+'</select>':"";})()+
     '<select id="jf-days" style="width:auto;flex:0 1 auto;margin:0">'+opt("","Any time",f.days)+opt("7","Last 7 days",f.days)+opt("30","Last 30 days",f.days)+opt("90","Last 90 days",f.days)+'</select>'+
     '<select id="jf-sort" style="width:auto;flex:0 1 auto;margin:0">'+opt("new","Newest first",f.sort)+opt("old","Oldest first",f.sort)+opt("co","Company A-Z",f.sort)+'</select>'+
     '<span id="jf-n" class="small muted"></span><a class="small" href="/report.html" style="margin-left:auto">Monthly report</a></div>';
@@ -640,7 +643,7 @@ function applyJF(){
     var da=Date.parse(a.dataset.date)||0,db=Date.parse(b.dataset.date)||0;return f.sort==="old"?da-db:db-da;});
   var n=0;
   cards.forEach(function(c){wrap.appendChild(c);
-    var ok=(!q||c.dataset.q.indexOf(q)>=0)&&(!f.stage||c.dataset.stage===f.stage)&&(!since||(Date.parse(c.dataset.date)||0)>=since);
+    var ok=(!q||c.dataset.q.indexOf(q)>=0)&&(!f.stage||c.dataset.stage===f.stage)&&(!since||(Date.parse(c.dataset.date)||0)>=since)&&(!f.res||c.dataset.res===f.res);
     c.style.display=ok?"":"none";if(ok)n++;});
   var nn=document.getElementById("jf-n");if(nn)nn.textContent=n+" of "+cards.length;
   var none=document.getElementById("jf-none");if(none)none.style.display=n?"none":"";
@@ -649,9 +652,10 @@ document.addEventListener("input",function(ev){if(ev.target&&ev.target.id==="jf-
 document.addEventListener("change",function(ev){var id=ev.target&&ev.target.id;
   if(id==="jf-stage"){jfState().stage=ev.target.value;applyJF();}
   if(id==="jf-days"){jfState().days=ev.target.value;applyJF();}
-  if(id==="jf-sort"){jfState().sort=ev.target.value;applyJF();}});
+  if(id==="jf-sort"){jfState().sort=ev.target.value;applyJF();}
+  if(id==="jf-res"){jfState().res=ev.target.value;applyJF();}});
 document.addEventListener("click",function(ev){
-  if(ev.target&&ev.target.id==="jf-clear"){ev.preventDefault();ST.jf={q:"",stage:"",days:"",sort:"new"};render();return;}
+  if(ev.target&&ev.target.id==="jf-clear"){ev.preventDefault();ST.jf={q:"",stage:"",days:"",sort:"new",res:""};render();return;}
   /* opening a card remembers the cards visible in that list, in that order, for Previous / Next */
   var a=ev.target&&ev.target.closest&&ev.target.closest("a.ccard,a.pcard");if(!a)return;
   var list=a.parentNode,ids=Array.prototype.slice.call(list.querySelectorAll("a.ccard,a.pcard")).filter(function(x){return x.style.display!=="none"}).map(function(x){return x.dataset.id});

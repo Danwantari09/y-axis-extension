@@ -123,3 +123,12 @@ class ReadsRepair(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class HeadingIsNotASkill(unittest.TestCase):
+    def test_a_requirements_heading_is_not_the_skill(self):
+        import server as srv
+        m = srv.jd_match("About the role\nRequirements\n- SQL\nKey Requirements:\n- Roadmap ownership", "sql")
+        self.assertEqual(m["terms"], ["sql", "roadmap"])
+        m = srv.jd_match("Requirements\n- requirements gathering with stakeholders", "")
+        self.assertIn("requirements", m["terms"])

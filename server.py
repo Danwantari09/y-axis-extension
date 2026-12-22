@@ -2443,10 +2443,17 @@ def jd_for(cap):
     return jd_only(job.get("pageText") or "")
 
 
+_JD_HEADING = re.compile(r"^\s*[#*\-\u2022]*\s*((key|job|the|minimum|basic|our|your|technical|other|role|must[- ]have|"
+                         r"good[- ]to[- ]have|preferred)\s+){0,2}(requirements?|responsibilities|qualifications?|skills?|"
+                         r"what you bring|what we need)\s*:?\s*$", re.I)
+
+
 def jd_match(jd_text, resume_text, skills=None):
     """Rules only, no AI: which skills in the checker list the job description names, and which of those
     the resume text shows. Returns the terms, the matches, the gaps and a percentage."""
-    jt = str(jd_text or "").lower()
+    # a section heading is not a skill: an ad's "Requirements" line made "requirements" a skill nobody asked for
+    jt = "\n".join(ln for ln in str(jd_text or "").lower().splitlines()
+                   if not _JD_HEADING.match(ln))
     rt = (str(resume_text or "") + " " + " ".join(skills or [])).lower()
     def has(t, hay):
         return bool(re.search(r"(?<![a-z])" + re.escape(t) + r"(?![a-z])", hay))

@@ -387,7 +387,7 @@ function render(j,cap,dash){
   var chgN=(cap.whatChanged&&cap.whatChanged.diff&&cap.whatChanged.diff.changed)||0;
   var flow=!!(rs.name&&!rs.fromSite&&baseNm&&(rf.relation==="different"||(cap.whatChanged&&cap.whatChanged.kind==="tailored")||(fit.base&&fit.base.count!=null)));
   if(flow){
-    var sk=function(n){return ftot2>=3&&n!=null?'<span class="rf-sk">'+n+' of '+ftot2+' skills from the ad</span>':'';};
+    var sk=function(n){return ftot2>=3&&n!=null?'<span class="rf-sk"><b style="font-size:15px">'+Math.round(100*n/ftot2)+'% match</b> &middot; '+n+' of '+ftot2+' skills from the ad</span>':'';};
     rb+='<div class="rflow">'+
       '<div class="rf-c"><small>Base resume</small><b title="'+esc(baseNm)+'">'+esc(baseNm)+'</b>'+sk(fit.base?fit.base.count:null)+
         '<a class="btn ghost openbase" href="#">'+IC.dl+'Download</a></div>'+
@@ -457,8 +457,10 @@ function render(j,cap,dash){
   var ftot=fit.total||((fit.matched||[]).length+(fit.missing||[]).length),fsent=(fit.matched||[]).length;
   if(ftot>=3){
     var cls=fsent/ftot>=0.7?"hi":(fsent/ftot>=0.4?"mid":"lo");
-    var fb='<div class="ap-fit"><div class="ring '+cls+'"><span style="font-size:.8em">'+fsent+'/'+ftot+'</span></div><p><b>'+fsent+' of the '+ftot+' skills this ad names</b> are in the resume that was sent. A keyword count from the ad itself, not a judgement of you.</p></div>';
-    if(fit.base&&fit.base.count!==fsent)fb+=note(fit.base.count<fsent?"green":"blue",'<b>The resume was changed for this job.</b> The base resume had '+fit.base.count+' of these '+ftot+' skills; the one sent has '+fsent+'.');
+    var fpc=fit.pct!=null?fit.pct:Math.round(100*fsent/ftot);
+    var fb='<div class="ap-fit"><div class="ring '+cls+'">'+fpc+'%</div><p><b>'+fpc+'% job ad to resume match: '+fsent+' of the '+ftot+' skills this ad names</b> are in the resume that was sent. A keyword count from the ad itself, not a judgement of you.</p></div>';
+    if(fit.base&&fit.base.count!==fsent){var bpc=Math.round(100*fit.base.count/ftot);
+      fb+=note(fit.base.count<fsent?"green":"blue",'<b>The resume was tailored for this job: '+bpc+'% &rarr; '+fpc+'%.</b> The base resume had '+fit.base.count+' of these '+ftot+' skills; the one sent has '+fsent+'.');}
     if((fit.matched||[]).length)fb+='<div class="ap-sub">In your resume</div><div class="chips">'+chipList(fit.matched,"","")+'</div>';
     if((fit.missing||[]).length)fb+='<div class="ap-sub">Named by the job, not in the resume</div><div class="chips">'+chipList(fit.missing,"w","")+'</div>';
     main+=card("match",IC.target,"How well it fit",fb,"");
