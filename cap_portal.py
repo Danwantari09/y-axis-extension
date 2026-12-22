@@ -1393,6 +1393,9 @@ def _job(srv, c, rc, outs):
     host = ""
     try:
         host = urlparse(c.get("url", "")).hostname or ""
+        import jobs as _jobs
+        if _jobs.is_board(host.lower()):
+            host = ""      # "www.naukri.com" is where it was applied, never the employer
     except Exception:
         pass
     r = c.get("resume") or {}
@@ -1499,7 +1502,8 @@ def _job(srv, c, rc, outs):
         "sf": c.get("sf") or {}, "by": c.get("by") or "",
         "date": c.get("time"), "stage": stage, "status": status, "statusWhy": why,
         "real": srv.receipt_scope(c) == "REAL",   # one definition of REAL, shared with the receipt
-        "url": c.get("url"), "receiptNo": (rc or {}).get("receiptNo"),
+        # the posting itself when it is known; the "thank you" page (naukri.com/myapply/saveApply) is only where it ended
+        "url": ((c.get("job") or {}).get("url") or c.get("url")), "appliedAtUrl": c.get("url"), "receiptNo": (rc or {}).get("receiptNo"),
         "proof": {"screenshot": c.get("screenshot"), "receipt": ((rc or {}).get("proof") or {}).get("html"),
                   "receiptNo": (rc or {}).get("receiptNo") or "",
                   "receiptStored": bool((rc or {}).get("proof") or {}),

@@ -194,6 +194,21 @@ var CONFIRM = /(application (has been |was )?(received|submitted|sent|complete)|
     return "";
   }
 
+  /* "Bengaluru, Bengaluru, -" and "Pune, MH, [object Object]": a schema.org address can repeat the city as the region,
+     use "-" for an empty part, or give the country as an object. Each part is read as text once, in order. */
+  function placeParts(parts) {
+    var seen = {}, out = [];
+    (parts || []).forEach(function (p) {
+      if (p && typeof p === "object") p = p.name || p.addressCountry || "";
+      String(p || "").split(",").forEach(function (q) {
+        q = q.replace(/\s+/g, " ").trim();
+        var k = q.toLowerCase();
+        if (!q || /^[-–—.]+$/.test(q) || q === "[object Object]" || seen[k]) return;
+        seen[k] = 1; out.push(q);
+      });
+    });
+    return out.join(", ");
+  }
   function collect() {
     var fields = [], files = [];
     controls().forEach(function (el) {
@@ -201,6 +216,12 @@ var CONFIRM = /(application (has been |was )?(received|submitted|sent|complete)|
       var ac = (el.getAttribute("autocomplete") || "").toLowerCase();
       if (["password", "hidden", "submit", "button", "image", "reset"].indexOf(type) !== -1) return;
       if (/^cc-|one-time-code|current-password|new-password/.test(ac)) return;
+      /* the site's own search bar (Naukri's "Enter keyword, designation, or companies / Select experience / Enter
+         location" in the header) is not part of the application: recording it put three "left empty" questions on
+         every Naukri receipt */
+      try {
+        if (type === "search" || (el.closest("header, nav, [role=search], [role=banner], [class*='search-bar'], [class*='searchBar'], [class*='nI-gNb']") && !el.closest("[role=dialog], [aria-modal=true]"))) return;
+      } catch (e) {}
       var label = labelFor(el);
       if (SENSITIVE.test(label) || SENSITIVE.test(el.name || "") || SENSITIVE.test(el.id || "")) return;
       if (type === "file") { if (el.files && el.files[0]) files.push(el.files[0].name); return; }
@@ -488,7 +509,7 @@ var CONFIRM = /(application (has been |was )?(received|submitted|sent|complete)|
             if (loc && !m.location) {
               var l = Array.isArray(loc) ? loc[0] : loc;
               var a = l && l.address;
-              if (a) m.location = [a.addressLocality, a.addressRegion, a.addressCountry].filter(Boolean).join(", ").slice(0, 120);
+              if (a) m.location = placeParts([a.addressLocality, a.addressRegion, a.addressCountry]).slice(0, 120);
             }
             var id = g.identifier;
             if (id && id.value && !m.jobId) m.jobId = String(id.value).slice(0, 60);
@@ -1022,10 +1043,10 @@ var CONFIRM = /(application (has been |was )?(received|submitted|sent|complete)|
       if (card) locRaw = clean1(String(card.innerText || "").split(/[·•|]/)[0], 120);
     }
     if (!locRaw) {
-      var lds = [ld.city, ld.state, ld.country].filter(Boolean).join(", ");
+      var lds = placeParts([ld.city, ld.state, ld.country]);
       if (!lds) {
         var ipc = itemprop("addressLocality"), ipr = itemprop("addressRegion"), ipn = itemprop("addressCountry");
-        lds = [ipc, ipr, ipn].filter(Boolean).join(", ");
+        lds = placeParts([ipc, ipr, ipn]);
       }
       locRaw = lds || sfPlace(t) || sfPlace(raw) || addressLine(raw);
       if (lds) m.locationSource = "the posting's own structured data";

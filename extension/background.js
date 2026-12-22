@@ -904,9 +904,11 @@ async function capture(tab, trigger, page, opts) {
     else if (netOnly) ui(tid, "warn", "The site answered the application, but nothing on the page confirmed it. Saved as unconfirmed, for review - check the site or your email.");
     /* a held capture has to say what it is short of, on the page, with the boxes to fill: a record that just sits in
        a list is a record nobody finishes */
+    /* held means not filed under a client. With a client picked it is filed, whatever the form asked: a Naukri
+       one-click apply has no name, email or phone fields, and the box asked for them on every such application. */
     const miss = missingIdentity(body);
     const unassigned = String(body.clientId || "unassigned") === "unassigned";
-    if (miss.length || unassigned) {
+    if (unassigned) {
       ui(tid, "held", "This application is held: it is not filed under a client yet.", eff.candidates || [],
          { captureId: j.id, missing: miss, clientId: body.clientId || "unassigned" });
     }

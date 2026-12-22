@@ -1,0 +1,76 @@
+import os, sys, unittest
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
+import server as S
+
+
+class ReadsRepair(unittest.TestCase):
+    def test_board_keeps_the_employer_and_drops_only_its_own_name(self):
+        nk = "https://www.naukri.com/myapply/saveApply"
+        self.assertFalse(S.board_own_name("Urban Company (UC)", nk))
+        self.assertFalse(S.board_own_name("Redbus", nk))
+        self.assertTrue(S.board_own_name("Naukri", nk))
+        self.assertTrue(S.board_own_name("Naukri.com", nk))
+        self.assertTrue(S.board_own_name("LinkedIn", "https://www.linkedin.com/jobs/view/1/"))
+
+    def test_company_careers_site_keeps_its_own_name(self):
+        self.assertFalse(S.board_own_name("Vodafone", "https://jobs.vodafone.com/careers/apply/success"))
+        self.assertTrue(S.board_own_name("LinkedIn", "https://jobs.vodafone.com/careers/apply/success"))
+
+    def test_place_is_tidied(self):
+        self.assertEqual(S.tidy_place("Bengaluru, Bengaluru, -"), "Bengaluru")
+        self.assertEqual(S.tidy_place("Bengaluru,Gurugram, Bengaluru,Gurugram, -"), "Bengaluru, Gurugram")
+        self.assertEqual(S.tidy_place("Pune, MH,IN, [object Object]"), "Pune, MH, IN")
+
+    def test_two_postings_on_one_thank_you_page_are_two_applications(self):
+        a = {"id": "a", "clientId": "c", "kind": "confirmation", "url": "https://www.naukri.com/myapply/saveApply",
+             "time": "2026-12-22T11:17:21.614Z", "meta": {"jobTitle": "Product Manager", "jobId": "171226025183"},
+             "job": {"url": "https://www.naukri.com/job-listings-product-manager-redbus-171226025183"}}
+        b = {"id": "b", "clientId": "c", "kind": "confirmation", "url": "https://www.naukri.com/myapply/saveApply",
+             "time": "2026-12-22T11:17:52.023Z", "meta": {"jobTitle": "Product Manager", "jobId": "181226025834"},
+             "job": {"url": "https://www.naukri.com/job-listings-product-manager-livspace-181226025834"}}
+        self.assertIsNone(S.find_recent_duplicate(b, [a]))
+        same = dict(b, meta=dict(b["meta"], jobId="171226025183"), job=dict(a["job"]))
+        self.assertIsNotNone(S.find_recent_duplicate(same, [a]))
+
+    def test_repair_puts_back_what_older_rules_dropped(self):
+        nk = "https://www.naukri.com/myapply/saveApply"
+        caps = [
+            {"id": "a", "clientId": "c", "kind": "confirmation", "url": nk, "time": "2026-12-22T11:17:21Z",
+             "meta": {"jobTitle": "Product Manager", "jobId": "1", "company": "", "location": "Bengaluru, Bengaluru, -"},
+             "job": {"url": "https://www.naukri.com/job-listings-pm-redbus-1"}, "companyRefused": "Redbus",
+             "companyNotRead": "the page named Redbus, which is the board it was captured on, not the employer"},
+            {"id": "b", "clientId": "c", "kind": "confirmation", "url": nk, "time": "2026-12-22T11:17:52Z",
+             "meta": {"jobTitle": "Product Manager", "jobId": "2", "company": ""}, "duplicateOf": "a",
+             "job": {"url": "https://www.naukri.com/job-listings-pm-livspace-2"}, "companyRefused": "Livspace"},
+            {"id": "v", "clientId": "c", "kind": "confirmation", "url": "https://jobs.vodafone.com/careers/apply/success",
+             "time": "2026-12-22T11:16:40Z", "meta": {"jobTitle": "Product Owner", "company": "", "site": "{\"themeOptions\": 1}",
+             "location": "Pune, MH,IN, [object Object]"}, "companyRefused": "Vodafone"},
+            {"id": "n", "clientId": "c", "kind": "confirmation", "url": nk, "time": "2026-12-22T11:20:00Z",
+             "meta": {"jobTitle": "X", "company": ""}, "companyRefused": "Naukri"},
+        ]
+        store = {"captures.json": caps}
+        old_r, old_w = S.jread, S.jwrite
+        S.jread = lambda f, d=None: store.get(f, d)
+        S.jwrite = lambda f, v: store.__setitem__(f, v)
+        try:
+            fixed = dict(S.repair_reads(now="T"))
+            again = S.repair_reads(now="T2")
+        finally:
+            S.jread, S.jwrite = old_r, old_w
+        by = {c["id"]: c for c in store["captures.json"]}
+        self.assertEqual(by["a"]["meta"]["company"], "Redbus")
+        self.assertEqual(by["a"]["meta"]["location"], "Bengaluru")
+        self.assertNotIn("companyNotRead", by["a"])
+        self.assertEqual(by["b"]["meta"]["company"], "Livspace")
+        self.assertIsNone(by["b"]["duplicateOf"])
+        self.assertEqual(by["b"]["wasFoldedInto"], "a")
+        self.assertEqual(by["v"]["meta"]["company"], "Vodafone")
+        self.assertEqual(by["v"]["meta"]["location"], "Pune, MH, IN")
+        self.assertNotIn("site", by["v"]["meta"])
+        self.assertEqual(by["n"]["meta"]["company"], "")          # the board's own name stays dropped
+        self.assertNotIn("n", fixed)
+        self.assertEqual(again, [])                                # runs once: nothing left to repair
+
+
+if __name__ == "__main__":
+    unittest.main()

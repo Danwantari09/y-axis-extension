@@ -795,6 +795,18 @@ def clear_search_page_facts(rec, run="ingest", why="the capture was taken on a s
     return rows
 
 
+def tidy_place(s):
+    """'Bengaluru, Bengaluru, -' -> 'Bengaluru'; 'Pune, MH,IN, [object Object]' -> 'Pune, MH, IN'."""
+    seen, out = set(), []
+    for q in re.split(r"\s*,\s*", str(s or "")):
+        q = re.sub(r"\s+", " ", q).strip()
+        if not q or re.fullmatch(r"[-\u2013\u2014.]+", q) or q == "[object Object]" or q.lower() in seen:
+            continue
+        seen.add(q.lower())
+        out.append(q)
+    return ", ".join(out)
+
+
 def clean_meta(m):
     if not isinstance(m, dict):
         return {}
@@ -809,6 +821,13 @@ def clean_meta(m):
         v = str(m.get(k, "") or "").strip()[:200]
         if v:
             out[k] = v
+    if out.get("location"):
+        out["location"] = tidy_place(out["location"])
+        if not out["location"]:
+            out.pop("location")
+    # a site name is a name: a script's JSON ("{\"themeOptions\": ...") read as the site's title is dropped
+    if out.get("site") and (out["site"].lstrip().startswith(("{", "[")) or len(out["site"]) > 80):
+        out.pop("site")
     fs = str(m.get("fillStatus", "") or "").strip().lower()
     if fs in ("allowed", "blocked", "partial"):
         out["fillStatus"] = fs
@@ -1707,6 +1726,24 @@ BOARD_NAMES = {"naukri", "naukrigulf", "linkedin", "indeed", "instahyre", "hiris
                "recruiterbox", "applytojob", "ashbyhq", "wellfoundhq", "naukricampus", "firstnaukri"}
 
 
+def board_own_name(name, url="", on_board=None):
+    """Is this "company" really the job board's own name? Only then is it dropped.
+    On a board (Naukri, LinkedIn) the employer read from the posting - "Urban Company (UC)", "Redbus" - is kept;
+    only "Naukri" / "naukri.com" is not an employer. On a company's own careers site the host IS the employer:
+    "Vodafone" read on jobs.vodafone.com is right, and only a board's name ("LinkedIn") read there is dropped."""
+    n = re.sub(r"[^a-z0-9]", "", str(name or "").lower())
+    if not n:
+        return False
+    if n in BOARD_NAMES or re.fullmatch(r"(www)?[a-z0-9-]+(com|in|co|io)", n) and any(n.startswith(b) for b in BOARD_NAMES):
+        return True
+    if on_board is None:
+        try:
+            on_board = jobcat.is_board((urlparse(str(url or "")).hostname or "").lower())
+        except Exception:
+            on_board = False
+    return bool(on_board) and is_board_name(name, url)
+
+
 def is_board_name(name, url=""):
     """True when the "company" is the board the capture was taken on: its own name, or the host's registrable domain."""
     n = re.sub(r"[^a-z0-9]", "", str(name or "").lower())
@@ -1885,16 +1922,13 @@ def save_capture(p):
             _host = ""
         _board = bool(_host) and jobcat.is_board(_host)
         _held = []
-        for holder in (rec.get("meta"), rec.get("jobFields"), rec.get("sf")):
+        for holder in (rec, rec.get("meta"), rec.get("jobFields"), rec.get("sf")):
             if not isinstance(holder, dict):
                 continue
             _co = str(holder.get("company") or "").strip()
-            if _co and (_board or is_board_name(_co, _url)):
+            if _co and board_own_name(_co, _url, _board):
                 holder["company"] = ""
                 _held.append(_co)
-        if _board and str(rec.get("company") or "").strip():
-            _held.append(str(rec.get("company")))
-            rec["company"] = ""
         if _held:
             rec["companyRefused"] = _held[0]
             rec["companyNotRead"] = ("the page named " + _held[0] +
@@ -2204,6 +2238,13 @@ def find_recent_duplicate(rec, caps, window=600):
         if not ((url and c.get("url") == url) or (purl and _posting_url(c) == purl)):
             continue
         if _norm_title((c.get("meta") or {}).get("jobTitle")) != title:
+            continue
+        # the same confirmation page (Naukri's /myapply/saveApply) and the same title ("Product Manager") for two
+        # different postings is two applications: a different job id or posting link settles it
+        jid_a, jid_b = str((rec.get("meta") or {}).get("jobId") or ""), str((c.get("meta") or {}).get("jobId") or "")
+        if jid_a and jid_b and jid_a != jid_b:
+            continue
+        if purl and _posting_url(c) and _posting_url(c) != purl:
             continue
         try:
             if abs(t_new - _parse_time(c.get("time", ""))) <= window:
@@ -2978,6 +3019,53 @@ def build_proof(rec, cap, prof, fast=False):
                 "card": card, "share": share, "url": proof_url}
     except Exception as x:
         return {"error": "proof filing failed: %s" % x}
+
+
+def repair_reads(now=None):
+    """Put right, once, what older rules stored wrongly, recording each change on the capture:
+    an employer dropped as if it were the board (companyRefused), a place like 'Bengaluru, Bengaluru, -', and two
+    different postings folded into one application. Nothing is invented: the company restored is the one the page
+    showed and the extension sent, kept in companyRefused."""
+    fixed = []
+    with LOCK:
+        caps = jread("captures.json", [])
+        for c in caps:
+            what = []
+            meta = c.get("meta") if isinstance(c.get("meta"), dict) else None
+            co = str(c.get("companyRefused") or "").strip()
+            if co and meta is not None and not str(meta.get("company") or "").strip() and not board_own_name(co, c.get("url") or ""):
+                meta["company"] = co
+                meta["companySource"] = "the job page, as the extension read it (restored: an older rule had dropped it)"
+                c.pop("companyRefused", None)
+                c.pop("companyNotRead", None)
+                meta.pop("companyNotRead", None)
+                what.append("company")
+            if meta is not None and meta.get("location"):
+                t = tidy_place(meta["location"])
+                if t != meta["location"]:
+                    meta["location"] = t
+                    what.append("location")
+            if meta is not None and str(meta.get("site") or "").lstrip().startswith(("{", "[")):
+                meta.pop("site", None)
+                what.append("site")
+            d = c.get("duplicateOf")
+            if d:
+                other = next((x for x in caps if x.get("id") == d), None)
+                if other is not None:
+                    ja, jb = str((meta or {}).get("jobId") or ""), str((other.get("meta") or {}).get("jobId") or "")
+                    pa, pb = _posting_url(c), _posting_url(other)
+                    if (ja and jb and ja != jb) or (pa and pb and pa != pb):
+                        c["duplicateOf"] = None
+                        c["wasFoldedInto"] = d
+                        what.append("not a duplicate")
+            if what:
+                c.setdefault("repairs", []).append({"at": now or time.strftime("%Y-%m-%dT%H:%M:%S%z"), "what": what})
+                fixed.append((c.get("id"), what))
+        if fixed:
+            jwrite("captures.json", caps)
+    for cid, what in fixed:
+        print("repaired %s: %s" % (cid, ", ".join(what)), flush=True)
+    return fixed
 
 
 def migrate_proofs():
@@ -3986,6 +4074,10 @@ if __name__ == "__main__":
     except Exception as ex:
         print("  backfill skipped:", ex)
     threading.Thread(target=blob_loop, daemon=True).start()
+    try:
+        repair_reads()
+    except Exception as e:
+        print("repair of older reads skipped:", e, flush=True)
     threading.Thread(target=ai_fill.sweep, args=(sys.modules[__name__],), daemon=True).start()
     threading.Thread(target=resume_retention.loop, args=(sys.modules[__name__],), daemon=True).start()
     gmail_sync.start_scheduler(sys.modules[__name__])
