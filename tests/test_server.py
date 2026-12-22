@@ -517,12 +517,28 @@ class HostedServerTests(unittest.TestCase):
                               token=self._consultant())
         self.assertEqual(d["applied"], [])
 
-    def test_resume_question_comes_back_with_the_save(self):
+    def test_resume_question_only_for_a_missed_upload(self):
         pid, _, _ = self._client("Saved Resume Person")
-        j = self._post_capture(pid, url="https://www.linkedin.com/jobs/view/987654/", job={"url": "https://www.linkedin.com/jobs/view/987654/", "title": "PM", "pageText": ""},
-                               evidence="Your application was sent")
+        li = dict(url="https://www.linkedin.com/jobs/view/987654/", job={"url": "https://www.linkedin.com/jobs/view/987654/", "title": "PM", "pageText": ""},
+                  evidence="Your application was sent")
+        # LinkedIn's saved resume, name not shown: not asked, and the record says what is known
+        j = self._post_capture(pid, **li)
+        self.assertFalse(j.get("resumeGap"), j)
+        c = self._caps()[j["id"]]
+        self.assertTrue(c.get("resumeUnknown"))
+        self.assertIn("saved on LinkedIn", c.get("resumeSource", ""))
+        # the saved resume picked in the form, by name: recorded, not asked
+        j = self._post_capture(pid, siteResume={"name": "Priya_PM_2026.pdf", "how": "selected in the form"},
+                               **dict(li, url="https://www.linkedin.com/jobs/view/111/", job={"url": "https://www.linkedin.com/jobs/view/111/", "title": "PM", "pageText": ""}))
+        self.assertFalse(j.get("resumeGap"), j)
+        c = self._caps()[j["id"]]
+        self.assertEqual(c["resume"]["name"], "Priya_PM_2026.pdf")
+        self.assertTrue(c["resume"]["fromSite"])
+        # a resume uploaded for this job that could not be kept: asked, at once
+        j = self._post_capture(pid, resumeUploadMissed={"name": "Priya_PM_tailored.pdf", "why": "over 6 MB"},
+                               **dict(li, url="https://www.linkedin.com/jobs/view/222/", job={"url": "https://www.linkedin.com/jobs/view/222/", "title": "PM", "pageText": ""}))
         self.assertTrue(j.get("resumeGap"), j)
-        self.assertIn("base resume", j["resumeGap"]["ask"])
+        self.assertIn("Priya_PM_tailored.pdf", j["resumeGap"]["ask"])
 
     def test_staff_and_client_usernames_cannot_collide(self):
         st, j, _ = self.s.req("POST", "/api/p/staff/clients", {"name": "Clash Person", "email": "clash@example.com",

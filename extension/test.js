@@ -507,7 +507,7 @@ async function more3() {
   const man = JSON.parse(fs.readFileSync(DIR + 'manifest.json', 'utf8'));
   const mainCs = (man.content_scripts || []).find((c) => c.world === 'MAIN');
   ok('manifest: net.js runs in the page world before the page scripts', !!mainCs && (mainCs.js || []).indexOf('net.js') !== -1 && mainCs.run_at === 'document_start');
-  ok('manifest: version is 0.24.47', man.version === '0.24.47', man.version);
+  ok('manifest: version is 0.24.48', man.version === '0.24.48', man.version);
   ok('content.js: listens for the network report', /__yaxNet/.test(cs3));
   ok('content.js: records which signal confirmed the application', /confirmedBy\s*=/.test(cs3));
 
@@ -541,7 +541,7 @@ async function more3() {
   ok('content.js: a question the page asked and we left empty is kept, so the receipt can say so', /blank \? "" : String\(value\)/.test(cs3));
   ok('content.js: a page re-render cannot take the capture panel away mid-save', /keepPanel/.test(cs3));
   ok('content.js: the job card header gives the company and the city, and a work mode is never a place', /hdrLines/.test(cs3) && /WORKMODE/.test(cs3));
-  ok('content.js: one resume prompt per site, with the three choices, remembered for the site', /paintResumePrompt/.test(cs3) && /resumeChoice:/.test(cs3) && /#rbase/.test(cs3) && /#rupl/.test(cs3) && /#rskip/.test(cs3));
+  ok('content.js: one resume prompt per site, with the three choices, remembered for the site', /paintResumePrompt/.test(cs3) && /resumeChoice:/.test(cs3) && /id="rbase"/.test(cs3) && /id="rupl"/.test(cs3) && /id="rskip"/.test(cs3) && /getElementById\("rskip"\)\.onclick/.test(cs3));
   ok('background.js: the shot is taken with our own pills, notices and buttons hidden', /ownUIShot/.test(bgSrc) && !/captureVisibleTab\(fresh\.windowId/.test(bgSrc));
   ok('content.js: every overlay we inject can be hidden for the shot', /hideOwnUI/.test(cs3) && /#jss-pill,#jss-auth,#jss-cap-panel,#jss-cap,(#jss-[a-z-]+,)*\[data-ys-ui\]/.test(cs3));
   ok('content.js: the shadow-root notice host is marked as ours', /setAttribute\("data-ys-ui"/.test(cs3));

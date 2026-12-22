@@ -1839,6 +1839,12 @@ def save_capture(p):
            "fields": scrub_fields(p.get("fields")), "pageText": str(p.get("pageText", ""))[:6000], "screenshot": shotfile, "fullScreenshot": fullfile,
            "trigger": p.get("trigger") if p.get("trigger") in ("auto", "manual") else "manual", "resumeFile": str(p.get("resumeFile", ""))[:120],
            "resumeBuiltOnSite": bool(p.get("resumeBuiltOnSite")),
+           # the resume a site already held and the person picked (LinkedIn's saved resumes), by name only
+           "siteResume": ({"name": str((p.get("siteResume") or {}).get("name") or "")[:120], "how": str((p.get("siteResume") or {}).get("how") or "")[:60]}
+                          if isinstance(p.get("siteResume"), dict) and (p.get("siteResume") or {}).get("name") else None),
+           # a resume picked for this application that the extension could not read (too big, unreadable)
+           "resumeUploadMissed": ({"name": str((p.get("resumeUploadMissed") or {}).get("name") or "")[:120], "why": str((p.get("resumeUploadMissed") or {}).get("why") or "")[:80]}
+                                  if isinstance(p.get("resumeUploadMissed"), dict) else None),
            "evidence": str(p.get("evidence", ""))[:300], "meta": clean_meta(p.get("meta")),
            "shotStrategy": str(p.get("shotStrategy") or "")[:160],
            "proofBlocked": str(p.get("proofBlocked") or "")[:160],

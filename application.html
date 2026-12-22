@@ -352,7 +352,14 @@ function render(j,cap,dash){
 
   /* ---- 3. the resume ---- */
   var rb="";
-  if(rs.name){
+  if(rs.name&&rs.fromSite){
+    /* the site's own saved resume, picked in the form: named, but no file went through us */
+    rb+='<div class="ap-file">'+IC.file+'<div><b>'+esc(rs.name)+'</b><span>'+esc(cap.resumeSource?cap.resumeSource.charAt(0).toUpperCase()+cap.resumeSource.slice(1):"Saved on the site")+'</span></div></div>';
+    rb+=rs.matchesBase?note("green",'<b>Your base resume.</b> The file picked on the site has the same name as the one on file.')
+      :note("blue",'<b>A different resume from your base one.</b> It was picked from the resumes saved on the site, so no copy or fingerprint was taken.'+(baseNm?' Your base resume is <b>'+esc(baseNm)+'</b>.':''));
+  }else if(cap.resumeUnknown&&!rs.name){
+    rb+=note("blue",'<b>The resume saved on the site was used.</b> No file was uploaded in this form, and the page did not show which saved resume went.');
+  }else if(rs.name){
     rb+='<div class="ap-file">'+IC.file+'<div><b>'+esc(rs.name)+'</b><span>'+(rs.version!=null?'Version '+esc(String(rs.version))+' · ':'')+'the exact file that was sent</span></div>'+(rs.stored?'<a class="btn ghost" href="'+esc(safeUrl(dlResume))+'">'+IC.dl+'Download</a>':'')+'</div>';
     if(!rs.stored){var baseName=(rf.base||{}).name||"";rb+=note("blue",(rs.deletedAt?'The file copy was deleted after the keep period. Its fingerprint and what was changed for this job are kept.':'A copy of this file was not kept, only its fingerprint.')+(baseName?' The resume on file today is <b>'+esc(baseName)+'</b>. <a href="#" id="openbase">Download it</a>':''));}
     if(rf.base&&rf.base.name){var rel=rf.relation||"";

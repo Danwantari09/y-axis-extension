@@ -1482,8 +1482,11 @@ function siteName() {
      when this client's profile has resume-storage consent on. This is the one file the
      extension ever reads; everything else stays untouched. */
   function hex(buf) { return Array.prototype.map.call(new Uint8Array(buf), function (b) { return ("0" + b.toString(16)).slice(-2); }).join(""); }
+  var uploadMissed = null;   /* a resume picked for this application that the extension could not read */
   function handleResumeFile(file) {
-    if (!file || file.size > 6 * 1024 * 1024) return;   // over the cap: name only, via the normal field snapshot
+    if (!file) return;
+    if (file.size > 6 * 1024 * 1024) { uploadMissed = { name: String(file.name || "").slice(0, 120), why: "over 6 MB" }; return; }   // over the cap: name only
+    uploadMissed = null;
     file.arrayBuffer().then(function (buf) { return crypto.subtle.digest("SHA-256", buf); }).then(function (h) {
       var info = { name: file.name, sha256: hex(h), size: file.size };
       send({ type: "resumeSeen", name: info.name, sha256: info.sha256, size: info.size });
@@ -1496,7 +1499,41 @@ function siteName() {
         };
         fr.readAsDataURL(file);
       });
-    }).catch(function () {});
+    }).catch(function () { uploadMissed = { name: String(file.name || "").slice(0, 120), why: "the file could not be read" }; });
+  }
+
+  /* The resume a site already holds and the person picked in the form (LinkedIn Easy Apply's saved resumes, a
+     career site's "use my last resume"): its file name, read from the selected card. Nothing is uploaded, so there
+     is no file to fingerprint, but the name says whether it was the base resume or another one. Best effort: a
+     site that shows no file name gives null, and the record then says the name was not shown. */
+  var FILE_NAME = /([^\n\/\\<>:"|?*]{1,100}\.(?:pdf|docx?|rtf|odt))(?![a-z])/i;
+  function siteResumeName() {
+    try {
+      var scope = document.querySelector(".jobs-easy-apply-modal, [role=dialog]") || document;
+      var picked = scope.querySelectorAll("input[type=radio]:checked, [aria-checked='true'], [aria-selected='true'], [class*='--selected'], [class*='is-selected']");
+      for (var i = 0; i < picked.length; i++) {
+        var box = picked[i].closest("label, li, [class*='card'], [class*='document']") || picked[i];
+        var t = String(box.innerText || "").replace(/\s+/g, " ");
+        if (t.length > 500) continue;
+        var m = t.match(FILE_NAME);
+        if (m) return { name: m[1].trim().slice(0, 120), how: "selected in the form" };
+      }
+      /* a review step that lists one resume under a Resume heading */
+      var names = {};
+      var heads = scope.querySelectorAll("h2, h3, h4, legend, [class*='header'], [class*='title']");
+      for (var h = 0; h < heads.length; h++) {
+        var ht = String(heads[h].innerText || "").trim();
+        if (!/^(resume|cv|curriculum vitae)$/i.test(ht)) continue;
+        var sec = heads[h].parentElement;
+        for (var up = 0; up < 2 && sec && String(sec.innerText || "").length < 120; up++) sec = sec.parentElement;
+        var st = sec ? String(sec.innerText || "").replace(ht, " ").replace(/\s+/g, " ").slice(0, 600) : "";
+        var mm = st.match(FILE_NAME);
+        if (mm) names[mm[1].trim()] = 1;
+      }
+      var list = Object.keys(names);
+      if (list.length === 1) return { name: list[0].slice(0, 120), how: "shown on the review step" };
+    } catch (e) {}
+    return null;
   }
   function onFilePicked(e) {
     var t = evTarget(e);
@@ -1600,6 +1637,7 @@ function siteName() {
   }
   function askResumeOnce() {
     if (!IS_TOP || resumePromptUp || !jobContext()) return;
+    if (rpDismissed && rpDismissed === location.href.split("#")[0]) return;   /* closed for now on this page */
     var waiting = resumeInputsWaiting();
     if (!waiting.length) return;
     resumeChoice(function (ch) {
@@ -1622,26 +1660,97 @@ function siteName() {
       } catch (e) { paintResumePrompt(waiting[0]); }
     });
   }
-  function paintResumePrompt(inp) {
-    var r = ui();
-    if (!r) return;
-    resumePromptUp = true;
-    r.innerHTML = '<style>.b{font:14px/1.45 system-ui,sans-serif;background:#fff;color:#12261b;border:1px solid #d8e2d5;'
-      + 'border-left:5px solid #1c7a4d;border-radius:12px;padding:12px 14px;max-width:360px;box-shadow:0 6px 24px rgba(14,47,30,.18)}'
-      + '.t{font:11px ui-monospace,monospace;letter-spacing:.08em;color:#5c7264;margin-bottom:4px}'
-      + 'button{font:inherit;font-size:12.5px;margin-top:9px;background:#12261b;color:#fff;border:0;border-radius:999px;padding:7px 13px;cursor:pointer;margin-right:6px}'
-      + 'button.g{background:transparent;color:#12261b;border:1px solid #d8e2d5}'
-      + '.n{font-size:11.5px;color:#5c7264;margin-top:7px}</style>'
-      + '<div class="b"><div class="t">RESUME</div>This form asks for a resume.'
-      + '<div><button id="rbase">Use the base resume on file</button><button class="g" id="rupl">Choose a different one</button>'
-      + '<button class="g" id="rskip">Skip</button></div>'
-      + '<div class="n">' + (RESUME_MEM ? 'Asked once: your answer is remembered for this client on ' + location.hostname + '.' : 'No client is picked yet, so this answer is not remembered.') + '</div></div>';
-    var close = function () { resumePromptUp = false; r.innerHTML = ""; };
-    reportBlocked("resume-choice");
-    r.querySelector("#rbase").onclick = function () { reportBlocked(""); rememberResumeChoice("base"); close(); offerBaseResume(); trace("resume prompt: base resume chosen", location.hostname); };
-    r.querySelector("#rupl").onclick = function () { reportBlocked(""); rememberResumeChoice("upload"); close(); try { inp.click(); } catch (e) {} trace("resume prompt: choosing a file", location.hostname); };
-    r.querySelector("#rskip").onclick = function () { reportBlocked(""); rememberResumeChoice("skip"); close(); trace("resume prompt: skipped for this site", location.hostname); };
+  /* The resume question sits beside the upload box it is about, in the Y-Axis look, not in the notice corner: the
+     person is looking at that box when the question matters. It follows the box when the page scrolls, and falls
+     back to the bottom-left corner when the box cannot be measured. */
+  var rpHost = null, rpRoot = null, rpTimer = 0;
+  function rpAnchor(inp) {
+    var el = inp;
+    try {
+      var r0 = inp.getBoundingClientRect();
+      if (r0.width < 40 || r0.height < 16) el = inp.closest("label, [class*='upload'], [class*='Upload'], [class*='resume'], [class*='Resume']") || inp.parentElement || inp;
+    } catch (e) {}
+    return el;
   }
+  function rpPlace(inp) {
+    if (!rpHost) return;
+    var W = window.innerWidth || 800, H = window.innerHeight || 600, cw = Math.min(360, W - 24), ch = rpHost.offsetHeight || 190;
+    var left = 18, top = H - ch - 64, side = "corner";
+    try {
+      var r = rpAnchor(inp).getBoundingClientRect();
+      if (r.width > 0 && r.bottom > 0 && r.top < H) {
+        side = "below";
+        left = Math.min(Math.max(12, r.left), W - cw - 12);
+        top = r.bottom + 10;
+        if (top + ch > H - 12) { top = r.top - ch - 10; side = "above"; }
+        if (top < 12) { top = Math.min(H - ch - 12, Math.max(12, r.top)); left = Math.min(W - cw - 12, r.right + 12); side = "beside"; }
+      }
+    } catch (e) {}
+    rpHost.style.left = Math.round(left) + "px";
+    rpHost.style.top = Math.round(Math.max(12, top)) + "px";
+    rpHost.style.width = cw + "px";
+    rpHost.setAttribute("data-side", side);
+  }
+  function rpClose() {
+    resumePromptUp = false;
+    if (rpTimer) { clearInterval(rpTimer); rpTimer = 0; }
+    window.removeEventListener("scroll", rpOnMove, true);
+    window.removeEventListener("resize", rpOnMove, true);
+    if (rpHost) { try { rpHost.remove(); } catch (e) {} }
+    rpHost = rpRoot = null;
+  }
+  var rpInp = null, rpDismissed = "";
+  function rpOnMove() { if (rpInp) rpPlace(rpInp); }
+  function paintResumePrompt(inp) {
+    if (rpHost) rpClose();
+    resumePromptUp = true;
+    rpInp = inp;
+    rpHost = document.createElement("div"); rpHost.setAttribute("data-ys-ui", "1");
+    rpHost.style.cssText = "all:initial;position:fixed;z-index:2147483647;display:block;left:18px;top:18px;width:340px;";
+    rpRoot = rpHost.attachShadow({ mode: "closed" });
+    var site = String(location.hostname || "").replace(/^www\./, "");
+    rpRoot.innerHTML = '<style>'
+      + ':host{all:initial}'
+      + '.c{font:13.5px/1.5 Mulish,"Segoe UI",system-ui,sans-serif;color:#16181d;background:#fff;border:1px solid #e6e8ec;border-radius:16px;'
+      + 'box-shadow:0 18px 40px rgba(22,24,29,.18),0 2px 6px rgba(22,24,29,.08);padding:14px 16px 12px;position:relative;overflow:hidden}'
+      + '.c:before{content:"";position:absolute;left:0;top:0;right:0;height:3px;background:linear-gradient(90deg,#e3262f,#f0644a)}'
+      + '.hd{display:flex;align-items:center;gap:9px;margin-bottom:6px}'
+      + '.ic{width:30px;height:30px;border-radius:10px;background:#fdecec;color:#e3262f;display:grid;place-items:center;flex:none}'
+      + '.ic svg{width:16px;height:16px}'
+      + '.k{font:800 10.5px/1 Mulish,system-ui,sans-serif;letter-spacing:.12em;color:#b8202a;text-transform:uppercase}'
+      + '.ti{font:800 15px/1.25 Mulish,system-ui,sans-serif;margin-top:3px}'
+      + '.x{position:absolute;right:10px;top:10px;border:0;background:transparent;color:#8a8f98;font-size:18px;line-height:1;cursor:pointer;padding:4px}'
+      + 'p{margin:4px 0 10px;color:#4a4f58;font-size:13px}'
+      + '.b{display:flex;flex-direction:column;gap:7px}'
+      + 'button.p,button.s{font:700 13px/1 Mulish,system-ui,sans-serif;border-radius:999px;padding:10px 14px;cursor:pointer;text-align:center}'
+      + 'button.p{border:0;color:#fff;background:linear-gradient(100deg,#e3262f,#f0644a);box-shadow:0 6px 14px rgba(227,38,47,.25)}'
+      + 'button.s{border:1px solid #d9dce2;background:#fff;color:#16181d}'
+      + 'button.p:hover{filter:brightness(.95)}button.s:hover{background:#f5f6f8}'
+      + '.f{display:flex;justify-content:space-between;align-items:center;margin-top:9px;font-size:11.5px;color:#8a8f98}'
+      + '.f a{color:#6a6f78;text-decoration:underline;cursor:pointer;white-space:nowrap;margin-left:10px}'
+      + '</style>'
+      + '<div class="c" role="dialog" aria-label="Which resume for this application">'
+      + '<button class="x" id="rx" title="Ask me later" aria-label="Close">&times;</button>'
+      + '<div class="hd"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></svg></span>'
+      + '<div><div class="k">Y-Axis &middot; Resume</div><div class="ti">Which resume for this application?</div></div></div>'
+      + '<p>This form asks for a resume.</p>'
+      + '<div class="b"><button class="p" id="rbase">Use the base resume on file</button>'
+      + '<button class="s" id="rupl">Upload a tailored one</button></div>'
+      + '<div class="f"><span>' + (RESUME_MEM ? 'Asked once for this client on ' + escT(site) : 'No client picked: not remembered') + '</span><a id="rskip">Skip for this site</a></div>'
+      + '</div>';
+    document.documentElement.appendChild(rpHost);
+    rpPlace(inp);
+    window.addEventListener("scroll", rpOnMove, true);
+    window.addEventListener("resize", rpOnMove, true);
+    rpTimer = setInterval(function () { if (!document.contains(inp) || (inp.files && inp.files.length)) { rpClose(); return; } rpPlace(inp); }, 800);
+    reportBlocked("resume-choice");
+    rpRoot.getElementById("rbase").onclick = function () { reportBlocked(""); rememberResumeChoice("base"); rpClose(); offerBaseResume(); trace("resume prompt: base resume chosen", location.hostname); };
+    rpRoot.getElementById("rupl").onclick = function () { reportBlocked(""); rememberResumeChoice("upload"); rpClose(); try { inp.click(); } catch (e) {} trace("resume prompt: choosing a file", location.hostname); };
+    rpRoot.getElementById("rskip").onclick = function () { reportBlocked(""); rememberResumeChoice("skip"); rpClose(); trace("resume prompt: skipped for this site", location.hostname); };
+    /* closing is "not now": nothing is remembered, and the question comes back on the next form that asks */
+    rpRoot.getElementById("rx").onclick = function () { reportBlocked(""); rpDismissed = location.href.split("#")[0]; rpClose(); trace("resume prompt: closed for now", location.hostname); };
+  }
+
 
   /* the person's choice for this site is the trigger: the popup records "use your base resume" and then asks this
      page to put it in the field. Nothing is filled unbidden. */
@@ -1697,6 +1806,8 @@ function siteName() {
     /* the last moment the form still exists: after the submit the page is replaced by the confirmation, and a rule
        asked about the resume there would be judging a page that no longer has a form on it */
     b.resumeBuiltOnSite = resumeBuiltOnSite(c);
+    b.siteResume = siteResumeName();
+    b.resumeUploadMissed = uploadMissed;
     /* Inside an apply window a submit click counts even with few fields read: LinkedIn's review step
        shows almost no inputs, which is why an Easy Apply submission had no fallback when the toast was
        missed and the application was lost with no record at all. */

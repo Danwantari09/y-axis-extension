@@ -804,7 +804,8 @@ async function capture(tab, trigger, page, opts) {
   const body = {
     clientId: cid, kind: "confirmation", trigger, url: page.url, title: page.title || tab.title, time: page.time || new Date().toISOString(),
     attribution: (eff && eff.overrodePick) ? { by: "form details", overrodePick: eff.overrodePick, why: eff.why || "" } : undefined,
-    fields, resumeFile, resume, resumeBuiltOnSite: !!(page.resumeBuiltOnSite || snapE.builtOnSite), pageText: String(page.pageText || "").slice(0, 6000), job: job ? { url: job.url, title: job.title, pageText: job.pageText } : null, screenshot: shot,
+    fields, resumeFile, resume, resumeBuiltOnSite: !!(page.resumeBuiltOnSite || snapE.builtOnSite),
+    siteResume: snapE.siteResume || null, resumeUploadMissed: (resume && resume.sha256) ? null : (snapE.uploadMissed || null), pageText: String(page.pageText || "").slice(0, 6000), job: job ? { url: job.url, title: job.title, pageText: job.pageText } : null, screenshot: shot,
     fullScreenshot: fullShot && fullShot !== shot ? fullShot : "", meta: metaEv,
     shotStrategy,
     evidence: opts.unconfirmed
@@ -865,7 +866,7 @@ async function capture(tab, trigger, page, opts) {
       await note({ id: j.id, client: ci.name || ci.id, time: body.time, title: body.title, trigger: trigger,
                    status: "filed - which resume went?", resumeGap: j.resumeGap });
       try { chrome.action.setBadgeText({ text: "?", tabId: tid }); chrome.action.setBadgeBackgroundColor({ color: "#e0a21b", tabId: tid }); } catch (e) {}
-      ui(tid, "info", "Filed. " + (j.resumeGap.site || "This site") + " did not show which resume went: open the extension and answer once (base or tailored). Every application on this site after that uses the same answer.");
+      ui(tid, "info", "Filed. The resume uploaded for this job could not be kept" + (j.resumeGap.missed ? "" : " or named") + ": open the extension to add the same file, or say it was the base resume.");
     }
     if (j.reapplyOf) ui(tid, "info", "Filed as a re-apply: this client applied to this job before. Both applications are kept and linked to each other.");
     if (!shot) {
@@ -1678,6 +1679,8 @@ chrome.runtime.onMessage.addListener((m, sender, reply) => {
       const stamp = armed ? Date.now() : (prev.intentAt || 0);
       await S.set({ [fkey]: { fields: merge(prev.fields, m.fields), files: (m.files && m.files.length) ? m.files : prev.files, intent: isIntent ? m.why : prev.intent, intentFields, resume: prev.resume,
         builtOnSite: (m.resumeBuiltOnSite === true) || prev.builtOnSite === true,
+        siteResume: (isIntent && m.siteResume) || prev.siteResume || null,
+        uploadMissed: (isIntent && m.resumeUploadMissed) || prev.uploadMissed || null,
         firstFieldAt: m.firstFieldAt || prev.firstFieldAt || "", siteName: m.siteName || prev.siteName || "",
         intentAt: stamp, intentTime: isIntent ? Date.now() : prev.intentTime, intentUrl: armed ? m.url : prev.intentUrl, intentTitle: armed ? m.title : prev.intentTitle, intentMeta: armed ? (m.meta || {}) : prev.intentMeta } });
       if (armed) scheduleUnconfirmed(tab.id, stamp);

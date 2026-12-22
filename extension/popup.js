@@ -141,7 +141,16 @@ document.getElementById("ra-base").addEventListener("click", async function () {
     if (tab && tab.id) await chrome.tabs.sendMessage(tab.id, { type: "useBaseResume" }).catch(() => {});
   } catch (e) {}
 });
-document.getElementById("ra-skip").addEventListener("click", function (e) { e.preventDefault(); resumeChoice("skip"); });
+/* "leave it unanswered": this one application keeps its open question on the record (staff can answer it there);
+   nothing is remembered for the site, because a missed upload says nothing about the next application */
+document.getElementById("ra-skip").addEventListener("click", async function (e) {
+  e.preventDefault();
+  const box = document.getElementById("resumeask");
+  const id = box.dataset.capture;
+  const st = await chrome.storage.local.get(["recent"]);
+  await chrome.storage.local.set({ recent: (st.recent || []).map((x) => (x.id === id ? Object.assign({}, x, { resumeGap: null, status: "resume question left open" }) : x)) });
+  resumeAsk();
+});
 document.getElementById("ra-up").addEventListener("click", function () { document.getElementById("ra-file").click(); });
 document.getElementById("ra-file").addEventListener("change", function (ev) {
   const f = ev.target.files && ev.target.files[0];

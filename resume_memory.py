@@ -65,6 +65,17 @@ def put(srv, client_id, host, resume, how):
     return rec
 
 
+def _plain(name):
+    import re
+    n = str(name or "").lower().rsplit(".", 1)[0]
+    return re.sub(r"[^a-z0-9]+", "", n)
+
+
+def base_name(srv, client_id):
+    prof = (srv.profiles() or {}).get(client_id) or {}
+    return str((prof.get("baseResume") or {}).get("fileName") or prof.get("resumeFile") or (prof.get("cv") or {}).get("fileName") or "")
+
+
 def apply_to_capture(srv, rec):
     """Called when a capture is saved: a file that came with it wins and is remembered; otherwise the
     remembered file is attached to the capture, labelled; otherwise the capture carries the gap."""
@@ -88,6 +99,28 @@ def apply_to_capture(srv, rec):
         if mem:
             rec["resumeRememberedFor"] = host
         return rec
+    site = label_for(host)
+    missed = rec.get("resumeUploadMissed") or None
+    if missed:
+        # a resume was picked for THIS application and could not be kept: the one case worth asking about after
+        # sending, because it was probably changed for this job. A remembered answer for the site does not cover it.
+        rec["resumeGap"] = {"host": host, "site": site, "missed": True,
+                            "ask": "A resume was uploaded for this job" + (" (" + missed.get("name") + ")" if missed.get("name") else "") +
+                                   " but the extension could not keep it" + (" - " + missed.get("why") if missed.get("why") else "") +
+                                   ". Was it changed for this job? Upload the same file here, or say it was the base resume."}
+        return rec
+    picked = rec.get("siteResume") or {}
+    if picked.get("name"):
+        # the site's own saved resume, picked in the form: no file went through the extension, so there is no
+        # fingerprint, but its name says whether it is the base resume
+        base = base_name(srv, cid)
+        same = bool(base) and _plain(base) == _plain(picked["name"])
+        rec["resume"] = {"name": picked["name"], "sha256": "", "stored": False, "fromSite": True, "matchesBase": same,
+                         "note": "saved on " + site + ", " + (picked.get("how") or "selected in the form")}
+        rec["resumeSource"] = ("the base resume, as saved on " + site if same else
+                               "a resume saved on " + site + (" - not the base resume's file name (" + base + ")" if base else ""))
+        rec.pop("resumeGap", None)
+        return rec
     known = get(srv, cid, host)
     if known and known.get("skipped"):
         # the person already said "no resume" for this client on this site: do not ask again, say what happened
@@ -101,8 +134,10 @@ def apply_to_capture(srv, rec):
         rec["resumeSource"] = "using the resume you gave for " + label_for(host)
         rec["resumeFromMemory"] = host
         return rec
-    rec["resumeGap"] = {"host": host, "site": label_for(host),
-                        "ask": "Which resume went with this application? " + label_for(host) + " did not show it. The base resume on file, or one tailored for this kind of job? Asked once: every " + label_for(host) + " application for this client after this uses the same answer."}
+    # no file went through the extension and the page did not name one: the site used the resume it already holds
+    # (LinkedIn's saved resume). Not asked: nothing was changed for this job, and the record says what is known.
+    rec["resumeUnknown"] = True
+    rec["resumeSource"] = ("the resume saved on " + site + "; the page did not show its name")
     return rec
 
 

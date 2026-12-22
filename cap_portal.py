@@ -240,7 +240,9 @@ def _capture_payload(srv, cap, prof, rc, receipt_from=""):
         # asks only when none of the three has been answered for this client on this site
         "resumeAnswered": _resume_answered(srv, cap, r),
         "resumeSent": {"name": r.get("name") or "", "version": r.get("version"), "sha256": r.get("sha256") or "",
-                       "stored": bool(r.get("stored"))},
+                       "stored": bool(r.get("stored")), "fromSite": bool(r.get("fromSite")), "matchesBase": bool(r.get("matchesBase")),
+                       "deletedAt": r.get("deletedAt") or ""},
+        "resumeUnknown": bool(cap.get("resumeUnknown")),
         "filled": [{"label": a["label"], "value": a["value"]} for a in answers
                    if str(a.get("value") or "").strip() and not _is_form_artifact(a["label"], a["value"])],
         # one sentence for a capture that recorded no answers, so the record and the document can say what was

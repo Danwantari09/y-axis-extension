@@ -89,3 +89,11 @@ button:hover{background:#b8202a}
 .t{border-radius:999px;padding:1px 8px;font-family:"Mulish",sans-serif;font-weight:800}
 #held,#resumeask{border-radius:12px !important}
 #resumeask button{border-radius:999px !important;min-height:28px}
+/* the resume question: asked only when a resume uploaded for this job could not be kept */
+.ra{margin:12px 0 10px;padding:12px 13px 10px;border:1px solid #f1d2d2;border-left:4px solid #E53F25;background:#fff;border-radius:12px;box-shadow:0 4px 14px rgba(22,24,29,.06)}
+.ra-k{font:800 10.5px/1 Mulish,"Hanken Grotesk",sans-serif;letter-spacing:.1em;text-transform:uppercase;color:#b8202a;margin-bottom:6px}
+.ra-m{font-size:12.5px;line-height:1.5;color:var(--ink);margin-bottom:2px}
+.ra button{margin-top:8px;border-radius:999px;padding:8px}
+.ra button.ra-g{background:#fff;color:var(--ink);border:1px solid var(--line)}
+.ra button.ra-g:hover{background:#f5f6f8}
+.ra-s{display:block;text-align:center;margin-top:8px;font-size:11.5px;color:var(--ink3)}
