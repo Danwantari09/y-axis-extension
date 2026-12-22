@@ -2027,10 +2027,31 @@ function siteName() {
       return st.visibility !== "hidden" && st.display !== "none" && st.opacity !== "0";
     } catch (e) { return false; }
   }
+  /* The "protected by reCAPTCHA" badge in the corner (reCAPTCHA v3 / invisible, and invisible hCaptcha) checks the
+     visitor in the background: there is nothing for anyone to solve. Only a checkbox or a picture challenge is a
+     captcha that needs the person. Treating the badge as one put "Solve the captcha" over forms with nothing to solve. */
+  function quietCaptcha(el) {
+    try {
+      if (el.closest(".grecaptcha-badge, .grecaptcha-logo")) return true;
+      var src = String(el.getAttribute("src") || "");
+      if (/[?&]size=invisible\b/i.test(src)) return true;
+      if (/recaptcha\/(?:api2|enterprise)\/bframe/i.test(src)) return false;   /* the picture challenge itself */
+      var sized = el.closest("[data-size]");
+      if (sized && /invisible/i.test(sized.getAttribute("data-size") || "")) return true;
+      if (el.tagName !== "IFRAME") {
+        /* a wrapper element: a captcha only if it holds a visible challenge frame, not just the badge */
+        var fr = el.querySelectorAll('iframe[src*="recaptcha"],iframe[src*="hcaptcha"],iframe[src*="turnstile"]');
+        if (!fr.length) return !el.hasAttribute("data-sitekey") || /invisible/i.test(el.getAttribute("data-size") || "") || el.tagName === "BUTTON" || el.tagName === "INPUT";
+        for (var i = 0; i < fr.length; i++) if (shown(fr[i]) && !quietCaptcha(fr[i])) return false;
+        return true;
+      }
+    } catch (e) {}
+    return false;
+  }
   function wallOnPage() {
     if (!IS_TOP) return "";
     var els = document.querySelectorAll(CAPTCHA_SEL);
-    for (var i = 0; i < els.length; i++) if (shown(els[i])) return "captcha";
+    for (var i = 0; i < els.length; i++) if (shown(els[i]) && !quietCaptcha(els[i])) return "captcha";
     var t = pageText().slice(0, 20000);
     var pw = deepOne('input[type=password]');
     if (SIGNIN_TXT.test(t) && (pw || /sign-?in|log-?in/i.test(location.pathname))) return "sign-in";
