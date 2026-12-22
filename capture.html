@@ -1,47 +1,114 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Capture · Y-Axis</title>
+<link rel="stylesheet" href="assets/mulish.css">
 <style>
-:root{--bg:#f8f9fa;--panel:#fff;--ink:#212529;--ink2:#6a6a64;--ink3:#9a9a93;--line:#e8e8e4;--line2:#f0f0ec;
---brand:#E53F25;--brand2:#c8321a;--brandsoft:#fdeeea;--ok:#1c7a4d;--oksoft:#e8f3ed;--amber:#a8650a;--ambersoft:#fbf2e2;
---sans:"Mulish","Muli",system-ui,sans-serif;--mono:"Geist Mono",ui-monospace,Consolas,monospace}
+:root{--bg:#f4f6f8;--panel:#fff;--ink:#16181d;--ink2:#5b616b;--ink3:#7c838d;--line:#e4e8ec;--line2:#eef1f4;
+--brand:#e3262f;--brand2:#b8202a;--brandsoft:#fff1f1;--ok:#127a4b;--oksoft:#e9f7ef;--amber:#8a5a00;--ambersoft:#fff6e0;
+--blue:#1b5f8f;--bluesoft:#edf5fc;--teal:#08707c;--tealsoft:#e8f6f7;
+--sans:"Mulish","Muli","Segoe UI",system-ui,sans-serif;--mono:"Geist Mono",ui-monospace,Consolas,monospace;
+--serif:"Iowan Old Style","Palatino Linotype",Palatino,"Book Antiqua",Georgia,serif;
+--sh:0 1px 2px rgba(22,24,29,.04),0 8px 24px -12px rgba(22,24,29,.12)}
 *{box-sizing:border-box}html,body{margin:0}
-body{background:var(--bg);color:var(--ink);font:14.5px/1.55 var(--sans);-webkit-font-smoothing:antialiased}
+body{background:var(--bg);color:var(--ink);font:15px/1.55 var(--sans);-webkit-font-smoothing:antialiased}
 a{color:var(--brand2);text-underline-offset:3px}
-.mono{font-family:var(--mono)}.mut,.muted{color:var(--ink2)}.small{font-size:12.5px}
-.top{background:#fff;border-bottom:1px solid var(--line)}
-.topin{max-width:960px;margin:0 auto;padding:14px 26px;display:flex;align-items:center;gap:16px}
-.topin img{height:26px;width:auto}
-.topin .back{color:var(--ink2);text-decoration:none;font-size:13.5px}
-.topin .back:hover{color:var(--ink)}
+:focus-visible{outline:3px solid #0a8a98;outline-offset:2px;border-radius:8px}
+.mono{font-family:var(--mono)}.mut,.muted{color:var(--ink2)}.small{font-size:13px}
+.top{position:sticky;top:0;z-index:20;background:rgba(255,255,255,.93);backdrop-filter:saturate(1.4) blur(10px);border-bottom:1px solid var(--line)}
+.topin{max-width:980px;margin:0 auto;padding:10px 22px;display:flex;align-items:center;gap:14px}
+.topin img{height:30px;width:auto;display:block}
+.topin .ttl{display:flex;flex-direction:column;line-height:1.15;padding-left:12px;border-left:1px solid var(--line)}
+.topin .ttl b{font-size:14.5px;letter-spacing:-.01em}.topin .ttl a{font-size:12.5px;color:var(--ink3);text-decoration:none;font-weight:700}
+.topin .ttl a:hover{color:var(--ink)}
 .topin .acts{margin-left:auto;display:flex;gap:8px;align-items:center}
-.wrap{max-width:960px;margin:0 auto;padding:26px 26px 80px}
-h1{font-size:26px;line-height:1.18;font-weight:800;letter-spacing:-.025em;margin:0 0 6px}
-.meta{color:var(--ink2);font-size:13.5px;margin:0 0 22px}
-.box{background:#fff;border:1px solid var(--line);border-radius:10px;padding:20px 22px;margin:0 0 16px}
-.box h2{font-size:12px;font-weight:600;letter-spacing:.09em;text-transform:uppercase;color:var(--ink3);margin:0 0 14px}
-.proof{width:100%;border:1px solid var(--line);border-radius:8px;background:#fbfbf9;display:block}
-.miss{color:var(--ink3);font-size:13px;font-style:italic}
-table{width:100%;border-collapse:collapse;font-size:13.5px}
-th,td{text-align:left;padding:8px 0;border-bottom:1px solid var(--line2);vertical-align:top}
-tr:last-child td{border-bottom:0}
-th{width:38%;color:var(--ink2);font-weight:500}
-.btn{display:inline-flex;align-items:center;gap:7px;background:var(--ink);color:#fff;border:1px solid var(--ink);border-radius:7px;padding:8px 13px;font:500 13px var(--sans);cursor:pointer;text-decoration:none}
+.topin .back{color:var(--ink2);text-decoration:none;font-size:13.5px;font-weight:700}
+.wrap{max-width:980px;margin:0 auto;padding:22px 22px 120px}
+h1{font-family:var(--serif);font-size:clamp(26px,3.4vw,36px);line-height:1.1;font-weight:700;letter-spacing:-.03em;margin:4px 0 6px}
+.eye{margin:0;font-size:11px;letter-spacing:.14em;text-transform:uppercase;font-weight:900;color:var(--brand2)}
+.meta{color:var(--ink2);font-size:13.5px;margin:0}
+.box{background:#fff;border:1px solid var(--line);border-radius:18px;padding:20px 22px;margin:0 0 14px;box-shadow:var(--sh);scroll-margin-top:120px}
+.box h2{display:flex;align-items:center;gap:10px;font-size:17px;font-weight:900;letter-spacing:-.02em;color:var(--ink);margin:0 0 14px;text-transform:none}
+.box h2 .ico{display:grid;place-items:center;width:32px;height:32px;border-radius:10px;background:var(--brandsoft);color:var(--brand2);flex:none}
+.box h2 .ico svg{width:17px;height:17px}
+.banner{display:flex;gap:14px;align-items:center;padding:16px 18px;border-radius:18px;color:#fff;margin:0 0 14px}
+.banner.ok{background:linear-gradient(120deg,#0f6b42,#139058)}.banner.wait{background:linear-gradient(120deg,#8a5a00,#c7880f)}.banner.check{background:linear-gradient(120deg,#6b4a00,#a8720a)}
+.banner .bi{display:grid;place-items:center;width:44px;height:44px;border-radius:14px;background:rgba(255,255,255,.18);flex:none}
+.banner .bi svg{width:22px;height:22px}
+.banner b{display:block;font-size:17px;letter-spacing:-.02em}.banner span{font-size:13.5px;opacity:.92}
+.banner .no{margin-left:auto;text-align:right;font-size:12px;white-space:nowrap}.banner .no b{font:700 14px var(--mono)}
+.head{display:flex;gap:14px;align-items:flex-start}
+.logo{display:grid;place-items:center;width:52px;height:52px;border-radius:15px;background:#3d4a5c;color:#fff;font-weight:900;font-size:16px;flex:none}
+.jr{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));position:relative;margin:18px 0 4px}
+.jr:before{content:"";position:absolute;left:10%;right:10%;top:15px;height:2px;background:#e1e6ea}
+.jr .s{position:relative;display:flex;flex-direction:column;align-items:center;text-align:center;gap:5px;padding:0 4px}
+.jr .s i{display:grid;place-items:center;width:32px;height:32px;border-radius:50%;background:#fff;border:2px solid #d3d9de;color:#9aa2ab;z-index:1;font-style:normal;font-weight:900}
+.jr .s i svg{width:15px;height:15px}
+.jr .s.ok i{background:var(--ok);border-color:var(--ok);color:#fff}.jr .s.warn i{background:#e0a21b;border-color:#e0a21b;color:#fff}
+.jr .s.bad i{background:var(--brand);border-color:var(--brand);color:#fff}.jr .s.now i{border-color:var(--ink);color:var(--ink)}
+.jr .s b{font-size:12.5px;line-height:1.25}.jr .s small{font-size:11.5px;color:var(--ink3);line-height:1.3}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:8px;margin-top:16px}
+.fact{border:1px solid var(--line2);border-radius:13px;padding:10px 13px;background:#fafbfc;min-width:0}
+.fact .k{font-size:11px;color:var(--ink3);font-weight:800;letter-spacing:.04em;text-transform:uppercase}
+.fact .v{font-weight:800;font-size:14px;line-height:1.4;word-break:break-word;margin-top:2px}
+.fact .v a{font-weight:700}
+.secnav{position:sticky;top:var(--toph,62px);z-index:10;display:flex;gap:20px;overflow-x:auto;background:var(--bg);border-bottom:1px solid var(--line);margin:4px 0 14px;scrollbar-width:none}
+.secnav a{flex:none;padding:12px 0 10px;border-bottom:2px solid transparent;color:var(--ink2);text-decoration:none;font-weight:800;font-size:13.5px}
+.secnav a:hover{border-bottom-color:var(--ink);color:var(--ink)}
+.shot{border:1px solid #d6dbe1;border-radius:14px;overflow:hidden;background:#fff;box-shadow:0 18px 40px -24px rgba(22,24,29,.35);cursor:zoom-in}
+.shot .bar{display:flex;align-items:center;gap:7px;padding:8px 12px;background:#eef0f3;border-bottom:1px solid #e1e4e8}
+.shot .bar i{width:9px;height:9px;border-radius:50%;display:inline-block}
+.shot .bar i:nth-child(1){background:#f2a19f}.shot .bar i:nth-child(2){background:#f3d38d}.shot .bar i:nth-child(3){background:#a9dcb4}
+.shot .url{flex:1;min-width:0;background:#fff;border-radius:7px;padding:4px 10px;font-size:11.5px;color:#4b5563;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.proof{width:100%;display:block;border:0;border-radius:0;background:#fbfbf9}
+.quote{border-left:3px solid var(--ok);padding:2px 0 2px 12px;font-size:14px;color:var(--ink2);margin-top:12px}
+.miss{color:var(--ink2);font-size:14px;font-style:normal;background:#f6f7f9;border-radius:12px;padding:12px 14px;margin:0}
+.miss b{display:block;color:var(--ink)}
+.note{display:flex;gap:10px;padding:12px 14px;border-radius:13px;font-size:14px;line-height:1.5;margin:10px 0 0}
+.note svg{width:18px;height:18px;flex:none;margin-top:2px}
+.n-blue{background:var(--bluesoft);color:#12466b}.n-teal{background:var(--tealsoft);color:#05545d}.n-amber{background:var(--ambersoft);color:#5f3f00}.n-green{background:var(--oksoft);color:#0b5232}
+.qa div{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 14px;padding:12px 0;border-top:1px solid var(--line2)}
+.qa div:first-child{border-top:0;padding-top:0}
+.qa .q{color:var(--ink2);font-size:14px}.qa .a{font-weight:900;text-align:right;word-break:break-word}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{text-align:left;padding:9px 0;border-bottom:1px solid var(--line2);vertical-align:top}
+tr:last-child td,tr:last-child th{border-bottom:0}
+th{width:38%;color:var(--ink2);font-weight:600}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:42px;background:var(--ink);color:#fff;border:1px solid var(--ink);border-radius:999px;padding:0 18px;font:800 14px var(--sans);cursor:pointer;text-decoration:none}
 .btn:hover{background:#000}
-.btn.secondary,.btn.ghost{background:#fff;color:var(--ink);border-color:var(--line)}
+.btn svg{width:16px;height:16px}
+.btn.primary{background:linear-gradient(100deg,var(--brand),#f0503a);border-color:var(--brand)}
+.btn.secondary,.btn.ghost{background:#fff;color:var(--ink);border-color:#d6dbe0}
+.btn.secondary:hover{background:#f7f8fa}
 button.quiet{background:none;border:0;color:var(--ink2);font:inherit;font-size:13px;cursor:pointer;text-decoration:underline;padding:8px 4px}
-a.link{color:var(--brand2);text-decoration:none;font-size:13.5px}
-.tag{display:inline-block;padding:2px 8px;border-radius:4px;font-size:11px;border:1px solid var(--line);color:var(--ink2);background:#fbfbf9;font-family:var(--mono)}
-@media print{.top{display:none}.wrap{padding:0}.box{break-inside:avoid;border-color:#ddd}}
+a.link{color:var(--brand2);text-decoration:none;font-size:14px;word-break:break-all}
+.tag{display:inline-block;padding:2px 8px;border-radius:999px;font-size:11.5px;border:1px solid var(--line);color:var(--ink2);background:#fbfbf9;font-weight:800}
+.staffonly{border:1.5px dashed #a7afb8;border-radius:18px;padding:16px;margin:0 0 14px;background:repeating-linear-gradient(135deg,#fbfbfc,#fbfbfc 10px,#f6f7f9 10px,#f6f7f9 20px)}
+.staffonly>.eye{color:#59616b;margin-bottom:10px}
+.staffonly .box{box-shadow:none}
+.cta{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:30;display:flex;gap:8px;align-items:center;padding:8px;background:rgba(255,255,255,.96);backdrop-filter:blur(8px);border:1px solid var(--line);border-radius:999px;box-shadow:0 16px 34px -14px rgba(22,24,29,.45);max-width:calc(100vw - 24px)}
+.cta .sh{display:none}
+.cta #dlwait{padding:0 12px;font-size:13px}
+.scrim{position:fixed;inset:0;z-index:60;background:rgba(16,18,22,.7);display:grid;place-items:center;padding:16px;cursor:zoom-out}
+.scrim img{max-width:100%;max-height:92vh;border-radius:12px;background:#fff}
+@media (max-width:720px){
+ .topin{padding:8px 14px}.topin .ttl{display:none}
+ .wrap{padding:16px 14px 120px}
+ .banner .no{display:none}
+ .cta .lg{display:none}.cta .sh{display:inline}
+ .jr{grid-template-columns:repeat(3,minmax(0,1fr));row-gap:14px}.jr:before{display:none}
+ .qa div{grid-template-columns:1fr}.qa .a{text-align:left}
+ th{width:44%}
+}
+@media print{.top,.cta,.secnav{display:none}.wrap{padding:0}.box{break-inside:avoid;border-color:#ddd;box-shadow:none}.banner{print-color-adjust:exact;-webkit-print-color-adjust:exact}}
 </style></head>
 <body>
 <div class="top"><div class="topin">
-  <a href="/dashboard.html"><img src="assets/yaxis-logo.png" alt="Y-Axis"></a>
-  <a class="back" href="#" id="backapp">&larr; The application</a>
-  <span class="acts"><a href="#" id="dl" class="btn" style="display:none">Download PDF</a><span id="dlwait" class="mut small" style="display:none">Preparing the PDF…</span><a href="/dashboard.html?tab=proofs" class="btn secondary">All proofs</a></span>
-  <a class="back" href="#" id="signout" style="margin-left:12px">Sign out</a>
+  <a href="/dashboard.html" aria-label="Y-Axis, back to your dashboard"><img src="assets/yaxis-logo.png" alt="Y-Axis"></a>
+  <span class="ttl"><b>Application proof</b><a href="#" id="backapp">&larr; The application</a></span>
+  <span class="acts"><a href="/dashboard.html?tab=proofs" class="btn secondary">All proofs</a><a class="back" href="#" id="signout">Sign out</a></span>
 </div></div><script>(function(){var b=document.getElementById("signout");if(b)b.onclick=function(e){e.preventDefault();try{fetch("/api/p/logout",{method:"POST"});}catch(x){}try{["jssTok","jssRole","jssName","jssAdm"].forEach(function(k){localStorage.removeItem(k);sessionStorage.removeItem(k);});}catch(x){}location.href="/dashboard.html";};})();</script>
 <div class="wrap" id="main"><p class="miss">Loading…</p></div>
+<div class="cta" id="cta" style="display:none"><a href="#" id="dl" class="btn primary" style="display:none"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg><span class="lg">Download the receipt (PDF)</span><span class="sh">Download PDF</span></a><span id="dlwait" class="mut" style="display:none">Preparing the PDF…</span></div>
 <script>
 function esc(s){return String(s==null?"":s).replace(/[&<>"]/g,function(c){return({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"})[c];});}
 function tok(){try{return localStorage.getItem("jssTok")||sessionStorage.getItem("jssTok")||"";}catch(e){return "";}}
@@ -80,7 +147,7 @@ fetch("/api/p/capture?id=" + encodeURIComponent(id), { cache: "no-store", header
       // answers below are the record, and the picture of the page is the proof. Saying "no resume" here would read as
       // a hole in the file when it is a different way of applying.
       resume = "<p>This form had no resume upload. The site built the resume from the answers typed into its own fields, " +
-        "listed below, and the picture of the page is the proof of what it showed.</p><p class='miss'>No file was sent to this employer.</p>";
+        "listed under What the form asked, and the picture of the page is the proof of what it showed.</p><p class='miss'>No file was sent to this employer.</p>";
     } else {
       // the question was already answered for this client on this site (base, uploaded or skipped): say so, and
       // do not ask again - the line under the buttons promises exactly that
@@ -96,34 +163,98 @@ fetch("/api/p/capture?id=" + encodeURIComponent(id), { cache: "no-store", header
         "<button class='quiet' id='skipres'>Skip</button></div>" +
         "<p class='meta'>Whatever you choose is remembered for this client on this site, so it is not asked again. Skipping records that this application was filed without a resume.</p>";
     }
+    var IC = {
+      shield: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6z"/><path d="M8.5 12l2.5 2.5 4.5-5"/></svg>',
+      file: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></svg>',
+      form: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="3"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>',
+      mail: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg>',
+      eye: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>',
+      info: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 8h.01M11 12h1v5h1"/></svg>',
+      target: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/></svg>',
+      check: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>'
+    };
+    function host(u) { try { return new URL(u).hostname.replace(/^www\./, ""); } catch (e) { return ""; } }
+    function box(id, icon, title, body) { return "<section class='box' id='" + id + "'><h2><span class='ico'>" + IC[icon] + "</span>" + title + "</h2>" + body + "</section>"; }
+    var isStaff = d.viewer !== "client";
+    var co = m.company || "";
+    var appliedUrl = (d.links && d.links.appliedAt) || c.url || "";
+    var site = host(appliedUrl) || host((d.links && d.links.posting) || "");
+    var onLinkedIn = /linkedin\.com$/i.test(site);
+    var state = c.unconfirmed ? "wait" : (d.shotUrl ? "ok" : "check");
+    var ban = state === "ok" ? [co ? "Confirmed by " + esc(co) : "Confirmed on the employer's page", "The confirmation page was saved the moment the application went in."]
+      : state === "wait" ? ["Sent: waiting for the employer's confirmation", "The submit was recorded, but no confirmation page followed."]
+      : ["Proof being checked", "No screenshot was filed with this one. The receipt still records what was sent."];
+    var siteName = (site.split(".").filter(function (x) { return !/^(www|careers?|jobs?|boards?|apply|recruiting|hr|talent)$/i.test(x); }).slice(0, -1).pop() || "");
+    var initials = (co ? co.split(/\s+/).filter(Boolean).slice(0, 2).map(function (w) { return w[0]; }).join("") : siteName.slice(0, 1)).toUpperCase();
+    // the questions this form actually asked, as a list; salary is mentioned only to say it was not asked
+    var salaryAsked = filledRows.some(function (a) { return /salary|ctc|compensation|pay/i.test(a.label || ""); });
+    var qa = filledRows.length ? "<div class='qa'>" + filledRows.map(function (a) { return "<div><span class='q'>" + esc(a.label) + "</span><span class='a'>" + esc(a.value) + "</span></div>"; }).join("") + "</div>" +
+        (salaryAsked ? "" : "<p class='meta' style='margin-top:10px'>Salary wasn't asked on this form.</p>")
+      : (onLinkedIn ? "<div class='note n-blue'>" + IC.info + "<span><b>No answers were recorded.</b> LinkedIn Easy Apply often sends only the profile and resume.</span></div>" : answers);
+    var resumeShort = (r && r.name) ? "Sent" : c.resumeBuiltOnSite ? "Typed on the site" : (d.resumeAnswered && !/skip/i.test(d.resumeAnswered)) ? "On record" : "Not recorded";
+    var steps = [
+      ["Resume", resumeShort, (r && (r.name || r.sha256)) || c.resumeBuiltOnSite || d.resumeAnswered ? "ok" : "now", IC.file],
+      ["Questions", filledRows.length ? filledRows.length + " answered" : "None recorded", "ok", IC.form],
+      ["Sent", fmtIST(c.time).replace(/,? \d{1,2}:\d{2}.*$/, "") || "Date not read", "ok", IC.mail],
+      ["Proof", state === "ok" ? "Saved" : state === "wait" ? "Unconfirmed" : "Being checked", state === "ok" ? "ok" : "warn", IC.shield],
+      ["Reply", "Waiting", "now", IC.check]];
+    var journey = "<div class='jr' role='list' aria-label='What happened'>" + steps.map(function (x) { return "<div class='s " + x[2] + "' role='listitem'><i>" + (x[2] === "bad" ? "!" : x[3]) + "</i><b>" + x[0] + "</b><small>" + esc(x[1]) + "</small></div>"; }).join("") + "</div>";
+    var facts = "<div class='facts'>" +
+      "<div class='fact'><div class='k'>Sent</div><div class='v'>" + (esc(fmtIST(c.time)) || "not recorded") + "</div></div>" +
+      "<div class='fact'><div class='k'>Filed</div><div class='v'>" + (c.trigger === "auto" ? "Automatically, on sending" : "By hand") + "</div></div>" +
+      "<div class='fact'><div class='k'>Where</div><div class='v'>" + (esc(cleanPlace(m.location)) || "not on the page") + "</div></div>" +
+      "<div class='fact'><div class='k'>Job posting</div><div class='v'>" + ((d.links && d.links.posting) ? "<a class='link' href='" + esc(d.links.posting) + "' target='_blank' rel='noopener'>" + esc(host(d.links.posting) || "open") + "</a>" : "address not captured") + "</div></div></div>";
+    var frame = d.shotUrl ? "<div class='shot' id='zoomshot' role='button' tabindex='0' aria-label='Open the screenshot full size'><div class='bar'><i></i><i></i><i></i><span class='url'>" + esc(appliedUrl.replace(/^https?:\/\//, "")) + "</span></div>" + shot + "</div>" : shot;
+    var said = c.confirmSaid ? "<div class='quote'><b>Confirmation on the page:</b> “" + esc(c.confirmSaid) + "”</div>" : "";
+    var proofBox = box("r-proof", "shield", "The proof", frame + said +
+      (d.fullShotUrl ? "<details style='margin-top:12px'><summary class='meta'>The whole page this was cut from</summary><img src='" + esc(d.fullShotUrl) + "' alt='the full page at the moment of submit' style='max-width:100%;border:1px solid var(--line);border-radius:8px;margin-top:8px' onerror=\"this.outerHTML='<p class=\\'miss\\'>The full-page image is not being served.</p>'\"></details>" : "") +
+      (d.shotCheck && !d.shotCheck.ok && d.shotCheck.detail ? "<p class='meta' style='margin-top:10px'>" + esc(d.shotCheck.detail) + "</p>" : "") +
+      "<div class='note n-green'>" + IC.check + "<span><b>Receipt:</b> " + receipt + (c.unconfirmed ? "<br>Not confirmed: the submit was recorded, but no confirmation from the employer's site was seen." : "") + "<br><span class='meta'>" + esc(evidenceText(d.evidence, !!d.shotUrl)) + "</span></span></div>");
+    var fitBox = (d.fit && d.fit.pct != null)
+      ? box("r-fit", "target", "Fit against that exact resume", "<p style='margin:0'>" + (d.fit.pct ? "<b>" + d.fit.pct + "%</b> of the skills this job names are in the resume" + ((d.fit.missing || []).length ? " · gaps: " + esc(d.fit.missing.join(", ")) : "") : "The posting named none of the skills the checker recognises, so there was nothing to compare. That is a fact about the page, not about you.") + (d.fit.resumeHash ? "<div class='meta'>scored against resume " + esc(d.fit.resumeHash) + "</div>" : "") + "</p>") : "";
+    var filesNote = (d.resumeFiles && d.resumeFiles.differs) ? "<div class='note n-amber'>" + IC.info + "<span>A different resume was used for this application. Sent: <b>" + esc((d.resumeFiles.sent || {}).name || "unnamed") + "</b> · SHA-256 " + esc(String((d.resumeFiles.sent || {}).sha256 || "").slice(0, 16)) + "<br>Base on the record: <b>" + esc((d.resumeFiles.base || {}).name || "none") + "</b> · SHA-256 " + esc(String((d.resumeFiles.base || {}).sha256 || "").slice(0, 16)) + "</span></div>" : "";
+    var checkIt = "<div class='note n-teal' id='r-check'>" + IC.eye + "<span><b>Check it yourself.</b> " + (onLinkedIn
+      ? "Open LinkedIn, then My jobs, then Applied: " + esc(m.jobTitle || "this role") + " is listed there."
+      : "Sign in to your account on " + (esc(site) || "the employer's site") + ": the application is listed there" + (d.receiptNo ? ", and this page's number is " + esc(d.receiptNo) : "") + ".") + "</span></div>";
+    var staff = "";
+    if (isStaff) {
+      var sb = "";
+      if (c.accountMismatch && !c.accountCleared)
+        sb += "<div class='box' style='border-color:#e6b8b0;background:#fbefec'><h2>Held: another LinkedIn account</h2><p>This was filed while LinkedIn was signed in as <b>" + esc(c.accountMismatch.account || "") + "</b>, not " + esc(c.accountMismatch.client || "the client") + ". The client does not see it. If that account is the client's own (a nickname, another spelling), release it.</p><p><button class='btn' id='acctok'>It is the client's account: show it to them</button></p></div>";
+      if ((d.missing || []).length)
+        sb += "<div class='box'><h2>What the form would not take</h2><table>" + d.missing.map(function (x) { return "<tr><th>" + esc(x.label) + "</th><td>" + esc(x.reason || "the page would not take a value") + "</td></tr>"; }).join("") + "</table></div>";
+      if (d.durationSeconds != null)
+        sb += "<div class='box'><h2>Time spent applying</h2><p style='margin:0'>" + fmtDur(d.durationSeconds) + " <span class='meta'>· " + esc(d.durationBasis || "from the first field touched to the submit") + "</span></p></div>";
+      if (sb) staff = "<div class='staffonly'><p class='eye'>Staff only · never shown to the client</p>" + sb + "</div>";
+    }
     document.getElementById("main").innerHTML =
-      "<h1>" + esc(m.jobTitle || c.title || "Capture") + "</h1>" +
-      "<p class='meta'>" + [m.company, cleanPlace(m.location), esc(fmtIST(c.time)), c.trigger === "auto" ? "filed automatically" : "filed by hand"].filter(Boolean).map(esc).join(" · ") + "</p>" +
-      "<div class='box'><h2>The proof</h2>" + shot + (d.fullShotUrl ? "<details style='margin-top:10px'><summary class='meta'>The whole page this was cut from</summary><img src='" + esc(d.fullShotUrl) + "' alt='the full page at the moment of submit' style='max-width:100%;border:1px solid var(--line);border-radius:8px;margin-top:8px' onerror=\"this.outerHTML='<p class=\\'miss\\'>The full-page image is not being served.</p>'\"></details>" : "") + (d.shotCheck && !d.shotCheck.ok && d.shotCheck.detail ? "<p class='meta'>" + esc(d.shotCheck.detail) + "</p>" : "") + "</div>" +
-      "<div class='box'><h2>Receipt</h2><p>" + receipt + "</p>" +
-        (c.unconfirmed ? "<p class='miss'>Not confirmed: the submit was recorded, but no confirmation from the employer's site was seen.</p>" : "") + "<p class='meta'>" + esc(evidenceText(d.evidence, !!d.shotUrl)) + "</p></div>" +
-      "<div class='box'><h2>The job</h2><table>" +
-        "<tr><th>Role</th><td>" + (m.jobTitle ? esc(m.jobTitle) : "<span class='miss'>not on the page</span>") + "</td></tr>" +
-        "<tr><th>Company</th><td>" + (m.company ? esc(m.company) : "<span class='miss'>not on the page</span>") + "</td></tr>" +
-        "<tr><th>Posting</th><td>" + ((d.links && d.links.posting) ? "<a class='link' href='" + esc(d.links.posting) + "' target='_blank' rel='noopener'>" + esc(d.links.posting) + "</a>" : "<span class='mut'>the posting's address was not captured</span>") + "</td></tr>" +
-        (c.url && j.url && c.url !== j.url ? "<tr><th>Applied at</th><td><a class='link' href='" + esc(c.url) + "' target='_blank' rel='noopener'>" + esc(c.url) + "</a></td></tr>" : "") +
-      "</table></div>" +
-      ((d.viewer !== "client" && c.accountMismatch && !c.accountCleared)
-        ? "<div class='box' style='border-color:#e6b8b0;background:#fbefec'><h2>Held: another LinkedIn account</h2><p>This was filed while LinkedIn was signed in as <b>" + esc(c.accountMismatch.account || "") + "</b>, not " + esc(c.accountMismatch.client || "the client") + ". The client does not see it. If that account is the client's own (a nickname, another spelling), release it.</p><p><button id='acctok'>It is the client's account: show it to them</button></p></div>" : "") +
-      "<div class='box'><h2>What was submitted</h2>" + answers + "</div>" +
-      // what the form refused is a note for the consultant, and only when there is something in it
-      ((d.viewer !== "client" && (d.missing || []).length)
-        ? "<div class='box'><h2>What the form would not take</h2><table>" + d.missing.map(function (x) { return "<tr><th>" + esc(x.label) + "</th><td>" + esc(x.reason || "the page would not take a value") + "</td></tr>"; }).join("") + "</table></div>" : "") +
-      ((d.fit && d.fit.pct != null)
-        ? "<div class='box'><h2>Fit against that exact resume</h2><p>" + (d.fit.pct ? "<b>" + d.fit.pct + "%</b> of the skills this job names are in the resume" + ((d.fit.missing || []).length ? " · gaps: " + esc(d.fit.missing.join(", ")) : "") : "The posting named none of the skills the checker recognises, so there was nothing to compare. That is a fact about the page, not about you.") + (d.fit.resumeHash ? "<div class='meta'>scored against resume " + esc(d.fit.resumeHash) + "</div>" : "") + "</p></div>" : "") +
-      (d.whoApplied ? "<div class='box'><h2>Who applied</h2><p>" + esc(d.whoApplied) +
-        (d.durationSeconds != null ? "<br><span class='meta'>" + esc(d.durationBasis || "from the first field touched to the submit") + ": " + fmtDur(d.durationSeconds) + "</span>" : "") + "</p></div>" : "") +
-      "<div class='box'><h2>What happens next</h2><p>" + ((d.nextStep && d.nextStep.line) ? esc(followUpText(d.nextStep.line)) : "Waiting on the employer's reply. Your consultant will tell you when anything changes.") + "</p></div>" +
-      ((d.resumeFiles && d.resumeFiles.differs) ? "<div class='box'><h2>Resume files</h2><p>A different resume was used for this application. Sent: <b>" + esc((d.resumeFiles.sent || {}).name || "unnamed") + "</b> · SHA-256 " + esc(String((d.resumeFiles.sent || {}).sha256 || "").slice(0, 16)) + "<br>Base on the record: <b>" + esc((d.resumeFiles.base || {}).name || "none") + "</b> · SHA-256 " + esc(String((d.resumeFiles.base || {}).sha256 || "").slice(0, 16)) + "</p></div>" : "") +
-      "<div class='box'><h2>The resume that went out</h2>" + resume + "</div>" + changedBox(d.whatChanged);
+      "<div class='banner " + state + "'><span class='bi'>" + (state === "check" ? IC.info : IC.shield) + "</span><span><b>" + ban[0] + "</b><span>" + ban[1] + "</span></span>" + (d.receiptNo ? "<span class='no'>Receipt<b>" + esc(d.receiptNo) + "</b></span>" : "") + "</div>" +
+      "<section class='box'><div class='head'><span class='logo' aria-hidden='true'>" + esc(initials || "?") + "</span><div style='flex:1;min-width:0'>" +
+        "<p class='eye'>Application receipt" + (d.receiptNo ? " · " + esc(d.receiptNo) : "") + "</p>" +
+        "<h1>" + esc(m.jobTitle || c.title || "Capture") + "</h1>" +
+        "<p class='meta'>" + (co ? esc(co) : "<span title='The company name was not read from the page'>Company not read from the page</span>") + (site ? " · " + esc(site) : "") + "</p></div></div>" +
+        journey + facts + "</section>" +
+      "<nav class='secnav' aria-label='Sections'><a href='#r-proof'>Proof</a><a href='#r-answers'>Answers</a><a href='#r-resume'>Resume</a>" + (fitBox ? "<a href='#r-fit'>Fit</a>" : "") + "<a href='#r-next'>Next</a><a href='#r-check'>Check it</a></nav>" +
+      proofBox +
+      staff +
+      box("r-answers", "form", "What the form asked", qa) +
+      box("r-resume", "file", "The resume that went out", resume + filesNote) + changedBox(d.whatChanged) +
+      fitBox +
+      box("r-next", "mail", "What happens next", "<p style='margin:0'>" + ((d.nextStep && d.nextStep.line) ? esc(cap1(followUpText(d.nextStep.line))) : "Waiting on the employer's reply. Your consultant will tell you when anything changes.") + "</p>" +
+        (d.whoApplied ? "<p class='meta' style='margin-top:8px'>Filed by " + esc(d.whoApplied) + ".</p>" : "")) +
+      checkIt;
+    document.getElementById("cta").style.display = "";
+    var tb = document.querySelector(".top"); if (tb) document.documentElement.style.setProperty("--toph", tb.offsetHeight + "px");
+    var z = document.getElementById("zoomshot");
+    if (z) {
+      var openZoom = function () { var sc = document.createElement("div"); sc.className = "scrim"; sc.innerHTML = "<img src='" + esc(d.shotUrl) + "' alt='the proof, full size'>"; sc.onclick = function () { sc.remove(); }; document.body.appendChild(sc); };
+      z.onclick = openZoom; z.onkeydown = function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openZoom(); } };
+    }
+    document.addEventListener("keydown", function (e) { if (e.key === "Escape") { var sc = document.querySelector(".scrim"); if (sc) sc.remove(); } });
     offerDl(d);
   })
   .catch(function (e) { document.getElementById("main").innerHTML = "<p class='miss'>" + esc(e.message) + "</p>"; });
+function cap1(t){t=String(t||"");return t.charAt(0).toUpperCase()+t.slice(1);}
 function followUpText(t){var s=String(t||"");if(!s)return "Nothing is scheduled on this application yet.";
   return s.replace(/\bwe follow up on this application\b/i,"it comes up for review, and your consultant decides then whether to follow up").replace(/\bwe follow up\b/i,"it comes up for review");}
 function evidenceText(raw,hadShot){var t=String(raw||"").trim();var pend=/screenshot pending/i.test(t);

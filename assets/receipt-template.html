@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>{{RECEIPT_NO}} · Work receipt · Y-Axis Client Status</title>
-<link rel="stylesheet" href="/assets/fonts.css">
+<link rel="stylesheet" href="/assets/fonts.css"><link rel="stylesheet" href="/assets/mulish.css">
 <style>
 :root{--ink:#14201a;--ink2:#5f636a;--line:#e0e0da;--line2:#edece6;--accent:#1c7a4d;--accent-ink:#14663f;--ok:#2e7d4f;--ok-soft:#e9f3ec;--warn:#b4771c;--warn-soft:#faf1de;--paper:#f2f4ee;--mono:"JetBrains Mono",Consolas,monospace;--disp:"Space Grotesk","Inter",sans-serif;--body:"Inter","Segoe UI",sans-serif;}
 *{box-sizing:border-box}
@@ -52,6 +52,31 @@ tr:last-child td{border-bottom:none}
 .btnrow{margin-top:12px}
 .btn{display:inline-block;font:600 12px var(--body);padding:9px 16px;border:1px solid var(--accent-ink);background:var(--accent);color:#fff;cursor:pointer}
 .btn.ghost{background:#fff;color:var(--accent-ink)}
+/* Y-Axis look, the same as the client pages (assets/yaxis-ui.css), kept inside this file so a stored receipt
+   still looks right on its own */
+:root{--ink:#16181d;--ink2:#5b616b;--line:#e4e8ec;--line2:#eef1f4;--accent:#e3262f;--accent-ink:#b8202a;--ok:#127a4b;--ok-soft:#e9f7ef;--paper:#f4f6f8;
+ --body:"Mulish","Muli","Segoe UI",system-ui,sans-serif;--disp:"Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif}
+body{font-family:var(--body)}
+.sheet{border-radius:22px;overflow:hidden;border-color:var(--line);box-shadow:0 1px 2px rgba(22,24,29,.04),0 24px 48px -28px rgba(22,24,29,.28)}
+.rib,.foot{background:#16181d;color:#aeb3bb}
+.rib{box-shadow:inset 0 3px 0 var(--accent)}
+.mast{border-bottom:3px solid var(--accent);align-items:center}
+.brand img{height:34px;width:auto;display:block}
+.doct h1{font-family:var(--disp);font-size:34px}
+.statusrow{background:linear-gradient(100deg,#e9f7ef,#f6fbf8);border-bottom-color:#cfe9da}
+.stamp{border-radius:999px;transform:none;border-color:#20a36a;background:#fff}
+.tag{border-radius:999px;font-family:var(--body);font-weight:800;letter-spacing:.04em}
+.kicker{font-family:var(--body);font-weight:800;letter-spacing:.12em;color:var(--accent-ink)}
+dt{font-family:var(--body);font-weight:800}
+th{font-family:var(--body);font-weight:800;border-bottom:2px solid var(--ink)}
+.msg{border-radius:14px;border-left:4px solid var(--accent);background:#fffafa}
+.shot{border-radius:14px;overflow:hidden}
+.hash{border-radius:12px}
+.bar{border-radius:999px;overflow:hidden}
+.chips span{border-radius:999px}
+.btn{border-radius:999px;background:linear-gradient(100deg,var(--accent),#f0503a);border-color:var(--accent);font-weight:800}
+.btn.ghost{background:#fff;color:var(--ink);border-color:#d6dbe0}
+@media(max-width:600px){body{padding:12px 8px}.mast{flex-direction:column;align-items:flex-start;padding:20px 18px 16px}.doct{text-align:left}section,.statusrow{padding-left:18px;padding-right:18px}dl.grid{grid-template-columns:1fr}}
 @media print{
  body{background:#fff;padding:0}
  .sheet{box-shadow:none;border:none;max-width:none}
@@ -67,7 +92,7 @@ tr:last-child td{border-bottom:none}
 <div class="sheet">
 <div class="rib"><span>Y-Axis Client Status &nbsp;/&nbsp; <b>{{SCOPE}} proof</b></span><span>Demo build</span></div>
 <div class="mast">
-  <div class="brand"><i></i><div>Y-Axis Client Status<small>Client status agent</small></div></div>
+  <div class="brand"><img src="/assets/yaxis-logo.png" alt="Y-Axis"><div>Client Status<small>Job search service</small></div></div>
   <div class="doct"><div class="k">Work receipt</div><h1>{{RECEIPT_NO}}</h1><div class="rno">Issued {{ISSUED}}</div></div>
 </div>
 <div class="statusrow">

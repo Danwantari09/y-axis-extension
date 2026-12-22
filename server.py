@@ -913,6 +913,10 @@ INPUT_PAT = {
 }
 
 
+# "current employer", "previous company", "present designation": the applicant's own job, never the one applied to
+APPLICANT_OWN = r"\b(current|currently|present|previous|past|last|former|most recent|your)\b"
+
+
 # a free-text box is where the applicant explains themselves, not where the job is named: "Why this role?"
 # is a role question, and the sentence typed into it is not a job title
 FREE_TEXT_LAB = r"(why|cover letter|message|note|comment|describe|reason|summary|about you|motivat|explain)"
@@ -931,6 +935,8 @@ def input_values(fields):
                 continue
             if free_text and key in ("role", "company", "location"):
                 continue        # a sentence out of a box never becomes the job title, company or place
+            if key in ("role", "company") and re.search(APPLICANT_OWN, lab):
+                continue        # "Current employer" or "Present designation" is about the applicant, not the job
             out[key] = v[:120]
     return out
 
@@ -2566,13 +2572,32 @@ def delete_capture(cap_id):
 def company_from_url(url):
     """Employer name read mechanically from the portal address (subdomain or domain).
     Never guessed: only what the address itself states."""
-    host = urlparse(url or "").netloc.lower().split(":")[0]
+    u = urlparse(url or "")
+    host = u.netloc.lower().split(":")[0]
     if not host or host in ("localhost", "127.0.0.1"):
         return None
     parts = [p for p in host.split(".") if p]
     if not parts:
         return None
-    name = parts[0] if len(parts) > 2 and parts[0] != "www" else (parts[-2] if len(parts) > 1 else parts[0])
+    path = [p for p in (u.path or "").split("/") if p]
+    # hosted applicant systems put the employer in the path: boards.greenhouse.io/<company>, jobs.lever.co/<company>
+    if re.search(r"(^|\.)(greenhouse\.io|lever\.co|ashbyhq\.com|smartrecruiters\.com|workable\.com|recruitee\.com)$", host):
+        seg = path[0] if path and path[0] not in ("embed", "jobs", "j", "o") else (path[1] if len(path) > 1 else "")
+        seg = re.sub(r"[^a-z0-9-]", "", seg.lower())
+        return seg.replace("-", " ").title() if seg else None
+    # a job board's own name is not the employer: the company is only on the page
+    if re.search(r"(^|\.)(linkedin|indeed|naukri|glassdoor|monster|foundit|instahyre|wellfound|shine|timesjobs|iimjobs|hirist)\.", host + "."):
+        return None
+    # a careers or jobs subdomain names the site's section, not the employer: take the domain under it
+    generic = {"www", "boards", "jobs", "job", "careers", "career", "apply", "recruiting", "hire", "talent", "join", "work", "app", "my"}
+    if len(parts) > 2 and parts[0] not in generic and not re.match(r"^wd\d+$", parts[1]):
+        name = parts[0]
+    elif len(parts) > 2 and re.match(r"^wd\d+$", parts[1]):
+        name = parts[0]          # <company>.wd5.myworkdayjobs.com
+    else:
+        name = parts[-2] if len(parts) > 1 else parts[0]
+    if name in generic:
+        return None
     return name.capitalize()
 
 

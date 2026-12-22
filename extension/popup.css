@@ -59,3 +59,33 @@ label.chk{text-transform:none;letter-spacing:0;font-size:13px;font-weight:500;co
 #resumeask #ra-base{background:#c4342a;color:#fff;border:1px solid #c4342a;border-radius:6px}
 #resumeask #ra-up{background:#fff;color:#1b1b19;border:1px solid var(--line);border-radius:6px}
 #resumeask #ra-skip{background:none;border:0;color:#6c6c64;text-decoration:underline;padding:4px 2px}
+
+/* ---- 2026-12 refresh: the same look as the client's proof page (Y-Axis red, pill buttons, status banner) ---- */
+@font-face{font-family:"Mulish";font-weight:800;src:url(fonts/mulish-800.ttf)}
+body{font-family:"Mulish","Hanken Grotesk",system-ui,sans-serif;font-size:13px;padding:14px 16px 16px;border-top:0;background:#f4f6f8}
+body::before{content:"";display:block;height:3px;margin:-14px -16px 12px;background:linear-gradient(90deg,#e3262f,#f0503a)}
+.h{margin-bottom:12px}.h img{height:28px}
+.h em{border-radius:999px;padding:2px 8px;background:#fff}
+.state{font-family:"Mulish",sans-serif;font-size:16px;font-weight:800;letter-spacing:-.01em;border-radius:16px;padding:14px 16px;gap:10px}
+.state b{font-weight:800}
+.state:has(.dot.on){background:linear-gradient(120deg,#0f6b42,#139058);color:#fff;border-color:transparent}
+.state:has(.dot.on) .dot{background:#fff;box-shadow:0 0 0 4px rgba(255,255,255,.25)}
+.state:has(.dot.bad){background:linear-gradient(120deg,#9b1820,#d3313a);color:#fff;border-color:transparent}
+.state:has(.dot.bad) .dot{background:#fff;box-shadow:0 0 0 4px rgba(255,255,255,.25)}
+label{color:#7c838d;font-weight:800}
+select,input:not([type=checkbox]):not([type=file]){border-radius:12px;min-height:40px;padding:8px 12px;border:1px solid #d6dbe0;background:#fff;font:inherit;width:100%}
+select:focus,input:focus{outline:3px solid rgba(10,138,152,.35);outline-offset:1px}
+button{border-radius:999px;min-height:42px;font:800 13.5px "Mulish",sans-serif;background:linear-gradient(100deg,#e3262f,#f0503a);box-shadow:0 8px 18px -10px rgba(227,38,47,.75)}
+button:hover{background:#b8202a}
+#signout,#switchuser,#sendnow,.cf{background:#fff;color:#16181d;border:1px solid #d6dbe0;box-shadow:none}
+#signout:hover,#switchuser:hover,#sendnow:hover,.cf:hover{background:#f7f8fa;transform:none}
+#authrow{display:flex;gap:8px}#authrow button{margin-top:0;font-size:12px;min-height:36px}
+.cf{width:auto;min-height:30px;margin:4px 4px 0 0;padding:0 12px;font-size:12px}
+.recent,#auto.rc{border-radius:14px;border-color:#e4e8ec}
+.rc{position:relative;padding:10px 12px 10px 16px}
+.rc::before{content:"";position:absolute;left:0;top:8px;bottom:8px;width:3px;border-radius:2px;background:#cfd5db}
+.rc:has(.t.auto)::before{background:#20a36a}.rc:has(.t.blocked)::before{background:#e0a21b}
+#auto.rc::before{display:none}
+.t{border-radius:999px;padding:1px 8px;font-family:"Mulish",sans-serif;font-weight:800}
+#held,#resumeask{border-radius:12px !important}
+#resumeask button{border-radius:999px !important;min-height:28px}

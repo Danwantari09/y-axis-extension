@@ -326,7 +326,7 @@ input,select,textarea{font-size:16px!important}
 .gal{grid-template-columns:1fr!important}
 }
 .kv>div{min-width:0;overflow-wrap:anywhere}
-</style></head><body>
+</style><link rel="stylesheet" href="assets/yaxis-ui.css"><script src="assets/yaxis-journey.js"></script></head><body>
 <div id="root"></div>
 <script>
 function LS(k){try{var v=localStorage.getItem(k);if(v!==null&&v!=="")return v;}catch(e){}return sessionStorage.getItem(k)||""}
@@ -442,12 +442,21 @@ function explainNumbers(jobs){
 }
 /* This week, first thing on the overview: what was filed since Monday (India time) and what employers said,
    each line opening its own record. The same week a client's Monday Telegram summary covers. */
+/* the headline at the top of the client overview: how many went out, how many carry a screenshot, and what the
+   record promises. Only counts the server sent; nothing here is estimated. */
+function yxHero(s){var n=(s&&s.total)||0;if(!n)return"";var shot=Math.min(s.withShot||0,n),rec=Math.min(s.withReceipt||0,n),gap=n-shot;
+  var R=46,C=2*Math.PI*R,P=shot/n;
+  var ring='<svg viewBox="0 0 104 104" width="100%" height="100%" aria-hidden="true"><circle cx="52" cy="52" r="'+R+'" fill="none" stroke="#2c2f36" stroke-width="9"/><circle cx="52" cy="52" r="'+R+'" fill="none" stroke="#e3262f" stroke-width="9" stroke-linecap="round" stroke-dasharray="'+(C*P).toFixed(1)+' '+C.toFixed(1)+'" transform="rotate(-90 52 52)"/></svg>';
+  return'<div class="yx-hero"><div class="yx-t"><h2 class="yx-h">'+n+' application'+(n===1?'':'s')+' sent. <span class="yx-u">'+(gap?shot:'Every one')+' with proof.</span></h2>'
+  +'</div>'
+  +'<div class="yx-cov" role="img" aria-label="'+shot+' of '+n+' applications have a saved screenshot"><div class="yx-ring">'+ring+'<b>'+shot+'<small>of '+n+'</small></b></div>'
+  +'<div class="yx-lg"><span><i style="background:#e3262f"></i><b>'+shot+'</b> with a saved screenshot</span>'+(gap?'<span><i style="background:#e0a21b"></i><b>'+gap+'</b> receipt only</span>':'')+'<span><i style="background:#8a9099"></i><b>'+rec+'</b> with a receipt number</span></div></div></div>'}
 function weekBlock(jobs){
   var now=new Date(),ist=new Date(now.getTime()+(330+now.getTimezoneOffset())*60000),dow=(ist.getDay()+6)%7;
   var mon=new Date(ist.getFullYear(),ist.getMonth(),ist.getDate()-dow).getTime()-(330+now.getTimezoneOffset())*60000;
   var fresh=jobs.filter(function(j){return (Date.parse(j.date||"")||0)>=mon});
   var news=[];jobs.forEach(function(j){(j.events||[]).forEach(function(ev){if(/^(shortlisted|interview|offer|rejected)$/.test(ev.kind||"")&&(Date.parse(ev.at||"")||0)>=mon)news.push({j:j,e:ev})})});
-  var line=function(j,right){var role=j.titleKnown&&j.title?j.title:"Application";return '<a href="/application.html?id='+encodeURIComponent(j.id)+'" style="display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-top:1px solid var(--line2);color:inherit;text-decoration:none"><span><b>'+esc(role)+'</b> <span class="muted">at '+esc(cleanCompany(j)||"company not read")+'</span></span><span class="small muted">'+right+'</span></a>';};
+  var line=function(j,right){var role=j.titleKnown&&j.title?j.title:"Application";return '<a href="/application.html?id='+encodeURIComponent(j.id)+'" style="display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-top:1px solid var(--line2);color:inherit;text-decoration:none"><span><b>'+esc(role)+'</b>'+(cleanCompany(j)?' <span class="muted">at '+esc(cleanCompany(j))+'</span>':'')+'</span><span class="small muted">'+right+'</span></a>';};
   var h='<div class="box pad" style="margin-bottom:16px"><h2 style="margin-top:0">This week</h2>'+
     '<p style="margin:0 0 8px"><b>'+fresh.length+'</b> application'+(fresh.length===1?'':'s')+' filed since Monday'+(news.length?' · <b>'+news.length+'</b> employer update'+(news.length===1?'':'s'):'')+'.</p>';
   news.slice(0,6).forEach(function(x){h+=line(x.j,esc(x.e.label||x.e.kind)+' · '+fmt(x.e.at))});
@@ -459,20 +468,19 @@ function weekBlock(jobs){
 function effortBlock(jobs){
   var e=effortStats(jobs);
   function tile(n,label,sub,range){
-    return '<button class="stat" style="text-align:left;border:0;background:none;padding:0;cursor:pointer" onclick="ST.effortRange=\''+range+'\';ST.tab=\'jobs\';render()" title="Open the applications this counts">'
-      +'<span>'+label+'</span><b>'+n+'</b><div class="small muted">'+sub+'</div></button>';
+    return '<button class="yx-tile" onclick="ST.effortRange=\''+range+'\';ST.tab=\'jobs\';render()" title="Open the applications this counts">'
+      +'<span class="k">'+label+'</span><b>'+n+'</b><span class="s">'+sub+'</span><span class="go" aria-hidden="true">&rarr;</span></button>';
   }
-  var h='<div class="box pad" style="margin-bottom:16px"><h2 style="margin-top:0">The work behind your applications</h2>'
-   +'<p class="small muted" style="margin-top:0">Counted from the applications we filed for you, each one with its receipt and screenshot. Press a number to see the applications behind it.</p>'
-   +explainNumbers(jobs)
-   +'<div class="stats" style="margin:0">'
-   +tile(e.week.length,'Roles in the last 7 days',e.weekCos+' compan'+(e.weekCos===1?'y':'ies'),'week')
-   +tile(e.month.length,'Roles in the last 30 days',e.monthCos+' compan'+(e.monthCos===1?'y':'ies'),'month')
-   +tile(e.total,'Roles put forward in all',e.week.length+' of them in the last 7 days','all');
+  var h='<div class="box pad yx-work" style="margin-bottom:16px"><h2 style="margin-top:0">The work behind your applications</h2>'
+   +(ROLE==="staff"?explainNumbers(jobs):'')
+   +'<div class="yx-tiles">'
+   +tile(e.week.length,'Last 7 days',(e.week.length===1?'role':'roles')+' at '+e.weekCos+' compan'+(e.weekCos===1?'y':'ies'),'week')
+   +tile(e.month.length,'Last 30 days',(e.month.length===1?'role':'roles')+' at '+e.monthCos+' compan'+(e.monthCos===1?'y':'ies'),'month')
+   +tile(e.total,'In all',(e.total===1?'role':'roles')+' put forward','all');
   /* staff only (decided 21 Dec): a few minutes per form reads as little work to a client, so the client view never shows it */
   var staffTime=ROLE==="staff"&&e.timed>0;
   if(staffTime){
-    h+='<div class="stat"><span>Time spent applying <span class="small muted">(staff only)</span></span><b>'+hms(e.seconds)+'</b><div class="small muted">measured on '+e.timed+' of '+e.total+' applications</div></div>';
+    h+='<div class="yx-tile"><span class="k">Time spent applying <span class="small muted">(staff only)</span></span><b>'+hms(e.seconds)+'</b><span class="s">measured on '+e.timed+' of '+e.total+'</span></div>';
   }
   h+='</div>';
   if(!staffTime){
@@ -482,7 +490,7 @@ function effortBlock(jobs){
     var med=(e.samples||[]).slice().sort(function(a,b){return a-b})[Math.floor(((e.samples||[]).length-1)/2)];
     if(med!=null)h+='<p class="small muted" style="margin:12px 0 0">Measured on '+e.timed+' of the '+e.total+' applications that name a role, median '+hms(med)+' from the first field to the submit.</p>';
   }
-  if(e.unnamed){
+  if(e.unnamed&&ROLE==="staff"){
     h+='<p class="small muted" style="margin:8px 0 0">'+(e.unnamed===1?'One application is':'%d applications are'.replace('%d',e.unnamed))+' not counted here because the page we captured never named the role.</p>';
   }
   return h+'</div>';
@@ -500,7 +508,7 @@ if(ST.effortRange==="week"||ST.effortRange==="month"){var _since=Date.now()-(ST.
   rangeLabel=(ST.effortRange==="week"?"the last 7 days":"the last 30 days");
   sel=shown.filter(function(j){return j.id===ST.job})[0]||shown[0];}
 else if(ST.effortRange==="all"){shown=realJobs(jobs).filter(function(j){return j.titleKnown});rangeLabel="all of them";}
-if(ST.tab==="overview"){b=weekBlock(jobs)+effortBlock(jobs)+'<div class="box stats"><div class="stat"><span>Applications</span><b>'+s.total+'</b></div><div class="stat"><span>Applied, awaiting reply</span><b>'+(by["Applied"]||0)+'</b></div><div class="stat"><span>Interview or offer</span><b>'+((by["Interview"]||0)+(by["Offer"]||0))+'</b></div><div class="stat"><span>Rejected</span><b>'+(by["Rejected"]||0)+'</b></div></div>'
+if(ST.tab==="overview"){b=yxHero(s)+weekBlock(jobs)+effortBlock(jobs)+'<div class="box stats"><div class="stat"><span>Applications</span><b>'+s.total+'</b></div><div class="stat"><span>Applied, awaiting reply</span><b>'+(by["Applied"]||0)+'</b></div><div class="stat"><span>Interview or offer</span><b>'+((by["Interview"]||0)+(by["Offer"]||0))+'</b></div><div class="stat"><span>Rejected</span><b>'+(by["Rejected"]||0)+'</b></div></div>'
 +'<div class="row2"><div class="box pad"><h2>Progress</h2>'+funnel(by)+'</div><div class="box pad"><h2>Where your applications stand</h2>'+stackbar(by)+'</div></div>'
 +'<div class="row2"><div class="box pad"><h2>Activity</h2>'+heat(s.byDay)+'</div><div class="box pad"><h2>Applications per week</h2>'+weeks(s.byWeek)+'</div></div>'
 +'<h2 style="margin:26px 0 12px">What Y-Axis did across your applications</h2><div class="box stats" style="margin-bottom:16px"><div class="stat"><span>With a filed receipt</span><b>'+s.withReceipt+'<small>/'+s.total+'</small></b></div><div class="stat"><span>With a screenshot</span><b>'+s.withShot+'<small>/'+s.total+'</small></b></div><div class="stat"><span>Average resume match</span><b>'+(s.matchAvg!=null?s.matchAvg+'%':'&ndash;')+'</b></div><div class="stat"><span>Resume files used</span><b>'+s.resumeVersions+'</b></div></div>'
@@ -552,6 +560,8 @@ function cleanCompany(j){
   if(loc&&lc===loc.toLowerCase())return "";
   if(city&&lc===city.toLowerCase())return "";
   if(companyLooksLikeRole(co,!!j.titleKnown))return "";
+  /* a job board, or a word like "Boards" or "Careers" taken from the site address, is where the form was, not who is hiring */
+  if(/^(linkedin|indeed|naukri|glassdoor|monster|foundit|instahyre|wellfound|greenhouse|lever|workday|myworkdayjobs|smartrecruiters|ashbyhq|workable|boards|jobs|careers|career|apply|recruiting|hire|talent|job-boards)$/i.test(co))return "";
   /* a bare host is the site the form was on, not who is hiring */
   if(/^[a-z0-9-]+(\.[a-z0-9-]+)+$/i.test(co)||/^www\./i.test(co))return "";
   return co;
@@ -574,18 +584,21 @@ function clientCard(j){
   var rawPlace=(j.location||sf.city||"").split(",").slice(0,2).join(", ");
   var place=placeLooksWrong(rawPlace,role,co)?"":rawPlace;
   var facts="";
-  facts+='<i>'+esc(place||"place not stated")+'</i>';
+  if(place)facts+='<i>'+esc(place)+'</i>';
   if(sf.workType)facts+='<i>'+esc(sf.workType)+'</i>';
   if(sf.salary)facts+='<i>'+esc(sf.salary)+'</i>';
   var p=e.matchPct;
   /* a 0 is not "you fit nothing", it is "the posting named no skill the checker recognises". A bare
      circle reads as a verdict, so an unscored match is said in words on the card as it is on the record. */
   var ring=p==null?"":(p===0?'<div class="cring ns" title="the posting named no skill the checker recognises, so there was nothing to compare">not scored</div>':'<div class="cring '+(p>=70?"hi":p>=40?"mid":"")+'">'+p+'%</div>');
-  return '<a class="ccard" data-id="'+esc(j.id)+'" data-stage="'+esc(String(j.stage||"Applied"))+'" data-date="'+esc(j.date||"")+'" data-q="'+esc((role+" "+co+" "+place+" "+(j.receiptNo||"")).toLowerCase())+'" href="/application.html?id='+encodeURIComponent(j.id)+'">'+
-    '<div class="ch"><div class="cr"><b>'+(role?esc(role):'<span style="color:var(--ink3)">Application filed, role not captured</span>')+'</b>'+
-    '<span>'+(co?esc(co):"company not read from the page")+'</span></div>'+ring+'</div>'+
-    '<div class="cf">'+facts+'</div>'+
-    '<div class="cb">'+stage(j.stage)+'<span class="mono" style="color:var(--ink3)">'+(j.receiptNo?esc(j.receiptNo):"no receipt")+'</span><span>'+fmt(j.date)+'</span><span class="go">Open &rarr;</span></div></a>';
+  return '<a class="ccard" data-proof="'+(j.proof&&j.proof.screenshot?"ok":"none")+'" data-id="'+esc(j.id)+'" data-stage="'+esc(String(j.stage||"Applied"))+'" data-date="'+esc(j.date||"")+'" data-q="'+esc((role+" "+co+" "+place+" "+(j.receiptNo||"")).toLowerCase())+'" href="/application.html?id='+encodeURIComponent(j.id)+'">'+
+    '<div class="ch">'+(co?'<span class="yx-logo" aria-hidden="true">'+esc(yxInitials(co))+'</span>':'<span class="yx-logo gen" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg></span>')+'<div class="cr"><b>'+esc(role||co||"Application")+'</b>'+
+    (role&&co?'<span>'+esc(co)+'</span>':'')+'</div>'+
+    '<span class="yx-thumb '+(yxProofState(j)==="ok"?"":"no")+'" title="'+(yxProofState(j)==="ok"?"The employer's confirmation page is saved":"No confirmation page saved yet")+'"><i>'+(yxProofState(j)==="ok"?"&#10003;":"!")+'</i><u></u><u style="width:18px"></u></span></div>'+
+    yxBadges(j)+
+    (facts?'<div class="cf">'+facts+'</div>':'')+
+    yxMiniJourney(j)+
+    '<div class="cb">'+stage(j.stage)+(j.receiptNo?'<span class="mono" style="color:var(--ink3)">'+esc(j.receiptNo)+'</span>':'')+'<span>'+fmt(j.date)+'</span><span class="go">Open &rarr;</span></div></a>';
 }
 function clientCards(jobs){
   if(!jobs.length)return '<div class="box empty"><b style="display:block;color:var(--ink);margin-bottom:6px">No applications on file yet</b>Nothing has been filed for you so far. When your consultant submits an application, it appears here with its proof.</div>';
@@ -640,12 +653,11 @@ function proofCard(j){
   var thumb=shot?'<span class="pthumb"><img src="'+esc(shot)+'" alt="" loading="lazy" onerror="this.style.display=\'none\';this.parentNode.innerHTML=\'<span class=&quot;pscope&quot;>'+scope(j).replace(/"/g,'&quot;')+'</span><span class=&quot;pnone&quot;><b>This screenshot file is gone</b>the record says one was saved, but the file is no longer on the server. The receipt is the proof</span>\'"><span class="pscope">'+scope(j)+'</span></span>'
     :'<span class="pthumb"><span class="pscope">'+scope(j)+'</span><span class="pnone"><b>No screenshot was saved</b>'+(j.effort&&j.effort.shotWhy?esc(j.effort.shotWhy):"no screenshot was recorded with this capture")+'. The receipt below is the proof.</span></span>';
   var facts='';
-  facts+='<i'+(j.receiptNo?'':' class="d"')+'>'+(j.receiptNo?esc(j.receiptNo):"no receipt issued")+'</i>';
+  if(j.receiptNo)facts+='<i>'+esc(j.receiptNo)+'</i>';
   facts+='<i>'+fmt(j.date)+'</i>';
-  if(!shot)facts+='<i class="d">screenshot missing</i>';
-  return '<a class="pcard" data-id="'+esc(j.id)+'" href="/application.html?id='+encodeURIComponent(j.id)+'">'+thumb+
-    '<div class="pbody"><div class="pr">'+(role?esc(role):'<span style="color:var(--ink3)">Application filed, role not captured</span>')+'</div>'+
-    '<div class="pc">'+(co?esc(co):"company not read from the page")+'</div>'+
+  return '<a class="pcard" data-proof="'+(shot?"ok":"none")+'" data-id="'+esc(j.id)+'" href="/application.html?id='+encodeURIComponent(j.id)+'">'+thumb+
+    '<div class="pbody"><div class="pr">'+esc(role||co||"Application")+'</div>'+
+    (role&&co?'<div class="pc">'+esc(co)+'</div>':'')+
     '<div class="pmeta">'+facts+'</div>'+
     '<div class="pfoot">'+stage(j.stage)+'<span class="go">Open the proof &rarr;</span></div></div></a>';
 }
