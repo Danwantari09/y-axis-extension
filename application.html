@@ -254,7 +254,7 @@ function render(j,cap,dash){
     brief:I('<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>'),receipt:I('<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/>'),
     clock:I('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>'),next:I('<path d="M5 12h14M13 6l6 6-6 6"/>'),eye:I('<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>'),
     mail:I('<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/>'),info:I('<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>'),
-    dl:I('<path d="M12 3v12M7 10l5 5 5-5M5 21h14"/>'),ext:I('<path d="M14 4h6v6M20 4l-9 9"/><path d="M19 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h5"/>'),zoom:I('<circle cx="11" cy="11" r="7"/><path d="M21 21l-4.5-4.5M11 8v6M8 11h6"/>')};
+    dl:I('<path d="M12 3v12M7 10l5 5 5-5M5 21h14"/>'),check2:I('<path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>'),ext:I('<path d="M14 4h6v6M20 4l-9 9"/><path d="M19 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h5"/>'),zoom:I('<circle cx="11" cy="11" r="7"/><path d="M21 21l-4.5-4.5M11 8v6M8 11h6"/>')};
   var card=function(id,icon,title,body,sub){return '<section class="card ap-card" id="'+id+'"><div class="ap-h"><span class="ap-hi">'+icon+'</span><div><h2>'+esc(title)+'</h2>'+(sub?'<p>'+sub+'</p>':'')+'</div></div>'+body+'</section>';};
   var note=function(cls,html){return '<div class="ap-note '+cls+'">'+IC.info+'<span>'+html+'</span></div>';};
   var kv=function(k,v){return v?'<div class="ap-kv"><span>'+esc(k)+'</span><b>'+v+'</b></div>':'';};
@@ -287,6 +287,25 @@ function render(j,cap,dash){
   if(tiles.length)h+='<div class="ap-tiles">'+tiles.map(function(t){return '<div class="ap-tile"><span>'+t[0]+'</span><b>'+t[1]+'</b>'+(t[2]?'<i>'+t[2]+'</i>':'')+'</div>';}).join("")+'</div>';
 
   var main="",side="";
+  (function(){
+    var W=[],t0=j.tailored,wc=cap.whatChanged||{},tl=e.tailoring||{};
+    var nChanged=(t0&&t0.ready&&(t0.changes||[]).length)||(wc.kind==="tailored"&&wc.diff&&wc.diff.changed)||0;
+    if(nChanged)W.push([IC.file,"Resume tailored",nChanged+(nChanged===1?" line":" lines")+" rewritten for this job"]);
+    else if(wc.kind==="unchanged-high")W.push([IC.file,"Resume checked","already a strong fit, sent as it is"]);
+    else if(j.resume&&j.resume.kind==="built-on-site")W.push([IC.file,"Profile filled in","typed into the site\u2019s own fields"]);
+    else if(rs.name||baseNm)W.push([IC.file,"Resume sent",esc(rs.name||baseNm)]);
+    var kws=(wc.diff&&wc.diff.keywordsAdded)||tl.skillsEmphasised||[];
+    if(kws.length)W.push([IC.target,"Skills brought forward",esc(kws.slice(0,4).join(", "))+(kws.length>4?" and "+(kws.length-4)+" more":"")]);
+    var all=cap.filled||[],wr=all.filter(function(a){var w=String(a.value||"").trim().split(/\s+/).length;return w>=25||(/(why|cover letter|message|describe|reason|summary|about you|motivat|explain)/i.test(a.label||"")&&w>=8);});
+    if(wr.length){var cl=wr.filter(function(a){return /cover/i.test(a.label||"")})[0],ww=wr.reduce(function(n,a){return n+String(a.value||"").trim().split(/\s+/).length},0);
+      W.push([IC.form,cl?"Cover letter written":(wr.length===1?"Written answer":wr.length+" written answers"),ww+" words, written for this job"]);}
+    if(all.length)W.push([IC.form,all.length+(all.length===1?" question":" questions")+" answered",all.length-wr.length?"from your profile and your consultant":"each one written for this job"]);
+    if(fit.pct!=null&&fit.pct>0)W.push([IC.target,fit.pct+"% job match",(fit.matched||[]).length+" of the skills the job names are in the resume"]);
+    if(cap.shotUrl)W.push([IC.shield,"Proof saved","the employer\u2019s page at the moment it was sent"]);
+    else if(rno)W.push([IC.receipt,"Receipt filed",esc(rno)]);
+    if(W.length>=2)main+='<section class="card ap-card" id="effort"><div class="ap-h"><span class="ap-hi">'+IC.check2+'</span><div><h2>What we did for this job</h2><p>'+W.length+' things done for this one application</p></div></div><div class="ap-ef">'+
+      W.map(function(x){return '<div><span class="ap-efi">'+x[0]+'</span><span><b>'+x[1]+'</b><i>'+x[2]+'</i></span></div>';}).join("")+'</div></section>';
+  })();
   /* ---- 1. the proof ---- */
   var pb="";
   if(cap.shotUrl){
@@ -305,17 +324,29 @@ function render(j,cap,dash){
 
   /* ---- 2. what the form asked ---- */
   var filled=cap.filled||[],ab="";
+  var words=function(v){return String(v||"").trim().split(/\s+/).filter(Boolean).length;};
+  var isWritten=function(a){var w=words(a.value);return w>=25||(/(why|cover letter|message|note|describe|reason|summary|about you|motivat|explain)/i.test(a.label||"")&&w>=8);};
+  var written=filled.filter(isWritten);filled=filled.filter(function(a){return !isWritten(a);});
+  var allFilled=cap.filled||[];
+  if(written.length){
+    ab+='<div class="ap-sub" style="margin-top:0">Written for this job</div>'+written.map(function(a){var w=words(a.value),txt=String(a.value);
+      return '<div class="ap-wr"><div class="ap-wrh"><b>'+esc(a.label||"Written answer")+'</b><span>'+w+' words</span></div>'+
+        (txt.length===300?'<p>'+esc(txt)+'&hellip;</p><p class="ap-small">Only the start of this answer was saved by the older extension. The full text went to the employer.</p>':txt.length>520?'<p>'+esc(txt.slice(0,520))+'&hellip;</p><details class="ap-more"><summary>Read all of it</summary><p>'+esc(txt)+'</p></details>':'<p>'+esc(txt)+'</p>')+'</div>';}).join("");
+    if(filled.length)ab+='<div class="ap-sub">Other answers</div>';
+  }
   if(filled.length){
     var qa=function(a){return '<div><span class="q">'+esc(a.label||"Question")+'</span><span class="a">'+esc(String(a.value).slice(0,240))+'</span></div>';};
     ab+='<div class="ap-qa">'+filled.slice(0,12).map(qa).join("")+'</div>';
     if(filled.length>12)ab+='<details class="ap-more"><summary>Show the other '+(filled.length-12)+' answers</summary><div class="ap-qa">'+filled.slice(12).map(qa).join("")+'</div></details>';
-    if(!filled.some(function(a){return /salary|ctc|compensation|pay\b|expected/i.test(a.label||"");}))ab+='<p class="ap-small">Salary wasn\u2019t asked on this form.</p>';
+  }
+  if(allFilled.length){
+    if(!allFilled.some(function(a){return /salary|ctc|compensation|pay\b|expected/i.test(a.label||"");}))ab+='<p class="ap-small">Salary wasn\u2019t asked on this form.</p>';
   }else{
     ab+=note("blue",'<b>This form asked no questions.</b> '+(isLinkedIn?'LinkedIn Easy Apply sent your profile'+(rs.name||baseNm?' and resume':'')+' only.':(j.resume&&j.resume.kind==="built-on-site")?'The site built the application from its own profile fields, shown under Resume.':'Only the resume was sent.'));
   }
   var missF=cap.missing||[];
   if(IS_STAFF&&missF.length)ab+='<div class="ap-staff"><b>Staff only · the page would not take '+missF.length+(missF.length===1?' field':' fields')+'</b>'+missF.map(function(x){return '<div class="ap-kv"><span>'+esc(x.label||"field")+'</span><b>'+esc(x.reason||"the page refused a value")+'</b></div>';}).join("")+'</div>';
-  main+=card("answers",IC.form,"What the form asked",ab,filled.length?filled.length+(filled.length===1?" answer":" answers")+" sent":"");
+  main+=card("answers",IC.form,"What the form asked",ab,allFilled.length?allFilled.length+(allFilled.length===1?" answer":" answers")+" sent"+(written.length?", "+written.length+" written for this job":""):"");
 
   /* ---- 3. the resume ---- */
   var rb="";
@@ -336,6 +367,15 @@ function render(j,cap,dash){
   var t=j.tailored;
   if(t&&t.ready&&(t.changes||[]).length){
     rb+='<div class="ap-sub">What was changed for this job</div><ul class="ap-chg">'+(t.changes||[]).map(function(ch){return '<li><s>'+esc(ch.before)+'</s><b>'+esc(ch.after)+'</b>'+(ch.why?'<span>'+esc(ch.why)+'</span>':'')+'</li>';}).join("")+'</ul>';
+  }else if(cap.whatChanged&&cap.whatChanged.kind==="tailored"&&cap.whatChanged.diff){
+    var df=cap.whatChanged.diff,prs=df.pairs||[],pairedT={};prs.forEach(function(x){pairedT[x.tailored]=1;});
+    var adds=(df.added||[]).filter(function(l){return !pairedT[l];});
+    rb+='<div class="ap-sub">What was changed for this job &middot; '+df.changed+(df.changed===1?' line':' lines')+'</div><ul class="ap-chg">'+
+      prs.slice(0,10).map(function(x){return '<li><s>'+esc(x.base)+'</s><b>'+esc(x.tailored)+'</b></li>';}).join("")+
+      adds.slice(0,6).map(function(l){return '<li class="add"><b>'+esc(l)+'</b><span>Added for this job</span></li>';}).join("")+'</ul>';
+    if((df.keywordsAdded||[]).length)rb+='<div class="ap-sub">Skills from the job now in the resume</div><div class="chips">'+chipList(df.keywordsAdded,"","")+'</div>';
+  }else if(cap.whatChanged&&cap.whatChanged.kind==="unchanged-high"){
+    rb+=note("green",'<b>No changes needed.</b> '+esc(cap.whatChanged.line.replace(/^no changes needed:\s*/i,""))+'.');
   }else if(cap.whatChanged&&cap.whatChanged.kind==="unchanged-low"){
     rb+=note("blue",'<b>Not changed for this job.</b> '+esc(cap.whatChanged.line)+'.');
   }
@@ -378,7 +418,7 @@ function render(j,cap,dash){
   var resLine=rs.name?esc(rs.name):(j.resume&&j.resume.kind==="built-on-site")?"Typed on the site":baseNm?esc(baseNm)+' (base resume)':"";
   var rcb='<div class="ap-rc"><div class="ap-rch"><span>Y-Axis receipt</span><b class="mono">'+esc(rno||"")+'</b></div><div class="ap-kvs">'+
     kv("Role",esc(role))+kv("Company",esc(company))+kv("Sent",j.date?esc(fmt(j.date,1))+', '+esc(clock(j.date)):"")+kv("Filed by",esc(who))+kv("Site",esc(site))+kv("Resume",resLine)+
-    kv("Answers",filled.length?filled.length+(filled.length===1?" answer":" answers"):"")+kv("Confirmed by",esc(evid))+
+    kv("Answers",allFilled.length?allFilled.length+(allFilled.length===1?" answer":" answers"):"")+kv("Confirmed by",esc(evid))+
     kv("Review date",cap.nextStep&&cap.nextStep.line?esc(followUpText(cap.nextStep.line)):"")+'</div>'+
     '<div class="ap-rca"><button class="btn" id="dlpdf">'+IC.dl+'Download PDF</button><a class="btn ghost" href="/capture.html?id='+encodeURIComponent(j.id)+'" target="_blank" rel="noopener">'+IC.ext+'Proof page</a></div></div>';
   main+=card("receipt",IC.receipt,"The receipt",rcb,"Everything this application was filed with, on one card");
@@ -407,7 +447,7 @@ function render(j,cap,dash){
       if(ev.key==="ArrowRight"&&nx)location.href="/application.html?id="+encodeURIComponent(nx);};
   }}
   /* section tabs, one per section this application has */
-  var SECN={proof:"Proof",answers:"Answers",resume:"Resume",match:"Fit",job:"The job",receipt:"Receipt",timeline:"What happened",next:"Next",mail:"Emails"};
+  var SECN={effort:"Our work",proof:"Proof",answers:"Answers",resume:"Resume",match:"Fit",job:"The job",receipt:"Receipt",timeline:"What happened",next:"Next",mail:"Emails"};
   var secs=(main.match(/<section class="card ap-card" id="([a-z]+)"/g)||[]).map(function(x){return x.match(/id="([a-z]+)"/)[1]}).filter(function(k){return SECN[k]});
   var secH='<nav class="yx-sec" aria-label="Sections">'+secs.map(function(k){return '<a href="#'+k+'" data-sec="'+k+'">'+esc(SECN[k])+'</a>'}).join("")+'</nav>';
   var cta='<div class="ap-cta"><button class="btn" id="dlpdf3">'+IC.dl+'Download PDF</button></div>';

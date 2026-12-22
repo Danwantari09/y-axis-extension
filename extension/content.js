@@ -218,7 +218,8 @@ var CONFIRM = /(application (has been |was )?(received|submitted|sent|complete)|
       if (r.width === 0 && r.height === 0) return;
       /* a question the page asked and we did not answer is part of the record: the receipt has to be able to say what
          it could not fill, so it is kept with an empty value rather than dropped. */
-      fields.push({ label: label, name: el.name || "", type: type, value: blank ? "" : String(value).slice(0, 300) });
+      fields.push({ label: label, name: el.name || "", type: type, /* a written answer (cover letter, "why us") is kept whole, up to 6000 characters; a short field keeps 300 */
+      value: blank ? "" : String(value).slice(0, (type === "textarea" || el.isContentEditable) ? 6000 : 300) });
     });
     return { fields: fields.slice(0, 80), files: files };
   }
@@ -2335,7 +2336,7 @@ function siteName() {
         var bt = (bb.innerText || "").trim(); if (bt && bt !== v && bt.length < 300) { q = bt; break; }
       }
     }
-    chatAnswers.push({ label: (q || "Chat answer " + (chatAnswers.length + 1)).slice(0, 80), name: "chat", type: "chat", value: v.slice(0, 300) });
+    chatAnswers.push({ label: (q || "Chat answer " + (chatAnswers.length + 1)).slice(0, 80), name: "chat", type: "chat", value: v.slice(0, 2000) });
   }, true);
   /* 3. toasts / modals: look only at text that was just added, is visible and short */
   function newNodeText(muts) {

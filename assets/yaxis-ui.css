@@ -316,3 +316,17 @@ section.ap-card .ap-h h2{font-family:var(--disp);font-size:21px;font-weight:700;
 .yx-ai{display:inline-grid;place-items:center;vertical-align:middle;margin-left:5px;padding:1px 6px;border-radius:999px;
   background:linear-gradient(100deg,#6d4bd8,#a35bd6);color:#fff;font:800 9.5px/1.4 var(--sans);letter-spacing:.06em;cursor:help;font-style:normal}
 h1 .yx-ai{font-size:11px;padding:2px 8px;transform:translateY(-4px)}
+
+/* what we did for this job */
+#effort.ap-card{background:linear-gradient(180deg,#fff,#fff8f8)}
+.ap-ef{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px}
+.ap-ef>div{display:flex;gap:12px;align-items:flex-start;background:#fff;border:1px solid var(--line);border-radius:14px;padding:12px 14px}
+.ap-efi{display:grid;place-items:center;width:34px;height:34px;border-radius:11px;background:#e9f7ef;color:#127a4b;flex:none}
+.ap-efi svg{width:17px;height:17px}
+.ap-ef b{display:block;font-size:14.5px}.ap-ef i{display:block;font-style:normal;font-size:12.5px;color:var(--ink3);overflow-wrap:anywhere}
+/* written answers */
+.ap-wr{border:1px solid var(--line);border-left:4px solid var(--brand);border-radius:12px;padding:12px 14px;margin:0 0 10px;background:#fff}
+.ap-wrh{display:flex;justify-content:space-between;gap:10px;align-items:baseline}
+.ap-wrh span{font-size:12px;font-weight:800;color:var(--ink3);white-space:nowrap}
+.ap-wr p{margin:8px 0 0;font-size:14.5px;line-height:1.6;white-space:pre-wrap;color:#2c3038}
+.ap-chg li.add{border-left-color:#2b5b8a}

@@ -27,7 +27,7 @@
   }
   function resumeWord(j){
     var r=j.resume||{},k=r.kind||"";
-    if(j.tailored||k==="tailored")return "Tailored for this job";
+    if((j.tailored&&j.tailored.ready)||k==="tailored")return "Tailored for this job";
     if(k==="built-on-site")return "Typed on the site";
     if(r.name)return "Sent";
     return "";
@@ -80,6 +80,9 @@
     b.push(ps==="ok"?'<span class="yb ok">'+ic("check")+'Confirmed</span>':ps==="wait"?'<span class="yb warn">Waiting to confirm</span>':'<span class="yb warn">Proof being checked</span>');
     if(rw)b.push('<span class="yb">'+esc(rw==="Sent"?"Resume sent":rw)+'</span>');
     b.push('<span class="yb">'+(n?n+(n===1?" question":" questions")+" answered":"No questions")+'</span>');
+    var w=(j.effort||{}).written||[];
+    if(w.length){var cl=w.filter(function(x){return /cover/i.test(x.label)})[0];
+      b.push('<span class="yb ok">'+(cl?'Cover letter written':(w.length===1?'1 written answer':w.length+' written answers'))+'</span>');}
     return '<span class="yx-bs">'+b.join("")+'</span>';
   };
   window.yxInitials=function(name){

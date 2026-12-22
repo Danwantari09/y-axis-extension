@@ -183,7 +183,7 @@ def _capture_payload(srv, cap, prof, rc, receipt_from=""):
         t = str(f.get("type") or "").lower()
         if t in ("password", "hidden") or re.search(r"password|csrf|token|otp", str(f.get("name") or ""), re.I):
             continue
-        answers.append({"label": _answer_label(f.get("label") or f.get("name") or ""), "value": str(f.get("value") or "")[:400]})
+        answers.append({"label": _answer_label(f.get("label") or f.get("name") or ""), "value": str(f.get("value") or "")[:6000]})
     r = cap.get("resume") or {}
     used = ""
     if r.get("path"):
@@ -1397,6 +1397,11 @@ def _job(srv, c, rc, outs):
         "confirmedBy": c.get("confirmedBy") or ("state" if c.get("kind") == "confirmation" else ""),
         "net": c.get("net") or None,
         "answers": len(c.get("fields") or []),
+        # answers written for this job (a cover letter, "why this company"): the label and how long, not the text
+        "written": [{"label": str(f.get("label") or f.get("name") or "")[:60], "words": len(str(f.get("value") or "").split())}
+                    for f in (c.get("fields") or []) if isinstance(f, dict) and len(str(f.get("value") or "").split()) >= 25
+                    or (isinstance(f, dict) and re.search(srv.FREE_TEXT_LAB, " ".join(str(f.get(k) or "") for k in ("label", "name")).lower())
+                        and len(str(f.get("value") or "").split()) >= 8)],
         "resumeFile": c.get("resumeFile") or r.get("name") or "not recorded",
         "resumeVersion": r.get("version"),
         "resumeFingerprint": (r.get("sha256") or "")[:12] or None,
@@ -2510,7 +2515,7 @@ def handle(h, method, srv):
             t = str(f.get("type") or "").lower()
             if t in ("password", "hidden") or re.search(r"password|csrf|token|otp", str(f.get("name") or ""), re.I):
                 continue        # a password is never shown back, not even on a detail page
-            answers.append({"label": f.get("label") or f.get("name") or "", "value": str(f.get("value") or "")[:400]})
+            answers.append({"label": f.get("label") or f.get("name") or "", "value": str(f.get("value") or "")[:6000]})
         _payload = _capture_payload(srv, cap, prof, rc, receipt_from)
         # readiness goes on the reply, never on the payload the file is named after: a flag added here would rename
         # the cached file and every later request would miss the render it had just done
