@@ -131,7 +131,10 @@ class HeadingIsNotASkill(unittest.TestCase):
         m = srv.jd_match("About the role\nRequirements\n- SQL\nKey Requirements:\n- Roadmap ownership", "sql")
         self.assertEqual(m["terms"], ["sql", "roadmap"])
         m = srv.jd_match("Requirements\n- requirements gathering with stakeholders", "")
-        self.assertIn("requirements", m["terms"])
+        self.assertIn("requirements gathering", m["terms"])
+        # boilerplate is not the skill: "as per requirement", "the role requirements"
+        m = srv.jd_match("Interview as per requirement. If your experience aligns with the role requirements, apply.", "")
+        self.assertEqual(m["terms"], [])
 
 
 class HeadingSkillRepair(unittest.TestCase):

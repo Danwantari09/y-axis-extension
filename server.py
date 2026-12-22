@@ -305,7 +305,7 @@ SENSITIVE = re.compile(r"pass|pwd|token|secret|card|cvv|cvc|otp|ssn|pin\b|auth|s
 SKILLS = ["python", "sql", "excel", "tableau", "power bi", "java", "javascript", "react", "aws", "docker", "kubernetes",
           "solidworks", "autocad", "catia", "ansys", "fea", "gd&t", "cad", "lean", "six sigma", "kaizen", "sap", "primavera",
           "estimating", "safety compliance", "site supervision", "project management", "stakeholder management", "agile",
-          "scrum", "jira", "requirements", "process mapping", "bpmn", "roadmap", "seo", "google ads", "meta ads", "analytics",
+          "scrum", "jira", "requirements gathering", "business requirements", "process mapping", "bpmn", "roadmap", "seo", "google ads", "meta ads", "analytics",
           "a/b testing", "roas", "content", "social media", "email marketing", "portfolio", "contracts", "german", "ielts",
           "statistics", "machine learning", "salesforce", "crm", "mentoring", "thermodynamics", "dfm", "prototyping"]
 
@@ -2506,7 +2506,7 @@ def jd_for(cap):
     return jd_only(job.get("pageText") or "")
 
 
-SKILLS_CHECK_V = 2   # raise when the skill finder changes, so the startup repair checks stored matches again
+SKILLS_CHECK_V = 3   # raise when the skill finder changes, so the startup repair checks stored matches again
 _JD_HEADING = re.compile(r"^\s*[#*\-\u2022]*\s*((key|job|the|minimum|basic|our|your|technical|other|role|must[- ]have|"
                          r"good[- ]to[- ]have|preferred)\s+){0,2}(requirements?|responsibilities|qualifications?|skills?|"
                          r"what you bring|what we need)\s*:?\s*$", re.I)
