@@ -105,6 +105,20 @@ section.card h3{font-size:15px;font-weight:700;margin:0 0 4px;letter-spacing:-.0
 .jump a{display:block;font-size:13px;color:var(--ink2);text-decoration:none;padding:6px 0;border-top:1px solid var(--line2)}
 .jump a:first-of-type{border-top:0}
 .jump a:hover{color:var(--ink)}
+.rflow{display:grid;grid-template-columns:1fr auto 1fr;gap:10px;align-items:stretch;margin:4px 0 14px}
+.rf-c{border:1px solid var(--line2);border-radius:14px;padding:12px 14px;display:flex;flex-direction:column;gap:4px;min-width:0;background:#fff}
+.rf-c.sent{border-color:#bfe3cf;background:#f4fbf7}
+.rf-c small{font:800 10.5px/1 Mulish,system-ui,sans-serif;letter-spacing:.1em;text-transform:uppercase;color:var(--ink2)}
+.rf-c.sent small{color:#127a4b}
+.rf-c b{font-size:13.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rf-sk{font-size:12.5px;color:var(--ink2)}
+.rf-tag{align-self:flex-start;font-size:11.5px;font-weight:700;color:#127a4b;background:#dff3e8;border-radius:999px;padding:2px 9px}
+.rf-c .btn{margin-top:auto;align-self:flex-start;display:inline-flex;align-items:center;gap:7px}
+.rf-c .btn svg{width:16px;height:16px;flex:none}
+.rf-none{margin-top:auto;font-size:12px;color:var(--ink2)}
+.rf-a{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;font-size:11.5px;color:var(--ink2);min-width:74px}
+.rf-a i{font-style:normal;font-size:22px;color:#e3262f;line-height:1}
+@media(max-width:560px){.rflow{grid-template-columns:1fr}.rf-a{flex-direction:row;gap:8px;min-width:0}.rf-a i{transform:rotate(90deg)}.rf-a br{display:none}}
 .jdx{margin-top:16px;border:1px solid var(--line2);border-radius:14px;background:#fff;overflow:hidden}
 .jdx-h{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:12px 16px;border-bottom:1px solid var(--line2);background:#fafafa}
 .jdx-h b{font-size:14px}
@@ -368,6 +382,20 @@ function render(j,cap,dash){
 
   /* ---- 3. the resume ---- */
   var rb="";
+  /* base resume -> the resume it was applied with, side by side, both downloadable, when a different file went */
+  var ftot2=fit.total||((fit.matched||[]).length+(fit.missing||[]).length);
+  var chgN=(cap.whatChanged&&cap.whatChanged.diff&&cap.whatChanged.diff.changed)||0;
+  var flow=!!(rs.name&&!rs.fromSite&&baseNm&&(rf.relation==="different"||(cap.whatChanged&&cap.whatChanged.kind==="tailored")||(fit.base&&fit.base.count!=null)));
+  if(flow){
+    var sk=function(n){return ftot2>=3&&n!=null?'<span class="rf-sk">'+n+' of '+ftot2+' skills from the ad</span>':'';};
+    rb+='<div class="rflow">'+
+      '<div class="rf-c"><small>Base resume</small><b title="'+esc(baseNm)+'">'+esc(baseNm)+'</b>'+sk(fit.base?fit.base.count:null)+
+        '<a class="btn ghost openbase" href="#">'+IC.dl+'Download</a></div>'+
+      '<div class="rf-a" aria-hidden="true"><i>&rarr;</i><span>'+(chgN?'changed for this job<br> '+chgN+(chgN===1?' line':' lines'):'changed for this job')+'</span></div>'+
+      '<div class="rf-c sent"><small>Applied with</small><b title="'+esc(rs.name)+'">'+esc(rs.name)+'</b><span class="rf-tag">Tailored for this job</span>'+sk((fit.matched||[]).length)+
+        (rs.stored?'<a class="btn ghost" href="'+esc(safeUrl(dlResume))+'" download>'+IC.dl+'Download</a>':'<span class="rf-none">'+(rs.deletedAt?'File deleted after the keep period':'Only its fingerprint was kept')+'</span>')+'</div>'+
+    '</div>';
+  }
   if(rs.name&&rs.fromSite){
     /* the site's own saved resume, picked in the form: named, but no file went through us */
     rb+='<div class="ap-file">'+IC.file+'<div><b>'+esc(rs.name)+'</b><span>'+esc(cap.resumeSource?cap.resumeSource.charAt(0).toUpperCase()+cap.resumeSource.slice(1):"Saved on the site")+'</span></div></div>';
@@ -376,9 +404,9 @@ function render(j,cap,dash){
   }else if(cap.resumeUnknown&&!rs.name){
     rb+=note("blue",'<b>The resume saved on the site was used.</b> No file was uploaded in this form, and the page did not show which saved resume went.');
   }else if(rs.name){
-    rb+='<div class="ap-file">'+IC.file+'<div><b>'+esc(rs.name)+'</b><span>'+(rs.version!=null?'Version '+esc(String(rs.version))+' · ':'')+'the exact file that was sent</span></div>'+(rs.stored?'<a class="btn ghost" href="'+esc(safeUrl(dlResume))+'">'+IC.dl+'Download</a>':'')+'</div>';
+    if(!flow)rb+='<div class="ap-file">'+IC.file+'<div><b>'+esc(rs.name)+'</b><span>'+(rs.version!=null?'Version '+esc(String(rs.version))+' · ':'')+'the exact file that was sent</span></div>'+(rs.stored?'<a class="btn ghost" href="'+esc(safeUrl(dlResume))+'">'+IC.dl+'Download</a>':'')+'</div>';
     if(!rs.stored){var baseName=(rf.base||{}).name||"";rb+=note("blue",(rs.deletedAt?'The file copy was deleted after the keep period. Its fingerprint and what was changed for this job are kept.':'A copy of this file was not kept, only its fingerprint.')+(baseName?' The resume on file today is <b>'+esc(baseName)+'</b>. <a href="#" id="openbase">Download it</a>':''));}
-    if(rf.base&&rf.base.name){var rel=rf.relation||"";
+    if(!flow&&rf.base&&rf.base.name){var rel=rf.relation||"";
       if(rel==="same"||rel==="same-file-other-name")rb+=note("green",'The same file as your base resume, <b>'+esc(rf.base.name)+'</b>'+(rel==="same-file-other-name"?', under a different name':'')+'.');
       else if(rel==="different")rb+=note("blue",'A different file from your base resume, <b>'+esc(rf.base.name)+'</b>.');}
     if(rs.sha256)rb+='<details class="ap-more"><summary>File fingerprint</summary><p class="mono ap-small" style="word-break:break-all">'+esc(rs.sha256)+'</p><p class="ap-small">SHA-256 of the exact file, so it can be checked against the copy the employer holds.</p></details>';
@@ -552,7 +580,7 @@ function render(j,cap,dash){
      signed-in session, and labelled on the page as not the file that was sent */
   Array.prototype.forEach.call(document.querySelectorAll(".openbase,#openbase"),function(ob){
   ob.onclick=function(ev){ev.preventDefault();var t=tok();var lbl=ob.textContent;ob.textContent="Opening…";
-    fetch("/api/p/me/base-resume/file",{headers:t?{Authorization:"Bearer "+t}:{}}).then(function(r){if(!r.ok)throw new Error("the file on the server could not be opened");return r.blob();}).then(function(b){var u=URL.createObjectURL(b);var a=document.createElement("a");a.href=u;a.download=baseNm||"resume.pdf";a.rel="noopener";document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(u);if(a.parentNode)a.parentNode.removeChild(a)},60000);ob.textContent=lbl;}).catch(function(e){ob.textContent=lbl;alert(e.message);});};});
+    fetch(IS_STAFF&&cid?"/api/ext/base-resume/file?client="+encodeURIComponent(cid):"/api/p/me/base-resume/file",{headers:t?{Authorization:"Bearer "+t}:{}}).then(function(r){if(!r.ok)throw new Error("the file on the server could not be opened");return r.blob();}).then(function(b){var u=URL.createObjectURL(b);var a=document.createElement("a");a.href=u;a.download=baseNm||"resume.pdf";a.rel="noopener";document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(u);if(a.parentNode)a.parentNode.removeChild(a)},60000);ob.textContent=lbl;}).catch(function(e){ob.textContent=lbl;alert(e.message);});};});
   /* the document is rendered once and kept: the first ask starts the render and answers at once, so the button
      waits and asks again rather than holding a request the host would cut off */
   function downloadPdf(btn,tries){var t=tok();tries=tries||0;btn.disabled=true;var old=btn.textContent;btn.textContent="Preparing…";fetch("/api/p/capture.pdf?id="+encodeURIComponent(cap.receiptFromCapture||j.id),{headers:t?{Authorization:"Bearer "+t}:{}}).then(function(r){
