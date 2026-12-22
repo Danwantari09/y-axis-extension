@@ -1469,8 +1469,10 @@ def _job(srv, c, rc, outs):
         "tailoring": ({"linesAdded": len(t.get("added") or []), "linesRemoved": len(t.get("removed") or []),
                        "skillsEmphasised": t.get("skillsEmphasised") or [], "jdCoveragePct": t.get("jdCoveragePct")}
                       if t and not t.get("unavailable") else None),
-        "keywordsMatched": (rc or {}).get("matched") or [],
-        "keywordsMissing": (rc or {}).get("gaps") or [],
+        # the record's own match first - the one the card's score is - so the overview's skills can't disagree with
+        # the cards while a receipt is being remade; the receipt's lists only for a record with no match of its own
+        "keywordsMatched": [] if _nc else ((c.get("match") or {}).get("matched") if (c.get("match") or {}).get("terms") else (rc or {}).get("matched")) or [],
+        "keywordsMissing": [] if _nc else ((c.get("match") or {}).get("missing") if (c.get("match") or {}).get("terms") else (rc or {}).get("gaps")) or [],
         "matchPct": None if _nc else ((rc or {}).get("pct") if rc else None),
         "matchNote": "rules-based match of the job description's skill terms against the resume (not an AI judgement)" if rc else "no receipt yet",
         # how long this application took, when the capture recorded it. Absent means not recorded, and the
