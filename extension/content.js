@@ -377,6 +377,44 @@ var CONFIRM = /(application (has been |was )?(received|submitted|sent|complete)|
     return controls().filter(function (e) { var t = (e.type || "").toLowerCase(); return t !== "hidden" && t !== "submit" && t !== "button"; }).length;
   }
   function pageText() { return document.body ? document.body.innerText : ""; }
+  /* The job ad itself, without the site around it. The whole-page text starts with the site's menu and carries the
+     "jobs you might like" panel and other jobs' cards: the skill check then found "Java" and "AWS" in a Mobikwik
+     wallet job that never named them, and a long ad was cut at 6000 characters before its skills section. */
+  function jdText() {
+    try {
+      var sels = ["#job-details", ".jobs-description__content", ".jobs-box__html-content",             // LinkedIn
+                  "section[class*='job-desc']", "[class*='JDC'] ", "[class*='job-desc-container']",   // Naukri
+                  "[class*='styles_job-desc']", "[class*='dang-inner-html']",
+                  "[itemprop=description]", "[class*='job-description']", "[class*='jobDescription']",
+                  "[id*='job-description']", "[id*='jobDescription']", "[data-automation-id='jobPostingDescription']"];
+      var best = "";
+      for (var i = 0; i < sels.length; i++) {
+        var els = document.querySelectorAll(sels[i].trim());
+        for (var k = 0; k < els.length; k++) {
+          var t = String(els[k].innerText || "").trim();
+          if (t.length > best.length && t.length < 30000) best = t;
+        }
+        if (best.length > 400) break;
+      }
+      if (best.length < 200) {
+        /* the posting's own structured data, which every ATS fills in */
+        var lds = document.querySelectorAll('script[type="application/ld+json"]');
+        for (var j = 0; j < lds.length; j++) {
+          var o; try { o = JSON.parse(lds[j].textContent || ""); } catch (e) { continue; }
+          var arr = Array.isArray(o) ? o : (o["@graph"] || [o]);
+          for (var n = 0; n < arr.length; n++) {
+            if (arr[n] && /JobPosting/i.test(String(arr[n]["@type"] || "")) && arr[n].description) {
+              var d = document.createElement("div");
+              d.innerHTML = String(arr[n].description).replace(/<(script|style)[\s\S]*?<\/\1>/gi, "");
+              var dt = String(d.innerText || d.textContent || "").trim();
+              if (dt.length > best.length) best = dt;
+            }
+          }
+        }
+      }
+      return best.length >= 200 ? best.slice(0, 12000) : "";
+    } catch (e) { return ""; }
+  }
   /* The job page as it reads with the apply window out of the way. On an Easy Apply the modal sits on
      top of the ad in the same document, so the plain page text carries the form's own words as well
      ("years of experience", the site's own location line). Read the ad, not the form. */
@@ -1442,7 +1480,7 @@ var CONFIRM = /(application (has been |was )?(received|submitted|sent|complete)|
       var board = looksLikeBoard();
       if (board) sayNotAJob(board);
       else {
-        var b = base(); b.type = "jobSeen"; b.pageText = t.slice(0, 6000);
+        var b = base(); b.type = "jobSeen"; b.pageText = t.slice(0, 6000); b.jdText = jdText();
         try {
           chrome.runtime.sendMessage(b, function (r) {
             if (chrome.runtime.lastError) return;
@@ -2446,7 +2484,7 @@ function siteName() {
          description), before the site moves to its confirmation page */
       /* an apply-flow page holds the form, not the ad: it may add fields to the application but it must never
          replace the posting that was read on the job page itself */
-      if (!CONFIRM.test(headlineText()) && !isApplyFlowPage()) { noteJobHost(); var jb = base(); jb.type = "jobSeen"; jb.pageText = pageText().slice(0, 6000); send(jb); }
+      if (!CONFIRM.test(headlineText()) && !isApplyFlowPage()) { noteJobHost(); var jb = base(); jb.type = "jobSeen"; jb.pageText = pageText().slice(0, 6000); jb.jdText = jdText(); send(jb); }
       /* tell the extension which job this click belongs to, so a popup tab it opens inherits the role and
          company instead of filing an application with neither */
       var jm = extractMeta();

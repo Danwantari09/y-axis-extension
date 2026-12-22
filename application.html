@@ -105,6 +105,22 @@ section.card h3{font-size:15px;font-weight:700;margin:0 0 4px;letter-spacing:-.0
 .jump a{display:block;font-size:13px;color:var(--ink2);text-decoration:none;padding:6px 0;border-top:1px solid var(--line2)}
 .jump a:first-of-type{border-top:0}
 .jump a:hover{color:var(--ink)}
+.jdx{margin-top:16px;border:1px solid var(--line2);border-radius:14px;background:#fff;overflow:hidden}
+.jdx-h{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:12px 16px;border-bottom:1px solid var(--line2);background:#fafafa}
+.jdx-h b{font-size:14px}
+.jdx-key{font-size:11.5px;color:var(--ink2);display:flex;align-items:center;gap:6px}
+.jdx-key i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-left:6px}.jdx-key i.ok{background:#d7f0e2}.jdx-key i.w{background:#fde7c2}
+.jdx-b{padding:6px 18px 14px;max-height:340px;overflow:hidden;position:relative;font-size:14px;line-height:1.6;color:var(--ink)}
+.jdx:not(.open) .jdx-b:after{content:"";position:absolute;left:0;right:0;bottom:0;height:70px;background:linear-gradient(rgba(255,255,255,0),#fff)}
+.jdx.open .jdx-b{max-height:none}
+.jdx-b h4{font-size:13px;letter-spacing:.02em;text-transform:none;margin:16px 0 6px;color:var(--ink);font-weight:800}
+.jdx-b p{margin:6px 0}
+.jdx-b ul{margin:4px 0 8px;padding-left:20px}.jdx-b li{margin:3px 0}
+.jdx-b mark{border-radius:4px;padding:0 3px}.jdx-b mark.ok{background:#d7f0e2;color:#0c5b37}.jdx-b mark.w{background:#fde7c2;color:#7a4b00}
+.jdx-f{display:grid;grid-template-columns:max-content 1fr;gap:4px 14px;margin:12px 0 4px;padding:10px 12px;background:#f7f7f8;border-radius:10px;font-size:13px}
+.jdx-f dt{color:var(--ink2)}.jdx-f dd{margin:0;font-weight:600}
+.jdx-more{display:block;width:100%;border:0;border-top:1px solid var(--line2);background:#fff;padding:11px;font:700 13px Mulish,system-ui,sans-serif;color:#e3262f;cursor:pointer}
+.jdx-more:hover{background:#fff5f5}
 .jd{font-size:13px;color:var(--ink2);white-space:pre-wrap;max-height:230px;overflow:auto;border-top:1px solid var(--line2);padding-top:12px;margin-top:4px}
 details summary{cursor:pointer;font-size:12.5px;color:var(--brand2);font-weight:500;outline:none}
 .mail{border-top:1px solid var(--line2);padding:12px 0}
@@ -417,13 +433,50 @@ function render(j,cap,dash){
   }
 
   /* ---- 5. the job ---- */
+  /* The ad as a page, not a block of text: headings, bullet lists, the "Role: Product Manager" facts as a table, and
+     each skill the match counted marked where the ad names it. Only layout is added: every word is the ad's own. */
+  function jdHtml(text,matched,missing){
+    var marks=[].concat((matched||[]).map(function(k){return[k,"ok"]}),(missing||[]).map(function(k){return[k,"w"]}))
+      .sort(function(a,b){return b[0].length-a[0].length});
+    function mark(s){
+      var out=esc(s);
+      marks.forEach(function(m){
+        var re=new RegExp("(^|[^a-z0-9>])("+m[0].replace(/[.*+?^${}()|[\]\\]/g,"\\$&")+")(?![a-z0-9])","ig");
+        out=out.replace(re,function(_,p,w){return p+'<mark class="'+m[1]+'">'+w+'</mark>'});
+      });
+      return out;
+    }
+    var lines=String(text).replace(/\r/g,"").split("\n").map(function(l){return l.replace(/\s+/g," ").trim()});
+    var html="",list=[],facts=[];
+    function flush(){
+      if(list.length>1)html+='<ul>'+list.map(function(x){return'<li>'+mark(x)+'</li>'}).join("")+'</ul>';
+      else if(list.length)html+='<p>'+mark(list[0])+'</p>';
+      list=[];
+    }
+    function flushFacts(){if(facts.length){html+='<dl class="jdx-f">'+facts.map(function(f){return'<dt>'+esc(f[0])+'</dt><dd>'+mark(f[1])+'</dd>'}).join("")+'</dl>';facts=[]}}
+    for(var i=0;i<lines.length;i++){
+      var l=lines[i];
+      if(!l){flush();continue}
+      var bul=l.match(/^[\u2022\u25cf\u25aa\-*\u2013]\s*(.+)$/);
+      var kvm=l.match(/^([A-Z][A-Za-z /&]{1,28}):\s*(.{1,120})$/);
+      var nextIsText=lines.slice(i+1).some(function(x){return !!x});
+      var head=l.length<=60&&!/[.;,:]$/.test(l)&&l.split(" ").length<=7&&/^[A-Z0-9]/.test(l)&&nextIsText&&!kvm&&!bul;
+      if(kvm&&!/[.]\s/.test(kvm[2])){flush();facts.push([kvm[1],kvm[2]]);continue}
+      flushFacts();
+      if(head){flush();html+='<h4>'+esc(l)+'</h4>';continue}
+      list.push(bul?bul[1]:l);
+      if(!bul&&l.length>260){flush()}
+    }
+    flush();flushFacts();
+    return html;
+  }
   var aiv=function(v,f){return v?esc(v)+yxAI(j,f):"";};
   var jb='<div class="ap-kvs">'+kv("Role",aiv(role,"jobTitle"))+kv("Company",aiv(company,"company"))+kv("Where",aiv(place,"location"))+kv("Work mode",aiv(mode,"workMode"))+kv("Type",aiv(etype,"employmentType"))+kv("Pay",aiv(pay,"salary"))+kv("Experience",aiv(exp,"experienceAsked"))+
     kv("Posting",cap.links&&cap.links.posting?'<a href="'+esc(safeUrl(cap.links.posting))+'" target="_blank" rel="noopener">'+esc(hostOf(cap.links.posting)||"Open")+' &rarr;</a>':"")+
     kv("Applied at",cap.links&&cap.links.appliedAt?'<a href="'+esc(safeUrl(cap.links.appliedAt))+'" target="_blank" rel="noopener">'+esc(hostOf(cap.links.appliedAt)||"Open")+' &rarr;</a>':"")+'</div>';
   if(Object.keys(j.aiFilled||{}).length)jb+='<p class="ap-small"><span class="yx-ai">AI</span> marks a detail the capture missed that AI read from the saved job page or, when none was saved, from the job posting link. Point at it to see the exact words it came from. The receipt keeps only what was captured when it was sent.</p>';
-  var jd=rec(meta.jobDescription)||rec((cap.capture||{}).job&&(cap.capture||{}).job.pageText)||"";
-  if(jd)jb+='<details class="ap-more"><summary>Read the job description as it was captured</summary><div class="jd">'+esc(String(jd).slice(0,6000))+'</div></details>';
+  var jd=rec(cap.jdText)||rec(meta.jobDescription)||"";
+  if(jd)jb+='<div class="jdx" id="jdx"><div class="jdx-h"><b>The job description</b>'+((fit.matched||[]).length||(fit.missing||[]).length?'<span class="jdx-key"><i class="ok"></i>in your resume <i class="w"></i>not in it</span>':'')+'</div><div class="jdx-b">'+jdHtml(jd,fit.matched||[],fit.missing||[])+'</div><button type="button" class="jdx-more" id="jdmore">Read the full description</button></div>';
   main+=card("job",IC.brief,"The job",jb,"");
 
   /* ---- 6. the receipt ---- */
@@ -468,6 +521,9 @@ function render(j,cap,dash){
   (function(){var links=[].slice.call(document.querySelectorAll(".yx-sec a"));if(!links.length||!("IntersectionObserver" in window))return;
     var io=new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting){links.forEach(function(a){a.classList.toggle("on",a.dataset.sec===e.target.id)});}})},{rootMargin:"-70px 0px -70% 0px"});
     secs.forEach(function(k){var el=document.getElementById(k);if(el)io.observe(el)});})();
+  (function(){var x=document.getElementById("jdx"),b=document.getElementById("jdmore");if(!x||!b)return;
+    var body=x.querySelector(".jdx-b");if(body&&body.scrollHeight<=body.clientHeight+8){b.remove();x.classList.add("open");return}
+    b.onclick=function(){var o=x.classList.toggle("open");b.textContent=o?"Show less":"Read the full description";if(!o)x.scrollIntoView({block:"nearest"})};})();
   (function(){var lbx=document.getElementById("lb"),sb=document.getElementById("shotbtn");if(!lbx||!sb)return;
     var close=function(){lbx.hidden=true;};sb.onclick=function(){lbx.hidden=false;};lbx.onclick=close;
     document.addEventListener("keydown",function(ev){if(ev.key==="Escape")close();});})();

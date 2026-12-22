@@ -2029,6 +2029,18 @@ def save_capture(p):
     # the job's own address is worth keeping even when its text was not read: it is the posting link on the record
     if isinstance(j, dict) and (j.get("pageText") or j.get("url")):
         rec["job"] = {"url": clean_url(j.get("url", "")), "title": str(j.get("title", ""))[:200], "pageText": str(j.get("pageText", ""))[:6000]}
+        if str(j.get("jdText") or "").strip():
+            rec["job"]["jdText"] = str(j.get("jdText"))[:12000]
+        # the company read from the job page's title needs the job page: reading it before this point found nothing,
+        # and the startup backfill filled it later with the older splitter's wrong half of the title
+        if not str((rec.get("meta") or {}).get("company") or "").strip():
+            try:
+                derive_meta(rec)
+                _co = str((rec.get("meta") or {}).get("company") or "").strip()
+                if _co and board_own_name(_co, rec.get("url") or ""):
+                    rec["meta"]["company"] = ""
+            except Exception:
+                pass
     # the resume used for this application: name + fingerprint always; the file copy only when the
     # client's profile has resumeConsent on (checked again here, not just in the extension)
     res = p.get("resume")
@@ -2100,7 +2112,7 @@ def save_capture(p):
     # How the resume lines up with this job: the receipt's own rules, run for every record that has both.
     # The resume text comes from the uploaded file, else the copy stored for this client, else the
     # profile's pasted resume. Nothing is stored from the upload beyond what consent already allows.
-    jd_for_match = str(((rec.get("sf") or {}).get("jobDescription")) or (rec.get("job") or {}).get("pageText") or rec.get("pageText") or "")[:8000]
+    jd_for_match = str(((rec.get("sf") or {}).get("jobDescription")) or jd_for(rec) or "")[:12000]
     resume_text, resume_src = "", ""
     if isinstance(res, dict) and res.get("name"):
         pth = (rec.get("resume") or {}).get("path")
@@ -2375,11 +2387,52 @@ QUESTION: %s""" % (json.dumps(f, indent=1)[:9000], question[:500])
 
 def find_jd(cap, caps):
     if cap.get("job"):
-        return {"pageText": cap["job"]["pageText"], "title": cap["job"]["title"], "url": cap["job"]["url"]}
+        # the ad's own words, not the whole saved page (the site's menu and other jobs' cards are not this job)
+        return {"pageText": jd_for(cap) or cap["job"].get("pageText") or "", "title": cap["job"].get("title"), "url": cap["job"].get("url")}
     if cap.get("kind") == "job":
         return cap
     prior = [c for c in caps if c["clientId"] == cap["clientId"] and c["kind"] == "job" and c["time"] <= cap["time"]]
     return prior[-1] if prior else None
+
+
+_JD_START = re.compile(r"^\s*(job highlights|job description|about the job|about the role|job summary|role overview|"
+                       r"the role|position summary|description)\s*$", re.I | re.M)
+_JD_END = re.compile(r"^\s*(similar jobs|jobs you might be interested in|you might like|recommended jobs|people also (viewed|applied)|"
+                     r"job seekers also viewed|more jobs (like this|from)|other jobs you may like|explore more jobs|"
+                     r"beware of imposters|report this job|services you might be interested in|share this job|"
+                     r"about company|about the company|reviews|salaries|interviews|benefits reported by employees|"
+                     r"company info|set alert for similar jobs|see more jobs)\b.*$", re.I | re.M)
+
+
+def jd_only(text):
+    """The job ad out of a whole saved page: from the ad's own heading (Job highlights / Job description / About the
+    job) to the first block that belongs to the site (similar jobs, other jobs' cards, company reviews). A page with
+    no such heading keeps its text, cut at the same end markers. Nothing is rewritten; text is only left out."""
+    t = str(text or "")
+    if not t.strip():
+        return ""
+    m = _JD_START.search(t)
+    body = t[m.start():] if m else t
+    e = _JD_END.search(body, 40)
+    if e:
+        body = body[:e.start()]
+    body = re.sub(r"^\s*(read more|show more|show less|see more)\s*$", "", body, flags=re.I | re.M)
+    # the board's own widgets inside the ad block (Naukri: "Job match score", "Early Applicant", "Keyskills" ...)
+    body = re.sub(r"^\s*(job match score|early applicant|keyskills|location|work experience|send me jobs like this|save|apply|"
+                  r"posted:.*|openings:.*|applicants:.*|\d+(\.\d+)?\s*reviews?)\s*$", "", body, flags=re.I | re.M)
+    return re.sub(r"\n{3,}", "\n\n", body).strip()
+
+
+def jd_for(cap):
+    """The best words of the job ad a capture holds: the ad block the extension read, else the saved page trimmed
+    to the ad. The confirmation page's text is not a job ad and is not used."""
+    job = cap.get("job") or {}
+    own = str((cap.get("meta") or {}).get("jobDescription") or "").strip()
+    if own:
+        return own
+    if str(job.get("jdText") or "").strip():
+        return jd_only(job["jdText"]) or str(job["jdText"]).strip()
+    return jd_only(job.get("pageText") or "")
 
 
 def jd_match(jd_text, resume_text, skills=None):
@@ -2398,7 +2451,7 @@ def jd_match(jd_text, resume_text, skills=None):
 
 
 def template_receipt(cap, jd, prof):
-    mm = jd_match((jd or {}).get("pageText", ""), prof.get("resume", ""), prof.get("skills", []))
+    mm = jd_match(jd_only((jd or {}).get("pageText", "")), prof.get("resume", ""), prof.get("skills", []))
     terms, hit, miss, pct = mm["terms"], mm["matched"], mm["missing"], mm["pct"]
     name = (prof.get("name") or "there").split(" ")[0]
     if jd is None:
@@ -3090,8 +3143,34 @@ def repair_reads(now=None):
             if what:
                 c.setdefault("repairs", []).append({"at": now or time.strftime("%Y-%m-%dT%H:%M:%S%z"), "what": what})
                 fixed.append((c.get("id"), what))
-        if fixed:
+        # a skill match measured against the whole saved page (menu, other jobs' cards) is measured again against the
+        # ad alone, and the receipt built from it is made again with the same receipt number
+        remake, touched = [], bool(fixed)
+        for c in caps:
+            m = c.get("match")
+            if not isinstance(m, dict) or not (c.get("job") or {}).get("pageText") or c.get("jdOnlyAt"):
+                continue
+            jd = jd_for(c)
+            if not jd:
+                continue
+            terms = set(jd_match(jd, "x")["terms"])
+            stray = [k for k in (list(m.get("matched") or []) + list(m.get("missing") or [])) if k not in terms]
+            c["jdOnlyAt"] = now or time.strftime("%Y-%m-%dT%H:%M:%S%z")
+            touched = True
+            if stray:
+                prof = profiles().get(c.get("clientId")) or {}
+                rt = str(prof.get("resume") or "")
+                if rt:
+                    nm = jd_match(jd, rt)
+                    for k in ("terms", "matched", "missing", "pct"):
+                        m[k] = nm[k]
+                c.setdefault("repairs", []).append({"at": c["jdOnlyAt"], "what": ["skills read from the job ad only: dropped " + ", ".join(stray)]})
+                fixed.append((c.get("id"), ["skills: dropped " + ", ".join(stray)]))
+                remake.append(c.get("id"))
+        if touched:
             jwrite("captures.json", caps)
+    for cap_id in remake:
+        threading.Thread(target=make_receipt, args=(cap_id,), daemon=True).start()
     for cid, what in fixed:
         print("repaired %s: %s" % (cid, ", ".join(what)), flush=True)
     return fixed

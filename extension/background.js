@@ -805,7 +805,7 @@ async function capture(tab, trigger, page, opts) {
     clientId: cid, kind: "confirmation", trigger, url: page.url, title: page.title || tab.title, time: page.time || new Date().toISOString(),
     attribution: (eff && eff.overrodePick) ? { by: "form details", overrodePick: eff.overrodePick, why: eff.why || "" } : undefined,
     fields, resumeFile, resume, resumeBuiltOnSite: !!(page.resumeBuiltOnSite || snapE.builtOnSite),
-    siteResume: snapE.siteResume || null, resumeUploadMissed: (resume && resume.sha256) ? null : (snapE.uploadMissed || null), pageText: String(page.pageText || "").slice(0, 6000), job: job ? { url: job.url, title: job.title, pageText: job.pageText } : null, screenshot: shot,
+    siteResume: snapE.siteResume || null, resumeUploadMissed: (resume && resume.sha256) ? null : (snapE.uploadMissed || null), pageText: String(page.pageText || "").slice(0, 6000), job: job ? { url: job.url, title: job.title, pageText: job.pageText, jdText: job.jdText || "" } : null, screenshot: shot,
     fullScreenshot: fullShot && fullShot !== shot ? fullShot : "", meta: metaEv,
     shotStrategy,
     evidence: opts.unconfirmed
@@ -1640,7 +1640,7 @@ chrome.runtime.onMessage.addListener((m, sender, reply) => {
         await S.remove("sig:" + tab.id);
         await elog("info", "new job in this tab", prevKey + " -> " + key);
       }
-      await S.set({ ["job:" + tab.id]: { url: m.url, title: m.title, pageText: m.pageText, meta: m.meta || {} } });
+      await S.set({ ["job:" + tab.id]: { url: m.url, title: m.title, pageText: m.pageText, jdText: String(m.jdText || "").slice(0, 12000), meta: m.meta || {} } });
       /* the catalogue hears about a job page the moment it is opened, application or not: once per
          canonical address per tab per half hour, and silently - a job page should look like a job page,
          not like a form submitting. The address is what dedupes it, so a re-render or a scroll costs
@@ -1662,7 +1662,7 @@ chrome.runtime.onMessage.addListener((m, sender, reply) => {
             .catch((e) => { elog("warn", "the catalogue did not answer for this page", String((e && e.message) || e)); });
         }
       } catch (e) { /* quiet: the catalogue is a convenience, never a reason to disturb the page */ }
-      await L.set({ lastJob: { url: m.url, title: m.title, pageText: m.pageText, meta: m.meta || {}, at: Date.now() } });
+      await L.set({ lastJob: { url: m.url, title: m.title, pageText: m.pageText, jdText: String(m.jdText || "").slice(0, 12000), meta: m.meta || {}, at: Date.now() } });
     } else if (m.type === "resumeSeen" || m.type === "resumeData") {
       const fkey = snapKey(tab.id, sender.frameId || 0);
       const prevr = await sget(fkey, { fields: [], files: [] });

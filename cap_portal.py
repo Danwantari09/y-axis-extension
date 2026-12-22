@@ -195,9 +195,9 @@ def _capture_payload(srv, cap, prof, rc, receipt_from=""):
         used = str((prof or {}).get("resume") or "")
     # the job's own words, wherever the capture kept them: the ad the person read is the job snapshot, and the page
     # the confirmation landed on is often just the confirmation
-    jd = " ".join([str((cap.get("meta") or {}).get("jobDescription") or ""),
-                   str((cap.get("job") or {}).get("pageText") or ""),
-                   str(cap.get("pageText") or "")])[:8000]
+    # the job ad's own words only: the whole saved page carries the site's menu, other jobs' cards and the
+    # "jobs you might like" panel, and their skills were being reported as this job's
+    jd = srv.jd_for(cap)[:12000]
     mm = srv.jd_match(jd, used, (prof or {}).get("skills") or []) if used else {"pct": None, "missing": [], "matched": []}
     return {
         "capture": dict({k: cap.get(k) for k in ("id", "clientId", "kind", "url", "title", "time", "evidence", "trigger",
@@ -229,6 +229,8 @@ def _capture_payload(srv, cap, prof, rc, receipt_from=""):
         "baseResumeOnFile": bool((prof or {}).get("resume")),
         "clientName": (prof or {}).get("name") or cap.get("clientId") or "",
         "filedBy": _filer_name(srv, cap.get("by")),
+        # the job ad on its own, as the page shows it; the skill match is measured against exactly this text
+        "jdText": jd,
         "fit": {"pct": mm.get("pct"), "matched": mm.get("matched") or [], "missing": (mm.get("missing") or [])[:3],
                 "resumeHash": (r.get("sha256") or "")[:16], "basis": mm.get("basis")},
         "whatChanged": jobs_fit.what_changed(used, str((prof or {}).get("resume") or ""), mm.get("pct"), mm.get("missing") or []),
@@ -674,7 +676,7 @@ def _what_changed_for(srv, cap, prof):
     if not used:
         used = str(prof.get("resume") or "")
     base = str(prof.get("resume") or "")
-    jd = " ".join([str((cap.get("meta") or {}).get("jobDescription") or ""), str(cap.get("pageText") or "")])[:8000]
+    jd = srv.jd_for(cap)[:12000]
     mm = srv.jd_match(jd, used, prof.get("skills") or []) if used else {"pct": None, "missing": []}
     return jobs_fit.what_changed(used, base, mm.get("pct"), mm.get("missing") or [])
 

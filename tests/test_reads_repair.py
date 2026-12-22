@@ -95,6 +95,31 @@ class ReadsRepair(unittest.TestCase):
         self.assertEqual(S._title_parts("Product Manager - Bengaluru - Redbus - 2 to 4 years of experience"), ("Product Manager", "Redbus"))
         self.assertEqual(S._title_parts("Product Owner - DigitalONE - SOM | Vodafone"), ("Product Owner - DigitalONE - SOM", "Vodafone"))
 
+    PAGE = ("Jobs\nCompanies\nServices\nSearch jobs here\nProduct Manager - Wallet\nMobikwik\n3 - 5 years\nGurugram\nApply\n"
+            "Job highlights\n3-6 years product management with 2+ years in fintech/payments; strong analytical skills with SQL\n"
+            "Job match score\nJob description\n\nWe are looking for a Product Manager to own MobiKwik Wallet. You will write PRDs.\n"
+            "Define success metrics. Comfortable using SQL and dashboards. Good understanding of APIs, webhooks.\n"
+            "read more\nKey Skills\nproduct manager\nwallet\n"
+            "Similar jobs\nSenior Backend Engineer - Java, AWS, Docker, Kubernetes\nData Engineer - Python, Spark\n")
+
+    def test_the_ad_alone_names_its_skills(self):
+        ad = S.jd_only(self.PAGE)
+        self.assertTrue(ad.startswith("Job highlights"))
+        self.assertIn("Key Skills", ad)
+        self.assertNotIn("Java", ad)
+        self.assertNotIn("Search jobs here", ad)
+        self.assertNotIn("read more", ad)
+        terms = S.jd_match(ad, "x")["terms"]
+        self.assertIn("sql", terms)
+        for k in ("java", "aws", "docker", "python"):
+            self.assertNotIn(k, terms)
+        self.assertIn("java", S.jd_match(self.PAGE, "x")["terms"])      # the old way, for contrast
+
+    def test_the_ad_block_the_extension_read_wins(self):
+        cap = {"job": {"pageText": self.PAGE, "jdText": "About the job\n" + "Own the wallet roadmap with SQL. " * 10}}
+        self.assertTrue(S.jd_for(cap).startswith("About the job"))
+        self.assertEqual(S.jd_for({"job": {"pageText": self.PAGE}}), S.jd_only(self.PAGE))
+
 
 if __name__ == "__main__":
     unittest.main()
