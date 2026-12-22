@@ -263,16 +263,16 @@ function render(j,cap,dash){
   /* ---- header: who, what, where, and the state it is in ---- */
   var logo=company?'<span class="ap-logo">'+esc(yxInitials(company))+'</span>':'<span class="ap-logo gen">'+IC.brief+'</span>';
   var pills=[];
-  if(place)pills.push('<span class="ap-pill">'+esc(place)+'</span>');
-  if(mode)pills.push('<span class="ap-pill">'+esc(mode)+'</span>');
-  if(etype)pills.push('<span class="ap-pill">'+esc(etype)+'</span>');
-  if(pay)pills.push('<span class="ap-pill strong">'+esc(pay)+'</span>');
-  if(exp)pills.push('<span class="ap-pill">'+esc(exp)+' experience</span>');
+  if(place)pills.push('<span class="ap-pill">'+esc(place)+yxAI(j,"location")+'</span>');
+  if(mode)pills.push('<span class="ap-pill">'+esc(mode)+yxAI(j,"workMode")+'</span>');
+  if(etype)pills.push('<span class="ap-pill">'+esc(etype)+yxAI(j,"employmentType")+'</span>');
+  if(pay)pills.push('<span class="ap-pill strong">'+esc(pay)+yxAI(j,"salary")+'</span>');
+  if(exp)pills.push('<span class="ap-pill">'+esc(exp)+' experience'+yxAI(j,"experienceAsked")+'</span>');
   if(visa)pills.push('<span class="ap-pill">Visa sponsorship: '+esc(visa)+'</span>');
   pills.push('<span class="ap-pill st '+esc(stc)+'">'+esc(st)+'</span>');
   var h='<header class="ap-head">'+logo+'<div class="ap-ht"><div class="ap-eb">Application'+(rno?' · <span class="mono">'+esc(rno)+'</span>':'')+(j.real?'':' · <span class="scope sample">SAMPLE</span>')+'</div>'+
-    '<h1>'+esc(role||company||"Application")+'</h1>'+
-    ((role&&company)||site?'<p class="ap-co">'+(role&&company?'<b>'+esc(company)+'</b>':'')+(role&&company&&site?' · ':'')+(site?esc(site):'')+'</p>':'')+
+    '<h1>'+esc(role||company||"Application")+(role?yxAI(j,"jobTitle"):yxAI(j,"company"))+'</h1>'+
+    ((role&&company)||site?'<p class="ap-co">'+(role&&company?'<b>'+esc(company)+'</b>'+yxAI(j,"company"):'')+(role&&company&&site?' · ':'')+(site?esc(site):'')+'</p>':'')+
     '<div class="ap-pills">'+pills.join("")+'</div>'+
     '<div class="ap-acts">'+(cap.links&&cap.links.posting?'<a class="btn" href="'+esc(safeUrl(cap.links.posting))+'" target="_blank" rel="noopener">'+IC.ext+'View the job posting</a>':'')+
     '<button class="btn ghost" id="dlpdf4">'+IC.dl+'Download receipt</button></div></div></header>';
@@ -365,9 +365,11 @@ function render(j,cap,dash){
   }
 
   /* ---- 5. the job ---- */
-  var jb='<div class="ap-kvs">'+kv("Role",esc(role))+kv("Company",esc(company))+kv("Where",esc(place))+kv("Work mode",esc(mode))+kv("Pay",esc(pay))+kv("Experience",esc(exp))+
+  var aiv=function(v,f){return v?esc(v)+yxAI(j,f):"";};
+  var jb='<div class="ap-kvs">'+kv("Role",aiv(role,"jobTitle"))+kv("Company",aiv(company,"company"))+kv("Where",aiv(place,"location"))+kv("Work mode",aiv(mode,"workMode"))+kv("Type",aiv(etype,"employmentType"))+kv("Pay",aiv(pay,"salary"))+kv("Experience",aiv(exp,"experienceAsked"))+
     kv("Posting",cap.links&&cap.links.posting?'<a href="'+esc(safeUrl(cap.links.posting))+'" target="_blank" rel="noopener">'+esc(hostOf(cap.links.posting)||"Open")+' &rarr;</a>':"")+
     kv("Applied at",cap.links&&cap.links.appliedAt?'<a href="'+esc(safeUrl(cap.links.appliedAt))+'" target="_blank" rel="noopener">'+esc(hostOf(cap.links.appliedAt)||"Open")+' &rarr;</a>':"")+'</div>';
+  if(Object.keys(j.aiFilled||{}).length)jb+='<p class="ap-small"><span class="yx-ai">AI</span> marks a detail the capture missed that AI read from the saved job page. Point at it to see the exact words it came from. The receipt keeps only what was captured when it was sent.</p>';
   var jd=rec(meta.jobDescription)||rec((cap.capture||{}).job&&(cap.capture||{}).job.pageText)||"";
   if(jd)jb+='<details class="ap-more"><summary>Read the job description as it was captured</summary><div class="jd">'+esc(String(jd).slice(0,6000))+'</div></details>';
   main+=card("job",IC.brief,"The job",jb,"");

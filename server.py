@@ -17,7 +17,7 @@ import urllib.request
 import urllib.error
 import cap_portal
 import cv_portal
-import telegram_notify, gmail_sync
+import telegram_notify, gmail_sync, ai_fill
 import jobs as jobcat
 import resume_memory
 from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
@@ -3757,6 +3757,8 @@ class Handler(SimpleHTTPRequestHandler):
                 if rec["kind"] == "confirmation" and p.get("clientId") and not rec.get("duplicateOf"):
                     threading.Thread(target=make_receipt, args=(rec["id"],), daemon=True).start()
                     threading.Thread(target=telegram_notify.notify_capture, args=(sys.modules[__name__], rec["id"]), daemon=True).start()
+                    # details the page did not give up to the extension: the model reads the stored page text
+                    ai_fill.start(sys.modules[__name__], rec["id"])
                 threading.Thread(target=sync_blobs, daemon=True).start()
                 self._json({"ok": True, "id": rec["id"], "fields": len(rec["fields"]), "url": rec["url"], "trigger": rec["trigger"], "duplicateOf": rec.get("duplicateOf", "")})
             elif self.path == "/api/profile":
@@ -3905,6 +3907,7 @@ if __name__ == "__main__":
     except Exception as ex:
         print("  backfill skipped:", ex)
     threading.Thread(target=blob_loop, daemon=True).start()
+    threading.Thread(target=ai_fill.sweep, args=(sys.modules[__name__],), daemon=True).start()
     gmail_sync.start_scheduler(sys.modules[__name__])
     if telegram_notify.enabled(sys.modules[__name__]):
         telegram_notify.start_scheduler(sys.modules[__name__])

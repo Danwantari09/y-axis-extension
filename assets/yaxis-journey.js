@@ -87,4 +87,9 @@
     return ((w[0]||"?").charAt(0)+(w[1]?w[1].charAt(0):(w[0]||"").charAt(1))).toUpperCase();
   };
   window.yxProofState=proofState;
+  /* a detail the capture missed and the AI read from the saved job page: marked, with the words it came from */
+  window.yxAI=function(j,field){
+    var q=(j&&j.aiFilled||{})[field];if(q==null)return "";
+    return ' <span class="yx-ai" tabindex="0" title="'+esc('Read by AI from the saved job page: “'+q+'”')+'" aria-label="Read by AI from the saved job page">AI</span>';
+  };
 })();

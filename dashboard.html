@@ -584,16 +584,16 @@ function clientCard(j){
   var rawPlace=(j.location||sf.city||"").split(",").slice(0,2).join(", ");
   var place=placeLooksWrong(rawPlace,role,co)?"":rawPlace;
   var facts="";
-  if(place)facts+='<i>'+esc(place)+'</i>';
-  if(sf.workType)facts+='<i>'+esc(sf.workType)+'</i>';
-  if(sf.salary)facts+='<i>'+esc(sf.salary)+'</i>';
+  if(place)facts+='<i>'+esc(place)+yxAI(j,"location")+'</i>';
+  if(sf.workType)facts+='<i>'+esc(sf.workType)+yxAI(j,"workMode")+'</i>';
+  if(sf.salary)facts+='<i>'+esc(sf.salary)+yxAI(j,"salary")+'</i>';
   var p=e.matchPct;
   /* a 0 is not "you fit nothing", it is "the posting named no skill the checker recognises". A bare
      circle reads as a verdict, so an unscored match is said in words on the card as it is on the record. */
   var ring=p==null?"":(p===0?'<div class="cring ns" title="the posting named no skill the checker recognises, so there was nothing to compare">not scored</div>':'<div class="cring '+(p>=70?"hi":p>=40?"mid":"")+'">'+p+'%</div>');
   return '<a class="ccard" data-proof="'+(j.proof&&j.proof.screenshot?"ok":"none")+'" data-id="'+esc(j.id)+'" data-stage="'+esc(String(j.stage||"Applied"))+'" data-date="'+esc(j.date||"")+'" data-q="'+esc((role+" "+co+" "+place+" "+(j.receiptNo||"")).toLowerCase())+'" href="/application.html?id='+encodeURIComponent(j.id)+'">'+
-    '<div class="ch">'+(co?'<span class="yx-logo" aria-hidden="true">'+esc(yxInitials(co))+'</span>':'<span class="yx-logo gen" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg></span>')+'<div class="cr"><b>'+esc(role||co||"Application")+'</b>'+
-    (role&&co?'<span>'+esc(co)+'</span>':'')+'</div>'+
+    '<div class="ch">'+(co?'<span class="yx-logo" aria-hidden="true">'+esc(yxInitials(co))+'</span>':'<span class="yx-logo gen" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg></span>')+'<div class="cr"><b>'+esc(role||co||"Application")+(role?yxAI(j,"jobTitle"):yxAI(j,"company"))+'</b>'+
+    (role&&co?'<span>'+esc(co)+yxAI(j,"company")+'</span>':'')+'</div>'+
     '<span class="yx-thumb '+(yxProofState(j)==="ok"?"":"no")+'" title="'+(yxProofState(j)==="ok"?"The employer's confirmation page is saved":"No confirmation page saved yet")+'"><i>'+(yxProofState(j)==="ok"?"&#10003;":"!")+'</i><u></u><u style="width:18px"></u></span></div>'+
     yxBadges(j)+
     (facts?'<div class="cf">'+facts+'</div>':'')+

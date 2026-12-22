@@ -1467,6 +1467,8 @@ def _job(srv, c, rc, outs):
         "applicantSource": ("the application form" if (person.get("name") or person.get("email") or person.get("phone")) else "not on the form"),
         "resume": resume_view,
         "companySource": m.get("companySource") or "",
+        # details the model read from the stored page text, each with the words it was read from (ai_fill.py)
+        "aiFilled": {f: str((x or {}).get("quote") or "")[:240] for f, x in (m.get("aiFilled") or {}).items()},
         "fieldSources": c.get("fieldSources") or {},
         "fieldConflicts": c.get("fieldConflicts") or [],
         # a record holds a receipt when it carries a receipt number: the stored proof file is a separate thing,

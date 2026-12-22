@@ -311,3 +311,8 @@ section.ap-card .ap-h h2{font-family:var(--disp);font-size:21px;font-weight:700;
   .ap-tile:last-child:nth-child(odd){grid-column:1/-1}
   .ap-acts #dlpdf4{display:none}
 }
+
+/* a detail read by AI from the saved job page */
+.yx-ai{display:inline-grid;place-items:center;vertical-align:middle;margin-left:5px;padding:1px 6px;border-radius:999px;
+  background:linear-gradient(100deg,#6d4bd8,#a35bd6);color:#fff;font:800 9.5px/1.4 var(--sans);letter-spacing:.06em;cursor:help;font-style:normal}
+h1 .yx-ai{font-size:11px;padding:2px 8px;transform:translateY(-4px)}
