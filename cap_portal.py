@@ -173,6 +173,19 @@ def _resume_relation(sent, base):
     return "different"
 
 
+def _resume_not_compared(cap, prof):
+    """True when a resume went for this job and was never measured: missed, unreadable, or a file that reached us
+    by name only and is not the base one. Its match must then not be shown as the sent resume's - the stored
+    match fell back to the base resume."""
+    r = cap.get("resume") or {}
+    if (cap.get("resumeGap") or {}).get("missed") or cap.get("resumeUnreadable"):
+        return True
+    return bool(r.get("name") and not r.get("fromSite") and not r.get("path") and not cap.get("resumeText")
+                and not (cap.get("match") or {}).get("base")
+                and str(r.get("sha256") or "")[:12] != str(((prof or {}).get("baseResume") or {}).get("sha256") or "")[:12]
+                and "base resume" not in str(cap.get("resumeSource") or ""))
+
+
 def _capture_payload(srv, cap, prof, rc, receipt_from=""):
     """Everything the capture page shows, in one place, so the page and the PDF it exports can never drift:
     the page renders this JSON, and the PDF is printed from an HTML document built from the same JSON."""
@@ -191,6 +204,8 @@ def _capture_payload(srv, cap, prof, rc, receipt_from=""):
             used = srv.extract_resume_text(os.path.join(srv.ROOT, r["path"])) or ""
         except Exception:
             used = ""
+    if not used and cap.get("resumeText"):
+        used = str(cap.get("resumeText"))
     if not used:
         used = str((prof or {}).get("resume") or "")
     # the job's own words, wherever the capture kept them: the ad the person read is the job snapshot, and the page
@@ -226,6 +241,9 @@ def _capture_payload(srv, cap, prof, rc, receipt_from=""):
         "resume": r,
         "resumeSource": cap.get("resumeSource") or "",
         "resumeGap": cap.get("resumeGap") or None,
+        "resumeUnreadable": cap.get("resumeUnreadable") or None,
+        # a file that went for this job and was never measured: the staff task to attach it
+        "resumeNotCompared": _resume_not_compared(cap, prof),
         "baseResumeOnFile": bool((prof or {}).get("resume")),
         "clientName": (prof or {}).get("name") or cap.get("clientId") or "",
         "filedBy": _filer_name(srv, cap.get("by")),
@@ -1407,6 +1425,12 @@ def _job(srv, c, rc, outs):
         pass
     r = c.get("resume") or {}
     t = c.get("tailoring")
+    _profs = getattr(_job, "_pc", None)
+    if not _profs or time.time() - _profs[0] > 5:
+        _profs = (time.time(), srv.profiles() or {})
+        _job._pc = _profs
+    # a resume that went and was never measured: its card shows no score rather than the base resume's
+    _nc = _resume_not_compared(c, _profs[1].get(c.get("clientId")) or {})
     effort = {
         "howApplied": ("automatically detected on the confirmation page" if c.get("trigger") == "auto" else "captured by hand by the consultant"),
         "site": host,
@@ -1426,11 +1450,11 @@ def _job(srv, c, rc, outs):
         "skills": (lambda m: {"total": len(m.get("terms") or []), "sent": len(m.get("matched") or []), "pct": m.get("pct"),
                               "base": (len((m.get("base") or {}).get("matched") or []) if m.get("base") else None),
                               "basePct": ((m.get("base") or {}).get("pct") if m.get("base") else None)}
-                   if (m.get("terms") or []) else None)(c.get("match") or {}),
+                   if (m.get("terms") or []) and not _nc else None)(c.get("match") or {}),
         # which resume went, for the card's step and the filter: "tailored" only when a file other than the base one
         # was measured (match.base) or the resume builder made one; "base" when the base resume or the same file went
         # a resume picked from those saved on the site, under another name, is "other": not known to be the base
-        "resumeKind": ("tailored" if (c.get("match") or {}).get("base") or c.get("tailored")
+        "resumeKind": ("pending" if _nc else "tailored" if (c.get("match") or {}).get("base") or c.get("tailored")
                        else "other" if (c.get("resume") or {}).get("fromSite") and not (c.get("resume") or {}).get("matchesBase")
                        else "base" if ((c.get("resume") or {}).get("name") or c.get("resumeSource")) else ""),
         # answers written for this job (a cover letter, "why this company"): the label and how long, not the text
@@ -1447,7 +1471,7 @@ def _job(srv, c, rc, outs):
                       if t and not t.get("unavailable") else None),
         "keywordsMatched": (rc or {}).get("matched") or [],
         "keywordsMissing": (rc or {}).get("gaps") or [],
-        "matchPct": (rc or {}).get("pct") if rc else None,
+        "matchPct": None if _nc else ((rc or {}).get("pct") if rc else None),
         "matchNote": "rules-based match of the job description's skill terms against the resume (not an AI judgement)" if rc else "no receipt yet",
         # how long this application took, when the capture recorded it. Absent means not recorded, and the
         # client page then says so instead of showing a figure that was never measured.
@@ -2328,6 +2352,64 @@ def handle(h, method, srv):
         rec = resume_memory.get(srv, cid, host) if (cid and host) else {}
         h._json({"ok": True, "clientId": cid, "host": host, "remembered": (rec or None),
                  "label": resume_memory.label_for(host) if host else ""})
+        return True
+    if p == "/api/p/staff/attach-resume" and method == "POST":
+        """Staff attach the file that went for one application, when the extension could not keep or read it:
+        the file is fingerprinted, read, kept when the client allows copies and it is under 2 MB (else its text
+        only), and the ad is measured against it and against the base resume - the same comparison as at save."""
+        import hashlib, base64 as _b64
+        w = _who(h, srv)
+        if not w or str(w.get("role") or "") not in ("consultant", "staff", "admin"):
+            h._json({"error": "staff only"}, 403)
+            return True
+        b = _body(h)
+        cid = str(b.get("captureId") or "")
+        name = re.sub(r"[^\w .()\-]", "_", str(b.get("name") or "resume.pdf"))[:120] or "resume.pdf"
+        data64 = str(b.get("dataB64") or "")
+        try:
+            blob = _b64.b64decode(data64)
+        except Exception:
+            blob = b""
+        if not blob or len(blob) > 8 * 1024 * 1024:
+            h._json({"error": "send the file, up to 8 MB"}, 400)
+            return True
+        with srv.LOCK:
+            caps = srv.jread("captures.json", [])
+            cap = next((c for c in caps if c.get("id") == cid), None)
+            prof = (srv.profiles() or {}).get((cap or {}).get("clientId")) or {}
+        if not cap:
+            h._json({"error": "no such capture"}, 404)
+            return True
+        text = srv.resume_text_from_b64(data64, name)
+        if not text:
+            h._json({"ok": False, "unreadable": True, "why": srv.unreadable_why(name)}, 422)
+            return True
+        sha = hashlib.sha256(blob).hexdigest()
+        entry = {"name": name, "sha256": sha, "size": len(blob), "stored": False, "attachedBy": str(w.get("sub") or ""),
+                 "attachedAt": time.strftime("%Y-%m-%dT%H:%M:%S%z"), "note": "attached by staff after the application"}
+        consented = bool(prof.get("resumeConsent", prof.get("consent")))
+        if consented and len(blob) <= 2 * 1024 * 1024:
+            cl = cap.get("clientId") or "unassigned"
+            rdir = os.path.join(srv.ROOT, "data", "resumes", cl)
+            os.makedirs(rdir, exist_ok=True)
+            fn = "%s_att_%s" % (cid, re.sub(r"[^A-Za-z0-9_.-]+", "_", name))
+            with open(os.path.join(rdir, fn), "wb") as f:
+                f.write(blob)
+            entry.update({"stored": True, "path": "data/resumes/%s/%s" % (cl, fn)})
+            cap.pop("resumeText", None)
+        else:
+            entry["notStoredWhy"] = ("copy-keeping is off on this client's profile" if not consented else
+                                     "the file was over the 2 MB copy limit") + ", so its text was kept for the comparison and the file was not"
+            cap["resumeText"] = text[:20000]
+        cap["resume"] = entry
+        cap["resumeSource"] = "attached by staff for this application"
+        cap["resumeChanges"] = srv.resume_changes(prof.get("resume", ""), text)
+        for k in ("resumeGap", "resumeUnreadable", "resumeUnknown"):
+            cap.pop(k, None)
+        m = srv.measure_resume(cap, text, "the resume attached by staff for this application")
+        _write_capture(srv, cap)
+        h._json({"ok": True, "stored": entry["stored"], "match": {"pct": (m or {}).get("pct"),
+                 "base": ((m or {}).get("base") or {}).get("pct")} if m else None})
         return True
     if p == "/api/p/capture-resume" and method == "POST":
         """The two actions on a capture whose page gave us no resume: use the base resume on the client's

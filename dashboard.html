@@ -628,8 +628,8 @@ function jfBar(jobs){
   return '<div class="jfbar" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 12px">'+
     '<input id="jf-q" type="search" placeholder="Search role, company, place, receipt" value="'+esc(f.q)+'" style="flex:1 1 220px;min-width:180px;width:auto;margin:0">'+
     '<select id="jf-stage" style="width:auto;flex:0 1 auto;margin:0">'+opt("","All statuses",f.stage)+Object.keys(stages).map(function(s){return opt(s,s+" ("+stages[s]+")",f.stage)}).join("")+'</select>'+
-    (function(){var nt=jobs.filter(function(j){return (j.effort||{}).resumeKind==="tailored"}).length,nb=jobs.filter(function(j){return (j.effort||{}).resumeKind==="base"}).length;
-      return (nt||nb)?'<select id="jf-res" style="width:auto;flex:0 1 auto;margin:0">'+opt("","Any resume",f.res||"")+opt("tailored","Tailored for the job ("+nt+")",f.res||"")+opt("base","Base resume ("+nb+")",f.res||"")+'</select>':"";})()+
+    (function(){var nt=jobs.filter(function(j){return (j.effort||{}).resumeKind==="tailored"}).length,nb=jobs.filter(function(j){return (j.effort||{}).resumeKind==="base"}).length,np=jobs.filter(function(j){return (j.effort||{}).resumeKind==="pending"}).length;
+      return (nt||nb)?'<select id="jf-res" style="width:auto;flex:0 1 auto;margin:0">'+opt("","Any resume",f.res||"")+opt("tailored","Tailored for the job ("+nt+")",f.res||"")+opt("base","Base resume ("+nb+")",f.res||"")+(np?opt("pending","Resume not compared ("+np+")",f.res||""):"")+'</select>':"";})()+
     '<select id="jf-days" style="width:auto;flex:0 1 auto;margin:0">'+opt("","Any time",f.days)+opt("7","Last 7 days",f.days)+opt("30","Last 30 days",f.days)+opt("90","Last 90 days",f.days)+'</select>'+
     '<select id="jf-sort" style="width:auto;flex:0 1 auto;margin:0">'+opt("new","Newest first",f.sort)+opt("old","Oldest first",f.sort)+opt("co","Company A-Z",f.sort)+'</select>'+
     '<span id="jf-n" class="small muted"></span><a class="small" href="/report.html" style="margin-left:auto">Monthly report</a></div>';

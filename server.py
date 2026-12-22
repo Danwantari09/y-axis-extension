@@ -1424,6 +1424,53 @@ def clean_url(u):
         return ""
 
 
+def resume_text_from_b64(data64, name):
+    """The text of a resume sent as base64, read through a temporary file that is removed at once."""
+    import tempfile
+    tmp = ""
+    try:
+        with tempfile.NamedTemporaryFile(delete=False, suffix=os.path.splitext(str(name or ""))[1].lower() or ".pdf") as tf:
+            tf.write(base64.b64decode(data64))
+            tmp = tf.name
+        return extract_resume_text(tmp) or ""
+    except Exception:
+        return ""
+    finally:
+        if tmp:
+            try:
+                os.remove(tmp)
+            except Exception:
+                pass
+
+
+def unreadable_why(name):
+    ext = os.path.splitext(str(name or ""))[1].lower()
+    if ext == ".pdf":
+        return "the PDF holds no readable text - usually a scanned image or a picture saved as PDF"
+    if ext in (".doc", ".rtf", ".odt", ".pages"):
+        return "this file type (" + ext + ") cannot be read; a PDF or .docx can"
+    return "no text could be read from this file"
+
+
+def measure_resume(rec, resume_text, src):
+    """The ad measured against the resume that went, and against the base resume when they differ. Shared by
+    the save path's late fills and the staff attach, so a resume added afterwards is scored the same way."""
+    jd = str(((rec.get("sf") or {}).get("jobDescription")) or jd_for(rec) or "")[:12000]
+    if not (jd and resume_text):
+        return None
+    with LOCK:
+        prof = profiles().get(rec.get("clientId")) or {}
+    m = jd_match(jd, resume_text)
+    m["resumeSource"] = src
+    m["resumeFile"] = (rec.get("resume") or {}).get("name") or ""
+    base_t = str(prof.get("resume") or "")
+    if base_t and base_t.strip() != str(resume_text).strip():
+        b = jd_match(jd, base_t)
+        m["base"] = {"matched": b["matched"], "missing": b["missing"], "pct": b["pct"]}
+    rec["match"] = m
+    return m
+
+
 def extract_resume_text(path):
     """Best-effort text out of an uploaded resume. docx/txt need only the standard library;
     PDF uses poppler's pdftotext when the machine has it, else we say so honestly."""
@@ -2069,6 +2116,18 @@ def save_capture(p):
             if new_text:
                 rec["tailoring"] = analyze_tailoring(prof.get("resume", ""), new_text, jd_text, prof.get("skills", []))
                 rec["resumeChanges"] = resume_changes(prof.get("resume", ""), new_text)
+        elif consented and data64 and res.get("textOnly") and len(data64) < 8 * 1024 * 1024:
+            # 2-5 MB: read for its text only - compared with the base resume, the text and fingerprint kept, the
+            # file itself not stored (over the copy limit)
+            new_text = resume_text_from_b64(data64, rentry["name"])
+            rentry.update({"stored": False, "textOnly": True,
+                           "note": "file over the 2 MB copy limit: its text was read for the comparison, the file was not kept",
+                           "notStoredWhy": "the file was over the 2 MB copy limit, so its text was read and kept for the comparison, and the file itself was not"})
+            if new_text:
+                rec["resumeText"] = new_text[:20000]
+                rec["resumeChanges"] = resume_changes(prof.get("resume", ""), new_text)
+            else:
+                rec["resumeUnreadable"] = {"name": rentry["name"], "why": unreadable_why(rentry["name"])}
         elif consented and data64 and len(data64) < 8 * 1024 * 1024:
             rname = re.sub(r"[^A-Za-z0-9_.-]+", "_", rentry["name"]) or "resume.bin"
             rdir = os.path.join(ROOT, "data", "resumes", cid2)
@@ -2087,6 +2146,7 @@ def save_capture(p):
                 rec["tailoring"] = analyze_tailoring(prof.get("resume", ""), new_text, jd_text, prof.get("skills", []))
             else:
                 rec["tailoring"] = {"unavailable": "file stored, but its text could not be extracted on this machine (PDF needs poppler's pdftotext)"}
+                rec["resumeUnreadable"] = {"name": rentry["name"], "why": unreadable_why(rentry["name"])}
         else:
             rentry["stored"] = False
             size = rentry.get("size") or 0
@@ -2116,7 +2176,10 @@ def save_capture(p):
     resume_text, resume_src = "", ""
     if isinstance(res, dict) and res.get("name"):
         pth = (rec.get("resume") or {}).get("path")
-        if pth:
+        if rec.get("resumeText"):
+            resume_text = rec["resumeText"]
+            resume_src = "the resume uploaded with this capture (its text; the file was over the copy limit)"
+        elif pth:
             resume_text = extract_resume_text(os.path.join(ROOT, pth)) or ""
             resume_src = "the resume file filed with this record"
         elif res.get("dataB64") and rec["kind"] == "manual":

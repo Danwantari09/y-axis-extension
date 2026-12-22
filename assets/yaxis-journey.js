@@ -54,7 +54,8 @@
   function steps(j){
     var e=j.effort||{},S=[],ps=proofState(j),r=reply(j),n=answersN(j),rw=resumeWord(j);
     var k=e.skills,tl=e.resumeKind==="tailored"||rw==="Tailored for this job";
-    if(tl){
+    if(e.resumeKind==="pending")S.push(["Resume","Not compared yet","warn","file"]);
+    else if(tl){
       /* a resume changed for this job is its own step: the base resume, then what it became */
       S.push(["Base resume",k&&k.total>=3&&k.base!=null?(k.basePct!=null?k.basePct+"% \u00b7 ":"")+k.base+"/"+k.total+" skills":"On file","ok","file"]);
       S.push(["Tailored",k&&k.total>=3?(k.pct!=null?k.pct+"% \u00b7 ":"")+k.sent+"/"+k.total+" skills":"For this job","tl","spark",
@@ -94,6 +95,7 @@
     var ps=proofState(j),rw=resumeWord(j),n=answersN(j),b=[];
     b.push(ps==="ok"?'<span class="yb ok">'+ic("check")+'Confirmed</span>':ps==="wait"?'<span class="yb warn">Waiting to confirm</span>':'<span class="yb warn">Proof being checked</span>');
     if((j.effort||{}).resumeKind==="tailored")b.push('<span class="yb tl">Tailored resume</span>');
+    else if((j.effort||{}).resumeKind==="pending")b.push('<span class="yb warn">Resume not compared</span>');
     else if(rw)b.push('<span class="yb">'+esc(rw==="Sent"?((j.effort||{}).resumeKind==="base"?"Base resume sent":"Resume sent"):rw)+'</span>');
     if(n)b.push('<span class="yb">'+n+(n===1?" question":" questions")+' answered</span>');
     if(j.reapplyOf)b.push('<span class="yb warn">Re-applied</span>');

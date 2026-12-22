@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Y-Axis Application Capture",
-  "version": "0.24.52",
+  "version": "0.24.53",
   "description": "Demo build. Watches job application forms on any careers page (LinkedIn and the common ATS sites included), and when one is submitted saves a screenshot, page address, title and the visible answers to a local file. Never reads passwords or cookies.",
   "permissions": [
     "activeTab",

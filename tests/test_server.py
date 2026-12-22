@@ -6,7 +6,7 @@ The server tests start server.py in hosted mode (HOSTED=1, no DATABASE_URL, so d
 local port, from a throwaway copy of the repository, so nothing is written into this checkout. Every login,
 password and key is generated here at random; nothing real is used.
 """
-import hashlib
+import base64, hashlib
 import json
 import os
 import secrets
@@ -553,6 +553,64 @@ class HostedServerTests(unittest.TestCase):
         st, j, _ = self.s.req("POST", "/api/p/staff/accounts", {"name": "Staff Clash", "username": cun, "password": secrets.token_urlsafe(16)},
                               token=self.admin)
         self.assertEqual(st, 409, j)
+
+
+    # ---- a resume that went for the job but was not kept: compared from its text, flagged, or attached by staff ----
+    def _resume_client(self):
+        pid, _, _ = self._client("Resume Compare Person")
+        path = os.path.join(self.s.app, "data", "profiles.json")
+        pr = self._profiles()
+        pr[pid].update({"resumeConsent": True, "consent": True, "resume": "Product manager. Roadmap. Stakeholder management."})
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump(pr, f)
+        return pid
+
+    def _resume_capture(self, pid, resume):
+        key = secrets.token_hex(4)
+        body = {"clientId": pid, "kind": "confirmation", "captureKey": key, "trigger": "auto",
+                "url": "https://careers.acme-test.org/apply/" + key + "/done", "title": "Application received",
+                "time": time.strftime("%Y-%m-%dT%H:%M:%S+0000", time.gmtime()), "fields": [],
+                "evidence": "confirmation wording on the page", "meta": {"jobTitle": "Product Manager", "company": "Acme"},
+                "job": {"url": "https://careers.acme-test.org/jobs/" + key, "title": "Product Manager",
+                        "jdText": "Requirements\n- SQL\n- Analytics\n- Roadmap\n- Stakeholder management\n"},
+                "resume": resume}
+        st, j, _ = self.s.req("POST", "/api/capture", body, token=self._consultant())
+        self.assertEqual(st, 200, j)
+        with open(os.path.join(self.s.app, "data", "captures.json"), encoding="utf-8") as f:
+            return next(c for c in json.load(f) if c["id"] == j["id"])
+
+    def test_a_big_resume_is_compared_from_its_text(self):
+        pid = self._resume_client()
+        t = b"Product manager. Roadmap. Stakeholder management. SQL dashboards and analytics."
+        cap = self._resume_capture(pid, {"name": "Tailored.txt", "sha256": "ab" * 32, "size": 3 * 1024 * 1024,
+                                         "dataB64": base64.b64encode(t).decode(), "textOnly": True})
+        self.assertFalse(cap["resume"].get("stored"))
+        self.assertTrue(cap["resume"].get("textOnly"))
+        self.assertEqual(cap["match"]["pct"], 100)
+        self.assertEqual(cap["match"]["base"]["pct"], 50)
+
+    def test_a_scanned_pdf_is_flagged_and_staff_can_attach_the_file(self):
+        pid = self._resume_client()
+        cap = self._resume_capture(pid, {"name": "Scan.pdf", "sha256": "cd" * 32, "size": 900,
+                                         "dataB64": base64.b64encode(b"%PDF-1.4 no text here").decode()})
+        self.assertIn("scanned", cap["resumeUnreadable"]["why"])
+        st, j, _ = self.s.req("POST", "/api/p/staff/attach-resume",
+                              {"captureId": cap["id"], "name": "Tailored.txt",
+                               "dataB64": base64.b64encode(b"Roadmap. Stakeholder management. SQL. Analytics.").decode()},
+                              token=self.admin)
+        self.assertEqual(st, 200, j)
+        self.assertEqual(j["match"], {"pct": 100, "base": 50})
+        with open(os.path.join(self.s.app, "data", "captures.json"), encoding="utf-8") as f:
+            cap = next(c for c in json.load(f) if c["id"] == cap["id"])
+        self.assertNotIn("resumeUnreadable", cap)
+        self.assertTrue(cap["resume"]["stored"])
+
+    def test_a_client_cannot_attach_a_resume(self):
+        pid, un, pw = self._client("Attach Refused Person")
+        st, j, _ = self._login_client(un, pw)
+        st, _, _ = self.s.req("POST", "/api/p/staff/attach-resume", {"captureId": "cap-1", "name": "x.txt",
+                                                                     "dataB64": base64.b64encode(b"x").decode()}, token=j["token"])
+        self.assertEqual(st, 403)
 
 
 class UnitTests(unittest.TestCase):

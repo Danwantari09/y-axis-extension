@@ -1667,7 +1667,7 @@ chrome.runtime.onMessage.addListener((m, sender, reply) => {
       const fkey = snapKey(tab.id, sender.frameId || 0);
       const prevr = await sget(fkey, { fields: [], files: [] });
       const res = { name: String(m.name || "").slice(0, 120), sha256: String(m.sha256 || "").slice(0, 64), size: m.size || 0 };
-      if (m.type === "resumeData" && m.dataB64) res.dataB64 = String(m.dataB64);
+      if (m.type === "resumeData" && m.dataB64) { res.dataB64 = String(m.dataB64); if (m.textOnly) res.textOnly = true; }
       await S.set({ [fkey]: Object.assign({}, prevr, { resume: res }) });
     } else if (m.type === "formSnap" || m.type === "submitIntent") {
       await setSig(tab.id, m.signals);

@@ -1588,23 +1588,44 @@ function siteName() {
      extension ever reads; everything else stays untouched. */
   function hex(buf) { return Array.prototype.map.call(new Uint8Array(buf), function (b) { return ("0" + b.toString(16)).slice(-2); }).join(""); }
   var uploadMissed = null;   /* a resume picked for this application that the extension could not read */
-  function handleResumeFile(file) {
+  /* Up to 2 MB the file itself is kept; 2-5 MB it is still sent, but only for its text: the server reads it,
+     compares it with the base resume and keeps the text and fingerprint, not the file. Over 5 MB it cannot ride in
+     the browser's snapshot store, so the person is told at once, beside the box, while they can still act. */
+  var RESUME_READ_MAX = 5 * 1024 * 1024;
+  function handleResumeFile(file, inp) {
     if (!file) return;
-    if (file.size > 6 * 1024 * 1024) { uploadMissed = { name: String(file.name || "").slice(0, 120), why: "over 6 MB" }; return; }   // over the cap: name only
+    var nm = String(file.name || "").slice(0, 120);
+    if (file.size > RESUME_READ_MAX) {
+      uploadMissed = { name: nm, why: "over 5 MB" };
+      resumeNote(inp, "This resume is too large to compare",
+        "<b>" + escT(nm) + "</b> is " + (file.size / 1048576).toFixed(1) + " MB. Y-Axis reads files up to 5 MB, so it can't be compared with the base resume. A smaller PDF or the Word version can be.");
+      return;
+    }
     uploadMissed = null;
     file.arrayBuffer().then(function (buf) { return crypto.subtle.digest("SHA-256", buf); }).then(function (h) {
       var info = { name: file.name, sha256: hex(h), size: file.size };
       send({ type: "resumeSeen", name: info.name, sha256: info.sha256, size: info.size });
-      if (file.size > 2 * 1024 * 1024) return;   // fingerprint kept for any size; the copy only when it fits the snapshot store
       chrome.runtime.sendMessage({ type: "wantResumeCopy" }, function (r) {
-        if (chrome.runtime.lastError || !r || !r.want) return;
+        if (chrome.runtime.lastError || !r) return;
+        if (!r.want) {
+          /* copy-keeping off for this client: only the name and fingerprint go, so nothing can be compared - said
+             now, beside the box, and not discovered later on the record */
+          resumeNote(inp, "This resume won't be compared",
+            "Keeping a copy of resumes is off for this client, so only the file's name and fingerprint are saved. The match with the base resume can't be measured. It can be turned on in the client's profile.");
+          return;
+        }
         var fr = new FileReader();
         fr.onload = function () {
-          send({ type: "resumeData", name: info.name, sha256: info.sha256, size: info.size, dataB64: String(fr.result).split(",")[1] });
+          send({ type: "resumeData", name: info.name, sha256: info.sha256, size: info.size, dataB64: String(fr.result).split(",")[1],
+                 textOnly: file.size > 2 * 1024 * 1024 });
         };
+        fr.onerror = function () { uploadMissed = { name: nm, why: "the file could not be read" }; };
         fr.readAsDataURL(file);
       });
-    }).catch(function () { uploadMissed = { name: String(file.name || "").slice(0, 120), why: "the file could not be read" }; });
+    }).catch(function () {
+      uploadMissed = { name: nm, why: "the file could not be read" };
+      resumeNote(inp, "This resume couldn't be read", "The browser did not let Y-Axis read <b>" + escT(nm) + "</b>. Pick the file again, or the consultant attaches it on the application afterwards.");
+    });
   }
 
   /* The resume a site already holds and the person picked in the form (LinkedIn Easy Apply's saved resumes, a
@@ -1642,7 +1663,7 @@ function siteName() {
   }
   function onFilePicked(e) {
     var t = evTarget(e);
-    if (t && t.type === "file" && t.files && t.files[0]) handleResumeFile(t.files[0]);
+    if (t && t.type === "file" && t.files && t.files[0]) handleResumeFile(t.files[0], t);
   }
   document.addEventListener("change", onFilePicked, true);
   /* a custom widget can set the file and fire only input; listening to both means the resume is read either way */
@@ -1805,6 +1826,32 @@ function siteName() {
     rpHost = rpRoot = null;
   }
   var rpInp = null, rpDismissed = "";
+  /* a short notice beside the upload box: what went wrong with the file just picked, in words, with one button */
+  function resumeNote(inp, title, html) {
+    try {
+      if (!IS_TOP || !inp || !inp.isConnected) return;
+      if (rpHost) rpClose();
+      rpInp = inp;
+      rpHost = document.createElement("div"); rpHost.setAttribute("data-ys-ui", "1");
+      rpHost.style.cssText = "all:initial;position:fixed;z-index:2147483647;display:block;left:18px;top:18px;width:340px;";
+      rpRoot = rpHost.attachShadow({ mode: "closed" });
+      rpRoot.innerHTML = '<style>:host{all:initial}'
+        + '.c{font:13.5px/1.5 Mulish,"Segoe UI",system-ui,sans-serif;color:#16181d;background:#fff;border:1px solid #f3d9a4;border-radius:16px;box-shadow:0 18px 40px rgba(22,24,29,.18);padding:14px 16px 12px;position:relative;overflow:hidden}'
+        + '.c:before{content:"";position:absolute;left:0;top:0;right:0;height:3px;background:#e0a106}'
+        + '.k{font:800 10.5px/1 Mulish,system-ui,sans-serif;letter-spacing:.12em;color:#a86b00;text-transform:uppercase}'
+        + '.ti{font:800 15px/1.25 Mulish,system-ui,sans-serif;margin:4px 0 6px}'
+        + 'p{margin:0 0 10px;color:#4a4f58;font-size:13px}'
+        + 'button{font:700 13px/1 Mulish,system-ui,sans-serif;border-radius:999px;padding:9px 16px;cursor:pointer;border:1px solid #d9dce2;background:#fff;color:#16181d}'
+        + '</style><div class="c" role="alert"><div class="k">Y-Axis &middot; Resume</div><div class="ti">' + escT(title) + '</div><p>' + html + '</p><button id="ok">OK</button></div>';
+      document.documentElement.appendChild(rpHost);
+      rpPlace(inp);
+      window.addEventListener("scroll", rpOnMove, true);
+      window.addEventListener("resize", rpOnMove, true);
+      rpRoot.getElementById("ok").onclick = function () { rpClose(); };
+      setTimeout(function () { if (rpInp === inp) rpClose(); }, 20000);
+      trace("resume note: " + title, location.hostname);
+    } catch (e) {}
+  }
   function rpOnMove() { if (rpInp) rpPlace(rpInp); }
   function paintResumePrompt(inp) {
     if (rpHost) rpClose();

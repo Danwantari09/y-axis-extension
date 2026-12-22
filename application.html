@@ -105,6 +105,10 @@ section.card h3{font-size:15px;font-weight:700;margin:0 0 4px;letter-spacing:-.0
 .jump a{display:block;font-size:13px;color:var(--ink2);text-decoration:none;padding:6px 0;border-top:1px solid var(--line2)}
 .jump a:first-of-type{border-top:0}
 .jump a:hover{color:var(--ink)}
+.ratt{border:1.5px dashed #e0a106;background:#fffaf0;border-radius:14px;padding:12px 14px;margin:6px 0 12px}
+.ratt p{margin:4px 0 10px;font-size:13.5px;color:var(--ink2)}
+.ratt-drop{display:flex;align-items:center;gap:8px;border:1px solid var(--line2);background:#fff;border-radius:999px;padding:9px 14px;cursor:pointer;font-weight:700;font-size:13.5px;width:max-content;max-width:100%}
+.ratt-drop svg{width:16px;height:16px}.ratt-drop input{display:none}
 .rflow{display:grid;grid-template-columns:1fr auto 1fr;gap:10px;align-items:stretch;margin:4px 0 14px}
 .rf-c{border:1px solid var(--line2);border-radius:14px;padding:12px 14px;display:flex;flex-direction:column;gap:4px;min-width:0;background:#fff}
 .rf-c.sent{border-color:#bfe3cf;background:#f4fbf7}
@@ -113,6 +117,8 @@ section.card h3{font-size:15px;font-weight:700;margin:0 0 4px;letter-spacing:-.0
 .rf-c b{font-size:13.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .rf-sk{font-size:12.5px;color:var(--ink2)}
 .rf-tag{align-self:flex-start;font-size:11.5px;font-weight:700;color:#127a4b;background:#dff3e8;border-radius:999px;padding:2px 9px}
+.rf-c.sent.nc{border-color:#f3d9a4;background:#fffaf0}.rf-c.sent.nc small{color:#a86b00}
+.rf-tag.nc{color:#a86b00;background:#fdf0d5}
 .rf-c .btn{margin-top:auto;align-self:flex-start;display:inline-flex;align-items:center;gap:7px}
 .rf-c .btn svg{width:16px;height:16px;flex:none}
 .rf-none{margin-top:auto;font-size:12px;color:var(--ink2)}
@@ -387,12 +393,13 @@ function render(j,cap,dash){
   var chgN=(cap.whatChanged&&cap.whatChanged.diff&&cap.whatChanged.diff.changed)||0;
   var flow=!!(rs.name&&!rs.fromSite&&baseNm&&(rf.relation==="different"||(cap.whatChanged&&cap.whatChanged.kind==="tailored")||(fit.base&&fit.base.count!=null)));
   if(flow){
+    var NC=!!cap.resumeNotCompared;
     var sk=function(n){return ftot2>=3&&n!=null?'<span class="rf-sk"><b style="font-size:15px">'+Math.round(100*n/ftot2)+'% match</b> &middot; '+n+' of '+ftot2+' skills from the ad</span>':'';};
     rb+='<div class="rflow">'+
-      '<div class="rf-c"><small>Base resume</small><b title="'+esc(baseNm)+'">'+esc(baseNm)+'</b>'+sk(fit.base?fit.base.count:null)+
+      '<div class="rf-c"><small>Base resume</small><b title="'+esc(baseNm)+'">'+esc(baseNm)+'</b>'+sk(NC?(fit.matched||[]).length:(fit.base?fit.base.count:null))+
         '<a class="btn ghost openbase" href="#">'+IC.dl+'Download</a></div>'+
-      '<div class="rf-a" aria-hidden="true"><i>&rarr;</i><span>'+(chgN?'changed for this job<br> '+chgN+(chgN===1?' line':' lines'):'changed for this job')+'</span></div>'+
-      '<div class="rf-c sent"><small>Applied with</small><b title="'+esc(rs.name)+'">'+esc(rs.name)+'</b><span class="rf-tag">Tailored for this job</span>'+sk((fit.matched||[]).length)+
+      '<div class="rf-a" aria-hidden="true"><i>&rarr;</i><span>'+(NC?'sent for this job':chgN?'changed for this job<br> '+chgN+(chgN===1?' line':' lines'):'changed for this job')+'</span></div>'+
+      '<div class="rf-c sent'+(NC?' nc':'')+'"><small>Applied with</small><b title="'+esc(rs.name)+'">'+esc(rs.name)+'</b>'+(NC?'<span class="rf-tag nc">Not compared yet</span>':'<span class="rf-tag">Tailored for this job</span>'+sk((fit.matched||[]).length))+
         (rs.stored?'<a class="btn ghost" href="'+esc(safeUrl(dlResume))+'" download>'+IC.dl+'Download</a>':'<span class="rf-none">'+(rs.deletedAt?'File deleted after the keep period':'Only its fingerprint was kept')+'</span>')+'</div>'+
     '</div>';
   }
@@ -435,6 +442,19 @@ function render(j,cap,dash){
   }else if(cap.whatChanged&&cap.whatChanged.kind==="unchanged-low"){
     rb+=note("blue",'<b>Not changed for this job.</b> '+esc(cap.whatChanged.line)+'.');
   }
+  /* the resume that went for this job was never measured: never a guessed number. Staff attach the file and the
+     server runs the same base -> sent comparison; the client is told it is pending. */
+  if(cap.resumeNotCompared){
+    var unr=cap.resumeUnreadable;
+    var why=unr?('<b>'+esc(unr.name||"The file")+'</b> could not be read: '+esc(unr.why||"no text")+'.'):
+      (cap.resumeGap&&cap.resumeGap.missed?esc(cap.resumeGap.ask||""):'The resume sent for this job did not reach Y-Axis as a readable file, so it was not compared with the base resume.');
+    if(IS_STAFF){
+      rb+='<div class="ratt"><b>Resume for this job not compared.</b><p>'+why+' Attach the file that was sent; it is compared with the base resume at once.</p>'+
+        '<label class="ratt-drop"><input type="file" id="rattf" accept=".pdf,.docx,.txt"><span>'+IC.file+'Choose the file (PDF, Word or text, up to 8 MB)</span></label><div id="rattm" class="ap-small"></div></div>';
+    }else{
+      rb+=note("blue",'<b>Resume not compared yet.</b> '+why.replace(/ Upload the same file here, or say it was the base resume\./,"")+' Your consultant adds the file, and the match appears here.');
+    }
+  }
   if(rb)main+=card("resume",IC.file,"The resume",rb,"");
 
   /* ---- 8. next, and how to check it ---- */
@@ -458,12 +478,20 @@ function render(j,cap,dash){
   if(ftot>=3){
     var cls=fsent/ftot>=0.7?"hi":(fsent/ftot>=0.4?"mid":"lo");
     var fpc=fit.pct!=null?fit.pct:Math.round(100*fsent/ftot);
+    if(cap.resumeNotCompared){
+      /* the stored match is the base resume's: said as that, and the sent file's left blank until it is attached */
+      var fb='<div class="ap-fit"><div class="ring '+cls+'">'+fpc+'%</div><p><b>Base resume: '+fpc+'% match, '+fsent+' of the '+ftot+' skills this ad names.</b> The resume sent for this job has not been compared yet, so its match is not shown.</p></div>';
+      if((fit.matched||[]).length)fb+='<div class="ap-sub">In the base resume</div><div class="chips">'+chipList(fit.matched,"","")+'</div>';
+      if((fit.missing||[]).length)fb+='<div class="ap-sub">Named by the job, not in the base resume</div><div class="chips">'+chipList(fit.missing,"w","")+'</div>';
+      main+=card("match",IC.target,"How well it fit",fb,"");
+    }else{
     var fb='<div class="ap-fit"><div class="ring '+cls+'">'+fpc+'%</div><p><b>'+fpc+'% job ad to resume match: '+fsent+' of the '+ftot+' skills this ad names</b> are in the resume that was sent. A keyword count from the ad itself, not a judgement of you.</p></div>';
     if(fit.base&&fit.base.count!==fsent){var bpc=Math.round(100*fit.base.count/ftot);
       fb+=note(fit.base.count<fsent?"green":"blue",'<b>The resume was tailored for this job: '+bpc+'% &rarr; '+fpc+'%.</b> The base resume had '+fit.base.count+' of these '+ftot+' skills; the one sent has '+fsent+'.');}
     if((fit.matched||[]).length)fb+='<div class="ap-sub">In your resume</div><div class="chips">'+chipList(fit.matched,"","")+'</div>';
     if((fit.missing||[]).length)fb+='<div class="ap-sub">Named by the job, not in the resume</div><div class="chips">'+chipList(fit.missing,"w","")+'</div>';
     main+=card("match",IC.target,"How well it fit",fb,"");
+    }
   }
 
   /* ---- 5. the job ---- */
@@ -580,6 +608,15 @@ function render(j,cap,dash){
   })();
   /* the resume on file today, when the copy that went out was never kept: opened in a tab, from the same
      signed-in session, and labelled on the page as not the file that was sent */
+  var rattf=document.getElementById("rattf");
+  if(rattf)rattf.onchange=function(){var f=rattf.files&&rattf.files[0],msg=document.getElementById("rattm");if(!f)return;
+    if(f.size>8*1048576){msg.textContent="That file is over 8 MB.";return;}
+    msg.textContent="Reading and comparing "+f.name+"…";var fr=new FileReader();
+    fr.onload=function(){var t=tok();fetch("/api/p/staff/attach-resume",{method:"POST",headers:Object.assign({"Content-Type":"application/json"},t?{Authorization:"Bearer "+t}:{}),
+      body:JSON.stringify({captureId:j.id,name:f.name,dataB64:String(fr.result).split(",")[1]})}).then(function(r){return r.json().then(function(d){return [r.status,d];});}).then(function(x){var d=x[1];
+        if(d.ok){msg.textContent="Compared"+(d.match&&d.match.pct!=null?": "+(d.match.base!=null?d.match.base+"% → ":"")+d.match.pct+"%":"")+". Reloading…";setTimeout(function(){location.reload();},900);}
+        else msg.textContent=d.unreadable?("This file can't be read either: "+d.why+"."):(d.error||"It could not be attached.");}).catch(function(){msg.textContent="It could not be sent. Try again.";});};
+    fr.readAsDataURL(f);};
   Array.prototype.forEach.call(document.querySelectorAll(".openbase,#openbase"),function(ob){
   ob.onclick=function(ev){ev.preventDefault();var t=tok();var lbl=ob.textContent;ob.textContent="Opening…";
     fetch(IS_STAFF&&cid?"/api/ext/base-resume/file?client="+encodeURIComponent(cid):"/api/p/me/base-resume/file",{headers:t?{Authorization:"Bearer "+t}:{}}).then(function(r){if(!r.ok)throw new Error("the file on the server could not be opened");return r.blob();}).then(function(b){var u=URL.createObjectURL(b);var a=document.createElement("a");a.href=u;a.download=baseNm||"resume.pdf";a.rel="noopener";document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(u);if(a.parentNode)a.parentNode.removeChild(a)},60000);ob.textContent=lbl;}).catch(function(e){ob.textContent=lbl;alert(e.message);});};});
