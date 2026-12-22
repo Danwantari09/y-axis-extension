@@ -2571,10 +2571,13 @@ def make_receipt(cap_id):
                                            fields=json.dumps([{"label": f["label"], "value": f["value"]} for f in cap["fields"]]))
             o = gemini_json(prompt)
             restext = (prof.get("resume", "") + " " + " ".join(prof.get("skills", []))).lower()
-            matched = [m for m in o.get("matched", []) if str(m).lower() in restext]   # guard: only what the resume really shows
-            moved = [m for m in o.get("matched", []) if str(m).lower() not in restext]
-            gaps = list(o.get("gaps", [])) + moved
-            reqs = o.get("jd_requirements", [])
+            # guard 1: a skill counts only if the job ad itself names it - the model may not add one the ad never asked for
+            adtext = jd_only((jd or {}).get("pageText", "")).lower()
+            in_ad = lambda k: bool(str(k).strip()) and str(k).lower() in adtext
+            matched = [m for m in o.get("matched", []) if in_ad(m) and str(m).lower() in restext]   # guard 2: and the resume shows it
+            moved = [m for m in o.get("matched", []) if in_ad(m) and str(m).lower() not in restext]
+            gaps = [g for g in o.get("gaps", []) if in_ad(g)] + moved
+            reqs = [q for q in o.get("jd_requirements", []) if in_ad(q)] or o.get("jd_requirements", [])
             rec.update({"role": o.get("role"), "company": o.get("company"), "matched": matched, "gaps": gaps,
                         "pct": round(100 * len(matched) / len(reqs)) if reqs else None, "jdFound": jd is not None,
                         "resume_suggestions": o.get("resume_suggestions", []), "client_message": o.get("client_message", rec["client_message"]),
