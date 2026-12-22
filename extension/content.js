@@ -913,6 +913,10 @@ var CONFIRM = /(application (has been |was )?(received|submitted|sent|complete)|
       }
       /* 2. an id in the address */
       var p = String(location.pathname || "");
+      /* LinkedIn's two-pane search (/jobs/search/?currentJobId=...) lists jobs on the left and opens ONE on the right:
+         with that id in the address and its top card drawn, the page is that one job, not a board */
+      if (IS_LI && /[?&]currentJobId=\d{6,}/.test(location.search) &&
+          deepOne('.job-details-jobs-unified-top-card, .jobs-unified-top-card, .jobs-search__job-details, .jobs-details, .jobs-details__main-content')) return true;
       if (/\/(jobs?|positions|careers|openings|vacanc(?:y|ies)|apply)\/[^\/?#]*\d{4,}/i.test(p)) return true;
       /* 3. exactly one posting block, and it is most of the page: a listing has one per card */
       var els = [];
@@ -1633,6 +1637,70 @@ function siteName() {
      is no file to fingerprint, but the name says whether it was the base resume or another one. Best effort: a
      site that shows no file name gives null, and the record then says the name was not shown. */
   var FILE_NAME = /([^\n\/\\<>:"|?*]{1,100}\.(?:pdf|docx?|rtf|odt))(?![a-z])/i;
+  /* LinkedIn's saved resumes show a PDF/DOC badge, a cut name ("1-...") and the upload date, with no ".pdf" in the
+     text: the full name is read from the card's own labels when it has one, else the cut name and date as shown. */
+  function liResumeCard(box) {
+    try {
+      var t = String(box.innerText || "").replace(/\r/g, "");
+      if (!/(^|\n)\s*(PDF|DOCX?|RTF)\s*(\n|$)/.test(t)) return null;
+      var full = "";
+      [box].concat([].slice.call(box.querySelectorAll("[aria-label],[title],input"))).forEach(function (e) {
+        var v = (e.getAttribute && (e.getAttribute("aria-label") || e.getAttribute("title"))) || "";
+        var m = v.match(FILE_NAME);
+        if (!full && m) full = m[1].trim();
+      });
+      var lines = t.split("\n").map(function (x) { return x.trim(); }).filter(function (x) {
+        return x && !/^(PDF|DOCX?|RTF|Download|Downloaded|Selected)$/i.test(x);
+      });
+      var date = (t.match(/\b\d{1,2}\/\d{1,2}\/\d{4}\b/) || [""])[0];
+      var nm = full || (lines.filter(function (x) { return x !== date && !/^(last used|uploaded)/i.test(x); })[0] || "");
+      if (!nm) return null;
+      return { name: nm.slice(0, 120), how: "picked from the resumes saved on LinkedIn", uploadedOn: date,
+               cut: !full && /(\.\.\.|\u2026)$/.test(nm) };
+    } catch (e) { return null; }
+  }
+  /* The resume picked from LinkedIn's saved list never reaches the page as a file, so it can't be read or compared.
+     Asked once per picked resume, beside the list: choose the same file here, and it is read exactly as an upload
+     would be. Skipping leaves the record saying which one was picked and that it was not compared. */
+  var liAsked = {};
+  function liResumeWatch(e) {
+    if (!IS_LI || !IS_TOP) return;
+    setTimeout(function () {
+      try {
+        var r = siteResumeName();
+        if (!r || !/LinkedIn/.test(r.how)) return;
+        var k = r.name + "|" + (r.uploadedOn || "");
+        if (liAsked[k]) return;
+        liAsked[k] = 1;
+        var scope = document.querySelector(".jobs-easy-apply-modal, [role=dialog]");
+        var anchor = (scope && scope.querySelector("input[type=radio]:checked")) || scope;
+        if (!anchor) return;
+        anchor = anchor.closest ? (anchor.closest("label, li, [class*='card'], [class*='document']") || anchor) : anchor;
+        resumeNote(anchor, "Which file is this resume?",
+          "LinkedIn keeps <b>" + escT(r.name) + "</b>" + (r.uploadedOn ? " (uploaded " + escT(r.uploadedOn) + ")" : "") +
+          " on its own server, so Y-Axis can't read it to compare with the job. Choose the same file from this computer and it will be compared. " +
+          "Skip, and the record says which one was picked and that it wasn't compared.", 90000, function (c) {
+            var go = document.createElement("button");
+            go.textContent = "Choose the file";
+            go.style.cssText = "background:#e5232d;color:#fff;border-color:#e5232d;margin-right:8px";
+            var fi = document.createElement("input");
+            fi.type = "file"; fi.accept = ".pdf,.doc,.docx,.rtf"; fi.style.display = "none";
+            fi.onchange = function () {
+              if (fi.files && fi.files[0]) { rpClose(); uploadMissed = null; handleResumeFile(fi.files[0], anchor); trace("LinkedIn resume chosen to match", fi.files[0].name); }
+            };
+            go.onclick = function () { fi.click(); };
+            var ok = c.querySelector("#ok"); if (ok) { ok.textContent = "Skip"; c.insertBefore(go, ok); } else c.appendChild(go);
+            c.appendChild(fi);
+          });
+        uploadMissed = { name: r.name, why: "kept on LinkedIn, not read" };
+      } catch (err) {}
+    }, 250);
+  }
+  document.addEventListener("change", liResumeWatch, true);
+  document.addEventListener("click", function (e) {
+    var t = evTarget(e);
+    if (IS_LI && t && t.closest && t.closest(".jobs-easy-apply-modal, [role=dialog]") && !t.closest("[data-ys-ui]")) liResumeWatch(e);
+  }, true);
   function siteResumeName() {
     try {
       var scope = document.querySelector(".jobs-easy-apply-modal, [role=dialog]") || document;
@@ -1643,6 +1711,8 @@ function siteName() {
         if (t.length > 500) continue;
         var m = t.match(FILE_NAME);
         if (m) return { name: m[1].trim().slice(0, 120), how: "selected in the form" };
+        var card = liResumeCard(box);
+        if (card) return card;
       }
       /* a review step that lists one resume under a Resume heading */
       var names = {};
@@ -1827,7 +1897,7 @@ function siteName() {
   }
   var rpInp = null, rpDismissed = "";
   /* a short notice beside the upload box: what went wrong with the file just picked, in words, with one button */
-  function resumeNote(inp, title, html) {
+  function resumeNote(inp, title, html, keepMs, addButtons) {
     try {
       if (!IS_TOP || !inp || !inp.isConnected) return;
       if (rpHost) rpClose();
@@ -1848,7 +1918,8 @@ function siteName() {
       window.addEventListener("scroll", rpOnMove, true);
       window.addEventListener("resize", rpOnMove, true);
       rpRoot.getElementById("ok").onclick = function () { rpClose(); };
-      setTimeout(function () { if (rpInp === inp) rpClose(); }, 20000);
+      if (addButtons) addButtons(rpRoot.querySelector(".c"));
+      setTimeout(function () { if (rpInp === inp) rpClose(); }, keepMs || 20000);
       trace("resume note: " + title, location.hostname);
     } catch (e) {}
   }
