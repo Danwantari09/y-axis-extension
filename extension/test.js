@@ -507,7 +507,7 @@ async function more3() {
   const man = JSON.parse(fs.readFileSync(DIR + 'manifest.json', 'utf8'));
   const mainCs = (man.content_scripts || []).find((c) => c.world === 'MAIN');
   ok('manifest: net.js runs in the page world before the page scripts', !!mainCs && (mainCs.js || []).indexOf('net.js') !== -1 && mainCs.run_at === 'document_start');
-  ok('manifest: version is 0.24.45', man.version === '0.24.45', man.version);
+  ok('manifest: version is 0.24.47', man.version === '0.24.47', man.version);
   ok('content.js: listens for the network report', /__yaxNet/.test(cs3));
   ok('content.js: records which signal confirmed the application', /confirmedBy\s*=/.test(cs3));
 

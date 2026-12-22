@@ -1705,7 +1705,13 @@ function siteName() {
       && (c.fields.length >= 3 || inApply) && !STEP_BTN.test(String(btnText || "").trim())
       && !APPLY_BTN.test(String(btnText || "").replace(/\s+/g, " ").trim());   // #20: "Apply" opens, it does not submit
     send(b);
+    /* the picture can only be taken of a tab that is on screen: say so at the one moment it matters */
+    if (IS_TOP && b.appLike && !keepTabShown) {
+      keepTabShown = true;
+      show("<b>Keep this tab open and in front</b> until the confirmation shows. The proof picture is taken from this tab.", 9000, false);
+    }
   }
+  var keepTabShown = false;
   document.addEventListener("submit", function (e) {
     var sb = e.submitter; var sbt = sb ? (sb.innerText || sb.value || "") : "";
     if (isFinalSubmit(sbt)) lastFinalSubmit = Date.now();
@@ -2144,7 +2150,7 @@ function siteName() {
       }
       if (!best && confirmHint && confirmHint.el && confirmHint.el.offsetParent) best = { el: confirmHint.el, t: confirmHint.t };
       if (!best) return { rule: rule.id, name: rule.name, found: false };
-      try { best.el.scrollIntoView({ block: "center", inline: "nearest" }); } catch (err) {}
+      try { best.el.scrollIntoView({ block: "center", inline: "nearest", behavior: "instant" }); } catch (err) {}
       var r = best.el.getBoundingClientRect();
       var vw = window.innerWidth || 1, vh = window.innerHeight || 1;
       return { rule: rule.id, name: rule.name, found: true,
@@ -2443,6 +2449,30 @@ function siteName() {
      rather than triggered once */
   setInterval(askResumeOnce, 2500);
 
+  /* Applied before? Asked once per job page, so a consultant sees it before applying a second time for the same
+     client. The page is not blocked: a second application can be right, and it is then filed as a re-apply. */
+  var appliedAsked = "";
+  function escT(s) { return String(s || "").replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+  function checkAppliedBefore() {
+    if (!IS_TOP) return;
+    var here = location.href.split("#")[0];
+    if (here === appliedAsked || !jobContext()) return;
+    appliedAsked = here;
+    var m = {}; try { m = extractMeta() || {}; } catch (e) {}
+    try {
+      chrome.runtime.sendMessage({ type: "appliedBefore", url: here, jobId: m.jobId || "" }, function (r) {
+        if (chrome.runtime.lastError || !r || !r.applied || !r.applied.length) return;
+        var a = r.applied[0], d = "";
+        try { d = new Date(a.time).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" }); } catch (e) {}
+        show("<b>Already applied for this client</b>" + (d ? " on " + escT(d) : "") + (a.receiptNo ? " (" + escT(a.receiptNo) + ")" : "") +
+             (r.applied.length > 1 ? ", " + r.applied.length + " times in all" : "") +
+             ". If you apply again it is filed as a re-apply, linked to the first one.", 0, true);
+        trace("applied before", (a.id || "") + " " + (a.time || ""));
+      });
+    } catch (e) {}
+  }
+  setInterval(checkAppliedBefore, 3000);
+
   /* on-page messages from the extension */
   var host = null, root = null;
   var NOTICE_CSS = '.b{font:14px/1.45 system-ui,sans-serif;background:#212121;color:#fff;border-left:5px solid #e44126;' +
@@ -2505,6 +2535,14 @@ function siteName() {
 
   chrome.runtime.onMessage.addListener(function (m, sender, respond) {
     if (m && m.type === "ping") { if (respond) respond({ ok: true, url: location.href }); return; }
+    if (m && m.type === "reframe") {
+      /* measured again just before the picture: the confirmation was framed when it appeared, and the page can have
+         moved since (a slow tab, a banner, the person scrolling) */
+      if (!IS_TOP) return;
+      var fr = null; try { fr = proofRegion(); } catch (e) {}
+      if (respond) respond(fr || null);
+      return;
+    }
     if (m && m.type === "wantSiteToken") {
       /* the background needs a sign-in and this is an open dashboard tab: ask the page for one. The page answers
          with the same __yaxSignIn message a person pressing "Sign the extension in" produces, which the listener

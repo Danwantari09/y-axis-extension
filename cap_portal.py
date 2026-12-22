@@ -225,6 +225,7 @@ def _capture_payload(srv, cap, prof, rc, receipt_from=""):
         "answers": answers,
         "resume": r,
         "resumeSource": cap.get("resumeSource") or "",
+        "resumeGap": cap.get("resumeGap") or None,
         "baseResumeOnFile": bool((prof or {}).get("resume")),
         "clientName": (prof or {}).get("name") or cap.get("clientId") or "",
         "filedBy": _filer_name(srv, cap.get("by")),
@@ -660,6 +661,14 @@ def _what_changed_for(srv, cap, prof):
             used = srv.extract_resume_text(os.path.join(srv.ROOT, pth)) or ""
         except Exception:
             used = ""
+    if not used and (r.get("sha256") or r.get("deletedAt")):
+        # a file went out but its copy is gone (deleted after the keep period) or was never kept: use the change set
+        # recorded when it arrived, and never compare the base resume with itself and call that "unchanged"
+        ch = cap.get("resumeChanges") or {}
+        if ch and not ch.get("unchanged") and int(ch.get("changed") or 0) > 0:
+            n = int(ch["changed"])
+            return {"kind": "tailored", "diff": ch, "line": "tailored, %d line%s changed" % (n, "" if n == 1 else "s"), "fromRecord": True}
+        return {"kind": "omit"}
     if not used:
         used = str(prof.get("resume") or "")
     base = str(prof.get("resume") or "")
@@ -1472,8 +1481,10 @@ def _job(srv, c, rc, outs):
         "applicantSource": ("the application form" if (person.get("name") or person.get("email") or person.get("phone")) else "not on the form"),
         "resume": resume_view,
         "companySource": m.get("companySource") or "",
+        "reapplyOf": c.get("reapplyOf") or "", "reapplyFirstAt": c.get("reapplyFirstAt") or "",
         # details the model read from the stored page text, each with the words it was read from (ai_fill.py)
         "aiFilled": {f: str((x or {}).get("quote") or "")[:240] for f, x in (m.get("aiFilled") or {}).items()},
+        "aiFilledFrom": {f: ("the job posting link" if (x or {}).get("from") == "link" else "the saved job page") for f, x in (m.get("aiFilled") or {}).items()},
         "fieldSources": c.get("fieldSources") or {},
         "fieldConflicts": c.get("fieldConflicts") or [],
         # a record holds a receipt when it carries a receipt number: the stored proof file is a separate thing,
@@ -2256,6 +2267,22 @@ def handle(h, method, srv):
             return True
         out = resume_memory.forget(srv, cid, host, by=str(w.get("sub") or ""))
         h._json(dict(out, ok=True, clientId=cid))
+        return True
+    if p == "/api/p/applied-before" and method == "GET":
+        """Has this client applied to this job before? Asked by the extension when a job page opens, so a consultant
+        sees it before applying a second time. Read-only."""
+        w = _who(h, srv)
+        if not w:
+            h._json({"error": "sign in required"}, 401)
+            return True
+        q = parse_qs(urlparse(h.path).query)
+        cid = str((q.get("client") or [""])[0] or "")
+        if str(w.get("role") or "") not in ("consultant", "staff", "admin"):
+            cid = str(w.get("sub") or "")
+        url = str((q.get("url") or [""])[0] or "")[:600]
+        jid = str((q.get("jobId") or [""])[0] or "")[:60]
+        key = srv.job_key_of({"meta": {"jobId": jid}, "job": {"url": url}}) if (cid and (url or jid)) else ""
+        h._json({"ok": True, "clientId": cid, "applied": srv.applied_before(cid, key)[:3]})
         return True
     if p == "/api/p/resume-memory" and method == "GET":
         """What was already decided for this client on this site, so the extension can stay quiet instead of asking a

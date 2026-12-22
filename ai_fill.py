@@ -27,6 +27,7 @@ FIELDS = {
     "experienceAsked": "the years of experience the posting asks for",
 }
 SOURCE = "read by AI from the captured job page"
+SOURCE_LINK = "read by AI from the job posting link"
 BOARDS = re.compile(r"^(linkedin|indeed|naukri|glassdoor|monster|foundit|instahyre|wellfound|greenhouse|lever|workday|"
                     r"smartrecruiters|ashby|workable|shine|timesjobs|iimjobs|hirist)\b", re.I)
 _busy = set()
@@ -47,6 +48,29 @@ def page_text(cap):
             seen.add(p)
             out.append(p)
     return "\n\n".join(out)[:12000]
+
+
+def posting_text(srv, cap):
+    """When the capture kept no job page text: read the posting link itself, through the server's one page reader
+    (public pages only: no job boards that need a sign-in, no private addresses, kept a day). Returns (text, url)."""
+    try:
+        import jobs_enrich
+    except Exception:
+        return "", ""
+    seen = set()
+    for u in (str((cap.get("job") or {}).get("url") or ""), str((cap.get("meta") or {}).get("postingUrl") or ""), str(cap.get("url") or "")):
+        if not u.startswith(("http://", "https://")) or u in seen:
+            continue
+        seen.add(u)
+        try:
+            html, _how = jobs_enrich.fetch_page(srv, u)
+        except Exception:
+            html = ""
+        if html:
+            txt = jobs_enrich.html_to_text(html)
+            if len(txt) >= 200:
+                return txt[:12000], u
+    return "", ""
 
 
 def missing_fields(cap):
@@ -90,7 +114,7 @@ def verify(found, text, fields):
     return out
 
 
-def apply(srv, cap_id, got, tried):
+def apply(srv, cap_id, got, tried, source=SOURCE, link=""):
     """Write what was found onto the capture, under the server's lock, only into fields still empty."""
     with srv.LOCK:
         caps = srv.jread("captures.json", [])
@@ -104,12 +128,13 @@ def apply(srv, cap_id, got, tried):
             if f not in still:
                 continue
             m[f] = x["value"]
-            m[f + "Source"] = SOURCE
+            m[f + "Source"] = source
             m.pop(f + "NotRead", None)
             kept[f] = x
         ai = dict(m.get("aiFilled") or {})
         for f, x in kept.items():
-            ai[f] = {"quote": x["quote"], "model": getattr(srv, "GEMINI_MODEL", ""), "at": time.strftime("%Y-%m-%dT%H:%M:%S%z")}
+            ai[f] = {"quote": x["quote"], "model": getattr(srv, "GEMINI_MODEL", ""), "at": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
+                     "from": "link" if link else "page", "link": link[:300]}
         if ai:
             m["aiFilled"] = ai
         m["aiTriedAt"] = time.strftime("%Y-%m-%dT%H:%M:%S%z")
@@ -119,7 +144,7 @@ def apply(srv, cap_id, got, tried):
             sf = dict(c.get("sf") or {})
             if "company" in kept:
                 sf["company"] = m["company"]
-                c["companySource"] = SOURCE
+                c["companySource"] = source
             if "jobTitle" in kept:
                 sf["jobName"] = m["jobTitle"]
             if "salary" in kept and not sf.get("salary"):
@@ -139,9 +164,9 @@ def enabled(srv):
     return bool(getattr(srv, "GEMINI_KEY", "") or getattr(srv, "GROQ_KEY", ""))
 
 
-def fill_one(srv, cap_id, ask=None):
+def fill_one(srv, cap_id, ask=None, fetch=None):
     """Read one capture's page with the model and keep what can be shown in its text. Returns the fields kept.
-    ask: the model call, for tests; the server's llm_json by default."""
+    ask: the model call, for tests; the server's llm_json by default. fetch: the posting reader, for tests."""
     with _busy_lock:
         if cap_id in _busy:
             return {}
@@ -152,8 +177,15 @@ def fill_one(srv, cap_id, ask=None):
         if not c:
             return {}
         fields = missing_fields(c)
-        text = page_text(c)
-        if not fields or len(text) < 40:
+        if not fields:
+            return {}
+        text, link = page_text(c), ""
+        if len(text) < 200:
+            # the extension kept little or nothing of the job page: go and read the posting itself
+            got, link = (fetch or posting_text)(srv, c)
+            if got:
+                text = got
+        if len(text) < 40:
             return {}
         ask = ask or srv.llm_json
         try:
@@ -161,7 +193,8 @@ def fill_one(srv, cap_id, ask=None):
         except Exception as x:
             print("  ai fill: the model call failed for %s (%s)" % (cap_id, str(x)[:80]))
             return {}
-        return apply(srv, cap_id, verify(found, text, fields), fields)
+        return apply(srv, cap_id, verify(found, text, fields), fields,
+                     source=SOURCE_LINK if link else SOURCE, link=link)
     finally:
         with _busy_lock:
             _busy.discard(cap_id)

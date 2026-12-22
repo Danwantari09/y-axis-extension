@@ -80,6 +80,7 @@
     b.push(ps==="ok"?'<span class="yb ok">'+ic("check")+'Confirmed</span>':ps==="wait"?'<span class="yb warn">Waiting to confirm</span>':'<span class="yb warn">Proof being checked</span>');
     if(rw)b.push('<span class="yb">'+esc(rw==="Sent"?"Resume sent":rw)+'</span>');
     b.push('<span class="yb">'+(n?n+(n===1?" question":" questions")+" answered":"No questions")+'</span>');
+    if(j.reapplyOf)b.push('<span class="yb warn">Re-applied</span>');
     var w=(j.effort||{}).written||[];
     if(w.length){var cl=w.filter(function(x){return /cover/i.test(x.label)})[0];
       b.push('<span class="yb ok">'+(cl?'Cover letter written':(w.length===1?'1 written answer':w.length+' written answers'))+'</span>');}
@@ -93,6 +94,7 @@
   /* a detail the capture missed and the AI read from the saved job page: marked, with the words it came from */
   window.yxAI=function(j,field){
     var q=(j&&j.aiFilled||{})[field];if(q==null)return "";
-    return ' <span class="yx-ai" tabindex="0" title="'+esc('Read by AI from the saved job page: “'+q+'”')+'" aria-label="Read by AI from the saved job page">AI</span>';
+    var src=(j.aiFilledFrom||{})[field]||"the saved job page";
+    return ' <span class="yx-ai" tabindex="0" title="'+esc('Read by AI from '+src+': “'+q+'”')+'" aria-label="Read by AI from '+esc(src)+'">AI</span>';
   };
 })();

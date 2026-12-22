@@ -17,7 +17,7 @@ import urllib.request
 import urllib.error
 import cap_portal
 import cv_portal
-import telegram_notify, gmail_sync, ai_fill
+import telegram_notify, gmail_sync, ai_fill, resume_retention
 import jobs as jobcat
 import resume_memory
 from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
@@ -1431,6 +1431,23 @@ def _lines(text):
     return out
 
 
+def resume_changes(base_text, new_text):
+    """The line-by-line change against the base resume, small enough to keep on the record for ever, so the page can
+    show what was changed for this job after the file copy itself is gone."""
+    try:
+        import jobs_fit
+        d = jobs_fit.diff_resumes(base_text, new_text) if (base_text and new_text) else None
+    except Exception:
+        d = None
+    if not d:
+        return None
+    return {"changed": int(d.get("changed") or 0), "unchanged": bool(d.get("unchanged")),
+            "pairs": [{"base": str(x.get("base") or "")[:300], "tailored": str(x.get("tailored") or "")[:300]} for x in (d.get("pairs") or [])[:20]],
+            "added": [str(x)[:300] for x in (d.get("added") or [])[:20]],
+            "removed": [str(x)[:300] for x in (d.get("removed") or [])[:20]],
+            "keywordsAdded": list(d.get("keywordsAdded") or [])[:15]}
+
+
 def analyze_tailoring(base_text, new_text, jd_text, skills):
     """What changed for this job: lines added/removed vs the base resume on file,
     which of the client's skills the tailored version pushes harder, and how the
@@ -1736,6 +1753,45 @@ def new_id(prefix):
     return "%s-%d" % (prefix, n)
 
 
+def job_key_of(c):
+    """The job an application is for: its posting id, else its posting address. "" when the job cannot be told
+    apart (a search page, a site's front page): then nothing is folded or flagged, because a duplicate row can be
+    cleaned up and a lost application cannot."""
+    m = c.get("meta") or {}
+    jid = str(m.get("jobId") or "").strip()
+    if jid:
+        return "id:" + jid
+    jurl = str((c.get("job") or {}).get("url") or c.get("url") or "").strip()
+    if not jurl:
+        return ""
+    try:
+        from urllib.parse import urlsplit as _us
+        path = _us(jurl).path or "/"
+        if re.search(r"/search", path, re.I):
+            return ""
+        if jobcat.NOT_JOB_PATH.search(path) and not re.search(r"/(job|jobs|career|careers|positions)/[^/]+", path, re.I):
+            return ""
+    except Exception:
+        return ""
+    return "url:" + jobcat.canon_url(jurl)
+
+
+def applied_before(client_id, key, before_id=""):
+    """Earlier applications of this client to this job, newest first (duplicates left out)."""
+    if not client_id or not key:
+        return []
+    out = []
+    for c in jread("captures.json", []):
+        if c.get("clientId") != client_id or c.get("kind") != "confirmation" or c.get("duplicateOf") or c.get("id") == before_id:
+            continue
+        if job_key_of(c) == key:
+            m = c.get("meta") or {}
+            out.append({"id": c.get("id"), "time": c.get("time") or "", "title": m.get("jobTitle") or c.get("title") or "",
+                        "company": m.get("company") or "", "receiptNo": c.get("receiptNo") or ""})
+    out.sort(key=lambda x: x["time"], reverse=True)
+    return out
+
+
 def save_capture(p):
     # the extension stamps every capture attempt with a key and keeps it across retries. A repeat of a key is the same
     # capture, not a second one: a 502 that was written before it fell over used to be retried into a duplicate.
@@ -1931,7 +1987,23 @@ def save_capture(p):
             prof = profiles().get(rec["clientId"], {})
         consented = bool(prof.get("resumeConsent", prof.get("consent")))
         data64 = res.get("dataB64") or ""
-        if consented and data64 and len(data64) < 8 * 1024 * 1024:
+        same = None
+        if consented and rentry["sha256"]:
+            # the same file sent again (one resume for ten Easy Apply jobs): point at the copy already kept
+            for c0 in reversed(jread("captures.json", [])):
+                r0 = c0.get("resume") or {}
+                if c0.get("clientId") == rec["clientId"] and r0.get("sha256") == rentry["sha256"] and r0.get("path") \
+                        and os.path.exists(os.path.join(ROOT, r0["path"])):
+                    same = r0
+                    break
+        if same:
+            rentry.update({"path": same["path"], "version": same.get("version"), "stored": True, "reused": True})
+            new_text = extract_resume_text(os.path.join(ROOT, same["path"]))
+            jd_text = str(j.get("pageText", ""))[:6000] if isinstance(j, dict) else ""
+            if new_text:
+                rec["tailoring"] = analyze_tailoring(prof.get("resume", ""), new_text, jd_text, prof.get("skills", []))
+                rec["resumeChanges"] = resume_changes(prof.get("resume", ""), new_text)
+        elif consented and data64 and len(data64) < 8 * 1024 * 1024:
             rname = re.sub(r"[^A-Za-z0-9_.-]+", "_", rentry["name"]) or "resume.bin"
             rdir = os.path.join(ROOT, "data", "resumes", cid2)
             os.makedirs(rdir, exist_ok=True)
@@ -1941,6 +2013,9 @@ def save_capture(p):
                 f.write(base64.b64decode(data64))
             rentry.update({"path": "data/resumes/%s/%s" % (cid2, fn), "version": version, "stored": True})
             new_text = extract_resume_text(os.path.join(rdir, fn))
+            if new_text:
+                # what changed, kept on the record for good: the file copy itself is deleted after RESUME_KEEP_DAYS
+                rec["resumeChanges"] = resume_changes(prof.get("resume", ""), new_text)
             jd_text = str(j.get("pageText", ""))[:6000] if isinstance(j, dict) else ""
             if new_text:
                 rec["tailoring"] = analyze_tailoring(prof.get("resume", ""), new_text, jd_text, prof.get("skills", []))
@@ -2013,24 +2088,10 @@ def save_capture(p):
         # with no trace. When the job cannot be identified at all, nothing is folded: a duplicate row can be cleaned
         # up, a lost application cannot.
         def _job_key(c):
-            m = c.get("meta") or {}
-            jid = str(m.get("jobId") or "").strip()
-            if jid:
-                return "id:" + jid
-            jurl = str((c.get("job") or {}).get("url") or "").strip()
-            if not jurl:
+            # the posting address only from the job page, as before: the confirmation page's own address is not the job
+            if not str((c.get("meta") or {}).get("jobId") or "").strip() and not str((c.get("job") or {}).get("url") or "").strip():
                 return ""
-            try:
-                import jobs as _jc
-                from urllib.parse import urlsplit as _us
-                path = _us(jurl).path or "/"
-                if re.search(r"/search", path, re.I):
-                    return ""                      # a search page identifies no job
-                if _jc.NOT_JOB_PATH.search(path) and not re.search(r"/(job|jobs|career|careers|positions)/[^/]+", path, re.I):
-                    return ""
-            except Exception:
-                return ""
-            return "url:" + jobcat.canon_url(jurl)
+            return job_key_of(c)
 
         try:
             t_new = _parse_time(rec["time"])
@@ -2043,6 +2104,12 @@ def save_capture(p):
                         continue
                     if abs(t_new - _parse_time(c.get("time", ""))) < 7200:
                         rec["duplicateOf"] = c["id"]
+                        break
+                    if rec.get("kind") == "confirmation" and rec.get("clientId") not in ("", "unassigned") and not rec.get("reapplyOf"):
+                        # the same job applied to again, hours or days later: a second application, kept and shown,
+                        # but tied to the first one so nobody counts it as a new job
+                        rec["reapplyOf"] = c["id"]
+                        rec["reapplyFirstAt"] = c.get("time") or ""
                         break
         except Exception:
             pass
@@ -3760,7 +3827,10 @@ class Handler(SimpleHTTPRequestHandler):
                     # details the page did not give up to the extension: the model reads the stored page text
                     ai_fill.start(sys.modules[__name__], rec["id"])
                 threading.Thread(target=sync_blobs, daemon=True).start()
-                self._json({"ok": True, "id": rec["id"], "fields": len(rec["fields"]), "url": rec["url"], "trigger": rec["trigger"], "duplicateOf": rec.get("duplicateOf", "")})
+                # the resume question (a page that gave us no resume) and a re-apply travel back with the save, so the
+                # extension can ask at once, in the tab where it happened
+                self._json({"ok": True, "id": rec["id"], "fields": len(rec["fields"]), "url": rec["url"], "trigger": rec["trigger"], "duplicateOf": rec.get("duplicateOf", ""),
+                            "resumeGap": rec.get("resumeGap") or None, "reapplyOf": rec.get("reapplyOf") or "", "reapplyFirstAt": rec.get("reapplyFirstAt") or ""})
             elif self.path == "/api/profile":
                 pid = re.sub(r"[^a-z0-9_-]", "", str(p.get("id", "")).lower())[:40]
                 if not pid:
@@ -3908,6 +3978,7 @@ if __name__ == "__main__":
         print("  backfill skipped:", ex)
     threading.Thread(target=blob_loop, daemon=True).start()
     threading.Thread(target=ai_fill.sweep, args=(sys.modules[__name__],), daemon=True).start()
+    threading.Thread(target=resume_retention.loop, args=(sys.modules[__name__],), daemon=True).start()
     gmail_sync.start_scheduler(sys.modules[__name__])
     if telegram_notify.enabled(sys.modules[__name__]):
         telegram_notify.start_scheduler(sys.modules[__name__])

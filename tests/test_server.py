@@ -495,6 +495,35 @@ class HostedServerTests(unittest.TestCase):
         c = self._post_capture(pid, meta={"jobTitle": "Senior Data Analyst"}, **body)
         self.assertFalse(self._caps()[c["id"]].get("duplicateOf"))
 
+    def test_same_job_later_is_a_linked_reapply(self):
+        pid, un, pw = self._client("Reapply Person")
+        job = {"url": "https://careers.acme-test.org/jobs/4411-data-analyst", "title": "Data Analyst", "pageText": ""}
+        old = time.strftime("%Y-%m-%dT%H:%M:%S+0000", time.gmtime(time.time() - 3 * 3600))
+        a = self._post_capture(pid, job=job, time=old, evidence="confirmation wording on the page")
+        b = self._post_capture(pid, job=job, evidence="confirmation wording on the page")
+        caps = self._caps()
+        self.assertFalse(caps[b["id"]].get("duplicateOf"), "hours later is a second application, not a hidden copy")
+        self.assertEqual(caps[b["id"]].get("reapplyOf"), a["id"])
+        self.assertEqual(b.get("reapplyOf"), a["id"], "the extension is told at once")
+        ids = self._client_job_ids(un, pw)
+        self.assertIn(a["id"], ids)
+        self.assertIn(b["id"], ids)
+        st, d, _ = self.s.req("GET", "/api/p/applied-before?client=" + pid + "&url=" + urllib.request.quote(job["url"], safe=""),
+                              token=self._consultant())
+        self.assertEqual(st, 200, d)
+        self.assertEqual([x["id"] for x in d["applied"]], [b["id"], a["id"]])
+        # another job on the same site was never applied to
+        st, d, _ = self.s.req("GET", "/api/p/applied-before?client=" + pid + "&url=" + urllib.request.quote("https://careers.acme-test.org/jobs/9999-other", safe=""),
+                              token=self._consultant())
+        self.assertEqual(d["applied"], [])
+
+    def test_resume_question_comes_back_with_the_save(self):
+        pid, _, _ = self._client("Saved Resume Person")
+        j = self._post_capture(pid, url="https://www.linkedin.com/jobs/view/987654/", job={"url": "https://www.linkedin.com/jobs/view/987654/", "title": "PM", "pageText": ""},
+                               evidence="Your application was sent")
+        self.assertTrue(j.get("resumeGap"), j)
+        self.assertIn("base resume", j["resumeGap"]["ask"])
+
     def test_staff_and_client_usernames_cannot_collide(self):
         st, j, _ = self.s.req("POST", "/api/p/staff/clients", {"name": "Clash Person", "email": "clash@example.com",
                                                                 "username": self.s.staff_user.upper(), "password": secrets.token_urlsafe(12),

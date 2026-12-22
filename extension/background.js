@@ -708,6 +708,12 @@ async function capture(tab, trigger, page, opts) {
   else if (pageHost && freshHost2 !== pageHost) shotNote = "no screenshot: the tab had moved to another site";
   if (!shotNote) try {
     await new Promise((r) => setTimeout(r, 500));
+    /* frame the confirmation again now, in the page's top frame: the crop must match the picture, not the moment the
+       confirmation first appeared */
+    try {
+      const fr = await chrome.tabs.sendMessage(fresh.id, { type: "reframe" }, { frameId: 0 });
+      if (fr && fr.found) { page.shotRegion = fr; await new Promise((r) => setTimeout(r, 120)); }
+    } catch (e) { /* no content script answered: keep the first framing */ }
     shot = await ownUIShot(fresh);
     /* a shot taken while the confirmation is still painting comes out nearly blank; one retry fixes it */
     if (!shot || shot.length < 20000) {
@@ -853,6 +859,15 @@ async function capture(tab, trigger, page, opts) {
     await elog("info", "capture saved", j.id + " · " + body.title);
     rtrace(tid, "capture saved", j.id + (j.duplicateOf ? " (duplicate of " + j.duplicateOf + ")" : "") + (shot ? " with screenshot" : " - " + shotNote));
     if (shotLater) await S.set({ ["shotFor:" + tid]: { id: j.id, host: pageHost, url: String(body.url || ""), at: Date.now() } });
+    /* the page did not show which resume went (LinkedIn's saved resume, a profile on the site): ask now, once for this
+       client and site. The server prepared the question; it waits in the popup, and the badge says so. */
+    if (j.resumeGap && !j.duplicateOf) {
+      await note({ id: j.id, client: ci.name || ci.id, time: body.time, title: body.title, trigger: trigger,
+                   status: "filed - which resume went?", resumeGap: j.resumeGap });
+      try { chrome.action.setBadgeText({ text: "?", tabId: tid }); chrome.action.setBadgeBackgroundColor({ color: "#e0a21b", tabId: tid }); } catch (e) {}
+      ui(tid, "info", "Filed. " + (j.resumeGap.site || "This site") + " did not show which resume went: open the extension and answer once (base or tailored). Every application on this site after that uses the same answer.");
+    }
+    if (j.reapplyOf) ui(tid, "info", "Filed as a re-apply: this client applied to this job before. Both applications are kept and linked to each other.");
     if (!shot) {
       /* A capture saved without its picture is the one gap that turns into a "no proof" row weeks later, so it is
          asked for here, in the tab it happened in, while the page is still open. A background tab keeps the prompt
@@ -1346,6 +1361,17 @@ chrome.runtime.onMessage.addListener((m, sender, reply) => {
         }
         reply({ ok: !r.mismatch, mismatch: !!r.mismatch, text: r.text || "" });
       } catch (e) { reply({ ok: true }); }
+      return;
+    }
+    if (m.type === "appliedBefore") {
+      /* a job page opened: has this client applied to it already? Quiet when no client is picked. */
+      try {
+        const cid = (await effectiveClient(tab ? tab.id : 0, { fast: true })).id || "";
+        if (!cid || cid === "unassigned") { reply({ ok: true, applied: [] }); return; }
+        const r = await api("/api/p/applied-before?client=" + encodeURIComponent(cid) + "&url=" + encodeURIComponent(m.url || "") + "&jobId=" + encodeURIComponent(m.jobId || ""), { method: "GET" });
+        const d = await r.json().catch(() => ({}));
+        reply({ ok: r.ok, applied: (r.ok && d.applied) || [] });
+      } catch (e) { reply({ ok: false, applied: [] }); }
       return;
     }
     if (m.type === "resumeMemory") {

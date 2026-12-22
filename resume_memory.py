@@ -102,7 +102,7 @@ def apply_to_capture(srv, rec):
         rec["resumeFromMemory"] = host
         return rec
     rec["resumeGap"] = {"host": host, "site": label_for(host),
-                        "ask": "This page did not give us the resume. Use the base resume on file, or upload the one you used here - once, and every " + label_for(host) + " application after this uses it without asking."}
+                        "ask": "Which resume went with this application? " + label_for(host) + " did not show it. The base resume on file, or one tailored for this kind of job? Asked once: every " + label_for(host) + " application for this client after this uses the same answer."}
     return rec
 
 

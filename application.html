@@ -287,13 +287,15 @@ function render(j,cap,dash){
   if(tiles.length)h+='<div class="ap-tiles">'+tiles.map(function(t){return '<div class="ap-tile"><span>'+t[0]+'</span><b>'+t[1]+'</b>'+(t[2]?'<i>'+t[2]+'</i>':'')+'</div>';}).join("")+'</div>';
 
   var main="",side="";
+  if(j.reapplyOf){var fd="";try{fd=new Date(j.reapplyFirstAt).toLocaleDateString("en-GB",{day:"numeric",month:"short",year:"numeric"})}catch(e){}
+    main+=note("amber",'<b>Applied to this job a second time.</b> '+(fd?'The first application went on '+esc(fd)+'. ':'')+'Both are kept and linked. <a href="application.html?id='+encodeURIComponent(j.reapplyOf)+'">Open the first application</a>');}
   (function(){
     var W=[],t0=j.tailored,wc=cap.whatChanged||{},tl=e.tailoring||{};
     var nChanged=(t0&&t0.ready&&(t0.changes||[]).length)||(wc.kind==="tailored"&&wc.diff&&wc.diff.changed)||0;
     if(nChanged)W.push([IC.file,"Resume tailored",nChanged+(nChanged===1?" line":" lines")+" rewritten for this job"]);
     else if(wc.kind==="unchanged-high")W.push([IC.file,"Resume checked","already a strong fit, sent as it is"]);
     else if(j.resume&&j.resume.kind==="built-on-site")W.push([IC.file,"Profile filled in","typed into the site\u2019s own fields"]);
-    else if(rs.name||baseNm)W.push([IC.file,"Resume sent",esc(rs.name||baseNm)]);
+    else if(rs.name||(cap.resumeSource&&!cap.resumeGap&&baseNm))W.push([IC.file,"Resume sent",esc(rs.name||baseNm)]);
     var kws=(wc.diff&&wc.diff.keywordsAdded)||tl.skillsEmphasised||[];
     if(kws.length)W.push([IC.target,"Skills brought forward",esc(kws.slice(0,4).join(", "))+(kws.length>4?" and "+(kws.length-4)+" more":"")]);
     var all=cap.filled||[],wr=all.filter(function(a){var w=String(a.value||"").trim().split(/\s+/).length;return w>=25||(/(why|cover letter|message|describe|reason|summary|about you|motivat|explain)/i.test(a.label||"")&&w>=8);});
@@ -352,7 +354,7 @@ function render(j,cap,dash){
   var rb="";
   if(rs.name){
     rb+='<div class="ap-file">'+IC.file+'<div><b>'+esc(rs.name)+'</b><span>'+(rs.version!=null?'Version '+esc(String(rs.version))+' · ':'')+'the exact file that was sent</span></div>'+(rs.stored?'<a class="btn ghost" href="'+esc(safeUrl(dlResume))+'">'+IC.dl+'Download</a>':'')+'</div>';
-    if(!rs.stored){var baseName=(rf.base||{}).name||"";rb+=note("blue",'A copy of this file was not kept, only its fingerprint.'+(baseName?' The resume on file today is <b>'+esc(baseName)+'</b>. <a href="#" id="openbase">Download it</a>':''));}
+    if(!rs.stored){var baseName=(rf.base||{}).name||"";rb+=note("blue",(rs.deletedAt?'The file copy was deleted after the keep period. Its fingerprint and what was changed for this job are kept.':'A copy of this file was not kept, only its fingerprint.')+(baseName?' The resume on file today is <b>'+esc(baseName)+'</b>. <a href="#" id="openbase">Download it</a>':''));}
     if(rf.base&&rf.base.name){var rel=rf.relation||"";
       if(rel==="same"||rel==="same-file-other-name")rb+=note("green",'The same file as your base resume, <b>'+esc(rf.base.name)+'</b>'+(rel==="same-file-other-name"?', under a different name':'')+'.');
       else if(rel==="different")rb+=note("blue",'A different file from your base resume, <b>'+esc(rf.base.name)+'</b>.');}
@@ -361,8 +363,11 @@ function render(j,cap,dash){
     rb+=note("blue",'<b>No file was uploaded.</b> The site built your profile from its own fields.');
     var bf=(j.resume.fields||[]).filter(function(f){return f.value;}).slice(0,8);
     if(bf.length)rb+='<div class="ap-qa">'+bf.map(function(f){return '<div><span class="q">'+esc(f.label||"Answer")+'</span><span class="a">'+esc(String(f.value).slice(0,300))+'</span></div>';}).join("")+'</div>';
-  }else if((j.resume&&j.resume.name)||baseNm){
-    rb+='<div class="ap-file">'+IC.file+'<div><b>'+esc((j.resume&&j.resume.name)||baseNm)+'</b><span>your base resume</span></div><a class="btn ghost openbase" href="#">'+IC.dl+'Open</a></div>';
+  }else if(cap.resumeGap){
+    /* the site sent a resume it had saved (LinkedIn, a profile) and the page never said which: never guess the base */
+    rb+=note("amber",'<b>Which resume went is not recorded yet.</b> '+esc(cap.resumeGap.site||"The site")+' sent a resume saved on the site, and the page did not show which one. Your consultant answers this once for this site.'+(IS_STAFF?' <a href="'+esc(cap.proofPage||("capture.html?id="+encodeURIComponent(j.id)))+'">Answer it now</a>':''));
+  }else if((j.resume&&j.resume.name)||(cap.resumeSource&&baseNm)){
+    rb+='<div class="ap-file">'+IC.file+'<div><b>'+esc((j.resume&&j.resume.name)||baseNm)+'</b><span>'+esc(cap.resumeSource?cap.resumeSource.charAt(0).toUpperCase()+cap.resumeSource.slice(1):"your base resume")+'</span></div><a class="btn ghost openbase" href="#">'+IC.dl+'Open</a></div>';
   }
   var t=j.tailored;
   if(t&&t.ready&&(t.changes||[]).length){
@@ -409,7 +414,7 @@ function render(j,cap,dash){
   var jb='<div class="ap-kvs">'+kv("Role",aiv(role,"jobTitle"))+kv("Company",aiv(company,"company"))+kv("Where",aiv(place,"location"))+kv("Work mode",aiv(mode,"workMode"))+kv("Type",aiv(etype,"employmentType"))+kv("Pay",aiv(pay,"salary"))+kv("Experience",aiv(exp,"experienceAsked"))+
     kv("Posting",cap.links&&cap.links.posting?'<a href="'+esc(safeUrl(cap.links.posting))+'" target="_blank" rel="noopener">'+esc(hostOf(cap.links.posting)||"Open")+' &rarr;</a>':"")+
     kv("Applied at",cap.links&&cap.links.appliedAt?'<a href="'+esc(safeUrl(cap.links.appliedAt))+'" target="_blank" rel="noopener">'+esc(hostOf(cap.links.appliedAt)||"Open")+' &rarr;</a>':"")+'</div>';
-  if(Object.keys(j.aiFilled||{}).length)jb+='<p class="ap-small"><span class="yx-ai">AI</span> marks a detail the capture missed that AI read from the saved job page. Point at it to see the exact words it came from. The receipt keeps only what was captured when it was sent.</p>';
+  if(Object.keys(j.aiFilled||{}).length)jb+='<p class="ap-small"><span class="yx-ai">AI</span> marks a detail the capture missed that AI read from the saved job page or, when none was saved, from the job posting link. Point at it to see the exact words it came from. The receipt keeps only what was captured when it was sent.</p>';
   var jd=rec(meta.jobDescription)||rec((cap.capture||{}).job&&(cap.capture||{}).job.pageText)||"";
   if(jd)jb+='<details class="ap-more"><summary>Read the job description as it was captured</summary><div class="jd">'+esc(String(jd).slice(0,6000))+'</div></details>';
   main+=card("job",IC.brief,"The job",jb,"");

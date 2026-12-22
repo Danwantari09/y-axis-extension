@@ -98,6 +98,37 @@ class AiFillTest(unittest.TestCase):
         self.assertEqual(ai_fill.fill_one(srv, "cap-1", ask=boom), {})
         self.assertNotIn("aiTriedAt", srv.cap()["meta"])
 
+    def test_reads_the_posting_link_when_no_page_text_was_saved(self):
+        srv = FakeServer(pageText="", job={"url": "https://careers.lucerne.example/jobs/12"})
+        seen = []
+
+        def fetch(s, c):
+            seen.append(c["id"])
+            return PAGE + " " * 10 + "More about the team and the product we build together every day.", "https://careers.lucerne.example/jobs/12"
+        kept = ai_fill.fill_one(srv, "cap-1", fetch=fetch, ask=model({
+            "location": {"value": "Zurich, Switzerland", "quote": "Zurich, Switzerland"}}))
+        self.assertEqual(seen, ["cap-1"])
+        self.assertIn("location", kept)
+        m = srv.cap()["meta"]
+        self.assertEqual(m["locationSource"], ai_fill.SOURCE_LINK)
+        self.assertEqual(m["aiFilled"]["location"]["from"], "link")
+
+    def test_does_not_fetch_when_the_page_text_is_there(self):
+        srv = FakeServer()
+        PAGE_LONG = PAGE + " Our team builds tools used by clinics across Europe, and you will own the roadmap end to end."
+        srv.cap()["pageText"] = PAGE_LONG
+
+        def fetch(s, c):
+            raise AssertionError("must not fetch")
+        ai_fill.fill_one(srv, "cap-1", fetch=fetch, ask=model({}))
+
+    def test_nothing_to_read_means_no_model_call(self):
+        srv = FakeServer(pageText="")
+
+        def ask(p):
+            raise AssertionError("must not ask")
+        self.assertEqual(ai_fill.fill_one(srv, "cap-1", fetch=lambda s, c: ("", ""), ask=ask), {})
+
     def test_off_without_a_model_key(self):
         srv = FakeServer()
         srv.GEMINI_KEY = ""
