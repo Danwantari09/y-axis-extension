@@ -424,9 +424,13 @@ function render(j,cap,dash){
   main+=card("timeline",IC.clock,"What has happened",'<ol class="ap-tl">'+tl.map(function(x){return '<li><b>'+esc(x.label)+'</b><span>'+esc([fmt(x.at),x.detail].filter(Boolean).join(" · "))+'</span></li>';}).join("")+stands+'</ol>',"");
 
   /* ---- 4. fit ---- */
-  if(fit.pct!=null&&fit.pct>0){
-    var cls=fit.pct>=70?"hi":(fit.pct>=40?"mid":"lo");
-    var fb='<div class="ap-fit"><div class="ring '+cls+'">'+fit.pct+'%</div><p>'+fit.pct+'% of the skills this posting names are in the resume that was sent. A keyword match, not a judgement of you.</p></div>';
+  /* Skills, counted: "6 of 8 skills the ad names", never a bare percentage - 100% over two keywords reads as a promise.
+     Shown only when the ad names at least three skills from the list, so the count means something. */
+  var ftot=fit.total||((fit.matched||[]).length+(fit.missing||[]).length),fsent=(fit.matched||[]).length;
+  if(ftot>=3){
+    var cls=fsent/ftot>=0.7?"hi":(fsent/ftot>=0.4?"mid":"lo");
+    var fb='<div class="ap-fit"><div class="ring '+cls+'"><span style="font-size:.8em">'+fsent+'/'+ftot+'</span></div><p><b>'+fsent+' of the '+ftot+' skills this ad names</b> are in the resume that was sent. A keyword count from the ad itself, not a judgement of you.</p></div>';
+    if(fit.base&&fit.base.count!==fsent)fb+=note(fit.base.count<fsent?"green":"blue",'<b>The resume was changed for this job.</b> The base resume had '+fit.base.count+' of these '+ftot+' skills; the one sent has '+fsent+'.');
     if((fit.matched||[]).length)fb+='<div class="ap-sub">In your resume</div><div class="chips">'+chipList(fit.matched,"","")+'</div>';
     if((fit.missing||[]).length)fb+='<div class="ap-sub">Named by the job, not in the resume</div><div class="chips">'+chipList(fit.missing,"w","")+'</div>';
     main+=card("match",IC.target,"How well it fit",fb,"");

@@ -2145,6 +2145,14 @@ def save_capture(p):
         m = jd_match(jd_for_match, resume_text)
         m["resumeSource"] = resume_src
         m["resumeFile"] = (rec.get("resume") or {}).get("name") or ""
+        # a resume changed for this job: the same ad measured against the base resume too, so the record can say
+        # "3 of 8 of the ad's skills in the base resume, 6 of 8 in the one sent" - from the files, not a claim
+        if resume_src != "the resume on the client's profile" and rec["clientId"] not in ("", "unassigned"):
+            with LOCK:
+                base_t = str((profiles().get(rec["clientId"]) or {}).get("resume") or "")
+            if base_t and base_t.strip() != resume_text.strip():
+                b = jd_match(jd_for_match, base_t)
+                m["base"] = {"matched": b["matched"], "missing": b["missing"], "pct": b["pct"]}
         rec["match"] = m
     with LOCK:
         caps = jread("captures.json", [])
@@ -3161,12 +3169,18 @@ def repair_reads(now=None):
             c["jdOnlyAt"] = now or time.strftime("%Y-%m-%dT%H:%M:%S%z")
             touched = True
             if stray:
-                prof = profiles().get(c.get("clientId")) or {}
-                rt = str(prof.get("resume") or "")
-                if rt:
-                    nm = jd_match(jd, rt)
-                    for k in ("terms", "matched", "missing", "pct"):
-                        m[k] = nm[k]
+                # filtered, not measured again: the stored lists were measured against the resume that went (which
+                # may not be the base one), and the ad is part of the page they were read from, so dropping the
+                # terms the ad does not name is exact
+                for holder in (m, m.get("base") if isinstance(m.get("base"), dict) else None):
+                    if not holder:
+                        continue
+                    holder["matched"] = [k for k in (holder.get("matched") or []) if k in terms]
+                    holder["missing"] = [k for k in (holder.get("missing") or []) if k in terms]
+                    if "terms" in holder:
+                        holder["terms"] = [k for k in (holder.get("terms") or []) if k in terms]
+                    n = len(holder["matched"]) + len(holder["missing"])
+                    holder["pct"] = round(100 * len(holder["matched"]) / n) if n else None
                 c.setdefault("repairs", []).append({"at": c["jdOnlyAt"], "what": ["skills read from the job ad only: dropped " + ", ".join(stray)]})
                 fixed.append((c.get("id"), ["skills: dropped " + ", ".join(stray)]))
                 remake.append(c.get("id"))

@@ -209,6 +209,52 @@ var CONFIRM = /(application (has been |was )?(received|submitted|sent|complete)|
     });
     return out.join(", ");
   }
+  /* Recruiter questions asked in a chat window (Naukri's apply chatbot, some ATS bots). Most answers are a click on
+     an option chip, not a typed line and Enter, so the keydown listener alone missed them: the record said "no
+     questions" for an apply that answered five. The transcript itself is read instead - each answer bubble paired
+     with the question bubble before it - and kept as it grows, because the window closes when the apply is sent. */
+  var chatSnap = [];
+  function chatTranscript() {
+    var out = [];
+    try {
+      var boxes = document.querySelectorAll("[class*='chatbot'], [class*='chatBot'], [class*='ChatBot'], [id*='chatbot'], [class*='chat-container'], [class*='chatContainer']");
+      for (var b = 0; b < boxes.length; b++) {
+        var box = boxes[b];
+        if (box.closest("[data-ys-ui]")) continue;
+        var items = box.querySelectorAll("li, [class*='botItem'], [class*='userItem'], [class*='bot-msg'], [class*='user-msg'], [class*='botMsg'], [class*='userMsg']");
+        var q = "";
+        for (var i = 0; i < items.length; i++) {
+          var it = items[i];
+          if (it.querySelector("li")) continue;                    // a wrapper, not a bubble
+          var cls = String(it.className || "") + " " + String((it.firstElementChild || {}).className || "");
+          var t = String(it.innerText || "").replace(/\s+/g, " ").trim();
+          if (!t || t.length > 600) continue;
+          if (/user|self|sent|right|candidate|answer/i.test(cls)) {
+            if (q && !SENSITIVE.test(q)) out.push({ label: q.slice(0, 160), name: "chat", type: "chat", value: t.slice(0, 2000) });
+            q = "";
+          } else if (/bot|question|recruiter|left|received/i.test(cls)) {
+            q = t;                                               // the latest question asked before an answer
+          }
+        }
+      }
+    } catch (e) {}
+    return out;
+  }
+  setInterval(function () {
+    try {
+      if (typeof IS_TOP !== "undefined" && !IS_TOP) return;
+      var t = chatTranscript();
+      if (t.length >= chatSnap.length) chatSnap = t;
+    } catch (e) {}
+  }, 1500);
+  function withChat(fields) {
+    var seen = {}, out = [];
+    fields.concat(chatSnap).forEach(function (f) {
+      var k = String(f.label || "").toLowerCase() + "|" + String(f.value || "").toLowerCase();
+      if (seen[k]) return; seen[k] = 1; out.push(f);
+    });
+    return out;
+  }
   function collect() {
     var fields = [], files = [];
     controls().forEach(function (el) {
@@ -242,7 +288,7 @@ var CONFIRM = /(application (has been |was )?(received|submitted|sent|complete)|
       fields.push({ label: label, name: el.name || "", type: type, /* a written answer (cover letter, "why us") is kept whole, up to 6000 characters; a short field keeps 300 */
       value: blank ? "" : String(value).slice(0, (type === "textarea" || el.isContentEditable) ? 6000 : 300) });
     });
-    return { fields: fields.slice(0, 80), files: files };
+    return { fields: withChat(fields).slice(0, 80), files: files };
   }
 
   /* The signed-in LinkedIn profile: the name from the global nav photo's alt text (or the profile heading),
@@ -2396,7 +2442,7 @@ function siteName() {
     }
     if (text && !b.meta.confirmationText) b.meta.confirmationText = text.replace(/\s+/g, " ").trim().slice(0, 300);
     var cc = collect();
-    if (chatAnswers.length) cc.fields = cc.fields.concat(chatAnswers);
+    if (chatAnswers.length) cc.fields = withChat(cc.fields.concat(chatAnswers));
     b.fields = cc.fields; b.files = cc.files;
     if (resumeBuiltOnSite(cc)) b.resumeBuiltOnSite = true;
     if (cc.fields.length || cc.files.length) b.signals = signals(cc);
@@ -2606,7 +2652,7 @@ function siteName() {
     if (document.title !== lastTitle) { lastTitle = document.title; trace("title changed", document.title); }
     if (location.href === lastUrl) return;
     trace("address changed", location.origin + location.pathname);
-    lastUrl = location.href; done = false; pillFor = null; applyClick = null; chatAnswers = [];
+    lastUrl = location.href; done = false; pillFor = null; applyClick = null; chatAnswers = []; chatSnap = [];
     var old = document.getElementById("jss-pill"); if (old) old.remove();
     checkJob(); checkConfirm();
   }, 1000);

@@ -231,7 +231,12 @@ def _capture_payload(srv, cap, prof, rc, receipt_from=""):
         "filedBy": _filer_name(srv, cap.get("by")),
         # the job ad on its own, as the page shows it; the skill match is measured against exactly this text
         "jdText": jd,
-        "fit": {"pct": mm.get("pct"), "matched": mm.get("matched") or [], "missing": (mm.get("missing") or [])[:3],
+        "fit": {"pct": mm.get("pct"), "matched": mm.get("matched") or [], "missing": mm.get("missing") or [],
+                "total": len(mm.get("terms") or []),
+                # the same ad against the base resume, when a different resume went: what the change did, in skills
+                "base": (lambda bt: (lambda b: {"matched": b.get("matched") or [], "count": len(b.get("matched") or [])})(
+                    srv.jd_match(jd, bt, (prof or {}).get("skills") or []))
+                    if bt and used and bt.strip() != str(used).strip() else None)(str((prof or {}).get("resume") or "")),
                 "resumeHash": (r.get("sha256") or "")[:16], "basis": mm.get("basis")},
         "whatChanged": jobs_fit.what_changed(used, str((prof or {}).get("resume") or ""), mm.get("pct"), mm.get("missing") or []),
         # the receipt lines: both addresses, the file that went with its version and fingerprint, what the page let us
@@ -1412,7 +1417,15 @@ def _job(srv, c, rc, outs):
         "shotWhy": _shot_reason(c),
         "confirmedBy": c.get("confirmedBy") or ("state" if c.get("kind") == "confirmation" else ""),
         "net": c.get("net") or None,
-        "answers": len(c.get("fields") or []),
+        # answers actually given: an empty field, and the board's own search bar ("Enter keyword, designation, or
+        # companies"), are not answers - they made a Naukri one-click apply read "3 answered"
+        "answers": sum(1 for f in (c.get("fields") or []) if isinstance(f, dict) and str(f.get("value") or "").strip()
+                       and not re.search(r"^(enter )?(keyword|designation|skills?, designations?|location|search)|^select experience$",
+                                         str(f.get("label") or "").strip(), re.I)),
+        # the ad's skills found in the resume that went, and in the base resume when a different one went
+        "skills": (lambda m: {"total": len(m.get("terms") or []), "sent": len(m.get("matched") or []),
+                              "base": (len((m.get("base") or {}).get("matched") or []) if m.get("base") else None)}
+                   if (m.get("terms") or []) else None)(c.get("match") or {}),
         # answers written for this job (a cover letter, "why this company"): the label and how long, not the text
         "written": [{"label": str(f.get("label") or f.get("name") or "")[:60], "words": len(str(f.get("value") or "").split())}
                     for f in (c.get("fields") or []) if isinstance(f, dict) and len(str(f.get("value") or "").split()) >= 25

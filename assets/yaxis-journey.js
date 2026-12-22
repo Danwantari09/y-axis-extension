@@ -41,11 +41,19 @@
     if(st==="rejected")return ["Not selected","no"];
     return ["Waiting","now"];
   }
+  /* the resume step's second line: what changed, as the ad's skills found in the base resume and in the one sent */
+  function resumeLine(j,rw){
+    var k=(j.effort||{}).skills;
+    if(k&&k.total&&k.base!=null&&k.base!==k.sent)return k.base+" \u2192 "+k.sent+" of "+k.total+" skills";
+    return rw;
+  }
+  /* Only steps that really happened are shown. A step with nothing behind it ("None asked", a match % worked out
+     over two skills) is left out: an empty step reads as work that was skipped, and a 100% over a handful of
+     keywords reads as a promise. */
   function steps(j){
     var e=j.effort||{},S=[],ps=proofState(j),r=reply(j),n=answersN(j),rw=resumeWord(j);
-    if(e.matchPct!=null&&e.matchPct>0)S.push(["Matched",e.matchPct+"% match","ok","target"]);
-    if(rw)S.push(["Resume",rw,"ok","file"]);
-    S.push(["Questions",n?n+" answered":"None asked","ok","form"]);
+    if(rw)S.push([rw==="Tailored for this job"?"Tailored":"Resume",resumeLine(j,rw==="Tailored for this job"?"For this job":rw),"ok","file"]);
+    if(n)S.push(["Questions",n+" answered","ok","form"]);
     S.push(["Sent",day(j.date)||"Sent","ok","mail"]);
     S.push(["Proof",ps==="ok"?"Saved":ps==="wait"?"Waiting":"Being checked",ps==="ok"?"ok":"warn","shield"]);
     S.push(["Reply",r[0],r[1],"reply"]);
@@ -79,7 +87,7 @@
     var ps=proofState(j),rw=resumeWord(j),n=answersN(j),b=[];
     b.push(ps==="ok"?'<span class="yb ok">'+ic("check")+'Confirmed</span>':ps==="wait"?'<span class="yb warn">Waiting to confirm</span>':'<span class="yb warn">Proof being checked</span>');
     if(rw)b.push('<span class="yb">'+esc(rw==="Sent"?"Resume sent":rw)+'</span>');
-    b.push('<span class="yb">'+(n?n+(n===1?" question":" questions")+" answered":"No questions")+'</span>');
+    if(n)b.push('<span class="yb">'+n+(n===1?" question":" questions")+' answered</span>');
     if(j.reapplyOf)b.push('<span class="yb warn">Re-applied</span>');
     var w=(j.effort||{}).written||[];
     if(w.length){var cl=w.filter(function(x){return /cover/i.test(x.label)})[0];
