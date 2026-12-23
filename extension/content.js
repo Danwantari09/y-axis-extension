@@ -2728,6 +2728,12 @@ function siteName() {
     if (!el) return;
     var t = (el.innerText || el.value || "").replace(/\s+/g, " ").trim();
     if (/^(easy apply|apply|apply now|quick apply|1-click apply|one click apply|apply for (this )?job)$/i.test(t)) {
+      /* a new Easy Apply: the last application's Submit and its replies end here. A reply that came while the next
+         form was still on its resume step was filed as that job's application, two minutes before its own Submit */
+      if (IS_LI && /^easy apply$/i.test(t)) {
+        lastFinalSubmit = 0; recentIntent = false; netSignal = null; liConfirmedAt = 0;
+        if (netWait) { clearInterval(netWait); netWait = null; }
+      }
       applyClick = { t: Date.now(), applied: appliedButtons() };
       /* the page the person clicked Apply on IS the job page: keep its details now (title, company,
          description), before the site moves to its confirmation page */

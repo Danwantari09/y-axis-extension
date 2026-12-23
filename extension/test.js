@@ -520,6 +520,7 @@ async function more3() {
     ok('resume name: the hint and the badge stay out of it', fileNameIn('Select a resume in DOC, DOCX, or PDF format that is less than 2MB\nPDF\n1-Sample_Resume.pdf\n12/14/2026') === '1-Sample_Resume.pdf');
     ok('resume name: a badge on the same line is dropped', fileNameIn('PDF 1-Sample_Resume.pdf') === '1-Sample_Resume.pdf');
     ok('resume name: spaces inside a name are kept', fileNameIn('My Sample CV.docx') === 'My Sample CV.docx');
+    ok('a new Easy Apply ends the last Submit and its replies', /easy apply\$\/i\.test\(t\)\) \{\s*lastFinalSubmit = 0; recentIntent = false; netSignal = null/.test(cs3));
     const otherJob = new Function(cut(bgSrc, 'function otherJob(', 'async function capture(') + '; return otherJob;')();
     ok('earlier job in the tab: another job id is not this application', otherJob({ meta: { jobId: '1' } }, { jobId: '2' }) === true);
     ok('earlier job in the tab: the same id, or none, is kept', !otherJob({ meta: { jobId: '1' } }, { jobId: '1' }) && !otherJob({ meta: {} }, { jobId: '1' }) && !otherJob(null, { jobId: '1' }));
