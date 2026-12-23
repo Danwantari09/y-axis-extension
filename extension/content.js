@@ -1280,7 +1280,7 @@ var CONFIRM = /(application (has been |was )?(received|submitted|sent|complete)|
       if (!m.company && inheritedJob.company) { m.company = inheritedJob.company; m.companySource = "the job page that opened this tab"; }
       m.openedFrom = inheritedJob.url || "";
     }
-    return { url: location.origin + location.pathname, title: document.title, time: new Date().toISOString(), meta: m, pageSeenAt: PAGE_SEEN_AT };
+    return { url: location.origin + location.pathname, title: document.title, time: new Date().toISOString(), meta: m, pageSeenAt: PAGE_SEEN_AT, firstFieldAt: firstFieldAt || "" };
   }
 
   /* 1. a job page */
@@ -1848,7 +1848,7 @@ function siteName() {
     var lines = String(raw || "").split(/[\r\n]+/);
     for (var i = 0; i < lines.length; i++) {
       var m = lines[i].replace(/\s+/g, " ").trim().match(/([^\n\/\\<>:"|?*]{1,100}\.(?:pdf|docx?|rtf|odt))(?![a-z])/i);
-      if (m) return m[1].replace(/^(?:PDF|DOCX?|RTF)\s+/, "").trim().slice(0, 120);
+      if (m) return m[1].replace(/^(?:PDF|DOCX?|RTF)\s+/, "").replace(/^Download\s+(?=\S)/, "").trim().slice(0, 120);
     }
     return "";
   }
@@ -2188,15 +2188,23 @@ function siteName() {
     return /^(submit\b|send( my| your)? application|finish\b|complete( your| my)? application|confirm and submit)/i.test(t);
   }
   var lastFinalSubmit = 0;
+  /* LinkedIn's last step is a review: a summary and "Submit application", often with nothing left to fill in. The
+     click used to count only when form boxes were in view, so those submits left no trace, and closing the tab lost
+     them. On LinkedIn the button's own words, or the apply address, are enough. */
+  function liSubmit(btnText) {
+    return IS_LI && isFinalSubmit(btnText) && (/^submit( my| your)? application\b/i.test(String(btnText || "").trim()) || applyContext());
+  }
   function intent(why, btnText) {
     /* A submit inside an apply window counts even when the job details could not be read: dropping it
        silently is how a real application goes missing with no record anywhere. */
-    var inApplyWin = applyContext();
+    var inApplyWin = applyContext() || liSubmit(btnText);
     if (!jobContext() && !inApplyWin) return;   // a submit on a page that is not a job application is not an application
     var c = collect(); var b = base(); b.type = "submitIntent"; b.fields = c.fields; b.files = c.files; b.signals = signals(c); b.why = why;
     /* the last moment the form still exists: after the submit the page is replaced by the confirmation, and a rule
        asked about the resume there would be judging a page that no longer has a form on it */
     b.resumeBuiltOnSite = resumeBuiltOnSite(c);
+    b.canConfirm = mayConfirmHere();       // asked now: a tab that is closed next cannot be asked later
+    seenSent = false;
     var sr = siteResumeName();
     b.siteResume = sr ? { name: sr.name, how: sr.how, uploadedOn: sr.uploadedOn || "" } : null;
     /* LinkedIn showed no name at all: the question is asked after filing instead of never */
@@ -2205,7 +2213,7 @@ function siteName() {
     /* Inside an apply window a submit click counts even with few fields read: LinkedIn's review step
        shows almost no inputs, which is why an Easy Apply submission had no fallback when the toast was
        missed and the application was lost with no record at all. */
-    var inApply = applyContext();
+    var inApply = applyContext() || liSubmit(btnText);
     b.appLike = (c.files.length > 0 || b.signals.emails.length > 0 || b.signals.phones.length > 0 || inApply)
       && (c.fields.length >= 3 || inApply) && !STEP_BTN.test(String(btnText || "").trim())
       && !APPLY_BTN.test(String(btnText || "").replace(/\s+/g, " ").trim());   // #20: "Apply" opens, it does not submit
@@ -2225,6 +2233,19 @@ function siteName() {
     }
   }
   var keepTabShown = false;
+  /* The site has said yes. Told to the background at once, before the wait for a good picture: that wait takes about
+     three seconds on LinkedIn, and a tab closed inside it used to take the whole application with it. */
+  var seenSent = false;
+  function announceSeen(how, text) {
+    if (seenSent || !IS_TOP) return;
+    seenSent = true;
+    try {
+      var b = base(); b.type = "confirmSeen"; b.how = how; b.logoUrl = companyLogoUrl(b.meta.company);
+      if (text && !b.meta.confirmationText) b.meta.confirmationText = String(text).replace(/\s+/g, " ").trim().slice(0, 300);
+      b.shotRegion = proofRegion();
+      send(b);
+    } catch (e) { /* the normal capture still follows */ }
+  }
   document.addEventListener("submit", function (e) {
     var sb = e.submitter; var sbt = sb ? (sb.innerText || sb.value || "") : "";
     if (isFinalSubmit(sbt)) lastFinalSubmit = Date.now();
@@ -2240,7 +2261,7 @@ function siteName() {
     var inApplyBox = IS_LI && applyBoxes().some(function (bx) { return containsDeep(bx, el); });
     /* #20 / (b): only a final submit-like control; "Apply" / "Apply now" / "Easy Apply" and Easy Apply's Next or Review
        steps never are, however many controls the page shows */
-    if (isFinalSubmit(el.innerText || el.value || "") && (visibleControls() > 3 || inApplyBox)) intent("button click", el.innerText || el.value || "");
+    if (isFinalSubmit(el.innerText || el.value || "") && (visibleControls() > 3 || inApplyBox || liSubmit(el.innerText || el.value || ""))) intent("button click", el.innerText || el.value || "");
   }, true);
 
   /* 4. the confirmation. Page load, or a single-page app that changes in place.
@@ -2600,6 +2621,7 @@ function siteName() {
     /* this submit is answered: LinkedIn's address change right after clears "done", and the same submit must not
        confirm a second time */
     if (IS_LI) { lastFinalSubmit = 0; recentIntent = false; liConfirmedAt = Date.now(); }
+    announceSeen(how, text);
     /* give the site a moment to finish drawing the confirmation, then wait out anything that would ruin the
        frame: a loading scrim, or a promo over the middle. Bounded at 14 s; after that the capture is still
        filed, but the proof is marked doubtful instead of being called proof. */
@@ -2677,16 +2699,20 @@ function siteName() {
     var rule = shotRuleFor(location.hostname);
     var best = null;
     try {
-      var els = document.querySelectorAll(rule.sel);
+      /* LinkedIn's "Your application was sent" window is a fixed <dialog>, sometimes in a shadow root: neither has an
+         offsetParent, so it was on screen, in the picture, and still reported as not found */
+      var els = deepAll(rule.sel);
       for (var i = 0; i < els.length; i++) {
         var e = els[i];
-        if (!e.offsetParent) continue;
+        if (!e.offsetParent && !visibleEl(e)) continue;
         var t = (e.innerText || "").replace(/\s+/g, " ").trim();
         if (!t || t.length > 400) continue;
         if (!CONFIRM.test(t)) continue;
         if (!best || t.length < best.t.length) best = { el: e, t: t };
       }
       if (!best && confirmHint && confirmHint.el && confirmHint.el.offsetParent) best = { el: confirmHint.el, t: confirmHint.t };
+      /* LinkedIn redraws the panel: the line that was found a moment ago may be a new element by now */
+      if (!best && IS_LI && liConfirmedAt) { var again = tightConfirmEl(liStatusEl()); if (again) best = again; }
       if (!best) return { rule: rule.id, name: rule.name, found: false };
       try { best.el.scrollIntoView({ block: "center", inline: "nearest", behavior: "instant" }); } catch (err) {}
       var r = best.el.getBoundingClientRect();
@@ -2757,7 +2783,9 @@ function siteName() {
   function tightConfirmEl(root) {
     try {
       if (!root) return null;
-      var best = null, all = root.querySelectorAll("*");
+      /* the element itself counts too: LinkedIn's status line is one small element with nothing inside it, and looking
+         only inside it found nothing, so the proof was filed as "nothing carried the wording" */
+      var best = null, all = [root].concat(deepAll("*", root));
       for (var i = 0; i < all.length; i++) {
         var e = all[i];
         if (!e.offsetParent) continue;
@@ -2768,6 +2796,15 @@ function siteName() {
       }
       return best;
     } catch (e) { return null; }
+  }
+  /* LinkedIn's own "Application status - Application submitted now" line on the job panel */
+  function liStatusEl() {
+    var ls = deepAll("section,div,li,p,span").filter(function (e) {
+      if (!e.offsetParent || inChat(e) || ownUi(e)) return false;
+      var tx = String(e.innerText || "").replace(/\s+/g, " ").trim();
+      return tx.length <= 160 && /\bapplication submitted\b/i.test(tx);
+    });
+    return ls.length ? ls[ls.length - 1] : null;
   }
   function liDialogText() {
     var t = "";
@@ -2799,13 +2836,13 @@ function siteName() {
       /* the current LinkedIn closes the window and writes "Application status - Application submitted now" on the job
          panel; read only within 3 minutes of a submit clicked in this page */
       /* the window's own "Your application was sent to X" makes the better picture, so it gets 2.5 s to be drawn */
-      if (lastFinalSubmit && Date.now() - lastFinalSubmit > 2500 && Date.now() - lastFinalSubmit < 180000) {
-        var ls = deepAll("section,div,li,p,span").filter(function (e) {
-          if (!e.offsetParent || inChat(e) || ownUi(e)) return false;
-          var tx = String(e.innerText || "").replace(/\s+/g, " ").trim();
-          return tx.length <= 160 && /\bapplication submitted\b/i.test(tx);
-        });
-        if (ls.length) { var lsEl = ls[ls.length - 1]; confirmHint = tightConfirmEl(lsEl); return confirmVia("LinkedIn application status", "Application submitted"); }
+      if (lastFinalSubmit && Date.now() - lastFinalSubmit < 180000) {
+        var lsEl = liStatusEl();
+        if (lsEl) {
+          confirmHint = tightConfirmEl(lsEl);
+          if (Date.now() - lastFinalSubmit > 2500) return confirmVia("LinkedIn application status", "Application submitted");
+          announceSeen("LinkedIn application status", "Application submitted");
+        }
       }
     }
     if (CONFIRM.test(headlineText()) && visibleControls() <= 3) return confirmVia("confirmation page");
@@ -2848,6 +2885,8 @@ function siteName() {
         if (netWait) { clearInterval(netWait); netWait = null; }
         liNewApplication();
       }
+      /* the work on this application starts here: not when the tab was opened an hour ago, nor on the job before it */
+      firstFieldAt = new Date().toISOString();
       applyClick = { t: Date.now(), applied: appliedButtons() };
       /* the page the person clicked Apply on IS the job page: keep its details now (title, company,
          description), before the site moves to its confirmation page */
@@ -2959,6 +2998,7 @@ function siteName() {
         var t = el.innerText || "";
         if (!t || t.length > 400 || !CONFIRM.test(t)) continue;
         if (!visibleEl(el) || ownUi(el) || inChat(el) || inLiveForm(el)) continue;
+        confirmNodeHit.el = el;
         return t;
       }
     }
@@ -2990,7 +3030,7 @@ function siteName() {
     if (done) return;
     if (applyClick && Date.now() - applyClick.t < 180000) {
       var hit = confirmNodeHit(muts);
-      if (hit) return confirmVia("pop-up message", hit);
+      if (hit) { confirmHint = tightConfirmEl(confirmNodeHit.el); return confirmVia("pop-up message", hit); }
     }
     clearTimeout(moT); moT = setTimeout(checkConfirm, 300);   // throttle the full-page checks
   });

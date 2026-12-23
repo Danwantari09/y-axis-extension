@@ -635,6 +635,9 @@ async function capture(tab, trigger, page, opts) {
   /* (the old per-tab "lastCap" check compared page.meta.jobTitle with the filed body.meta.jobTitle, which never
      matched on Easy Apply, and was written only after the POST: replaced by the per-browser claim further down) */
   /* any real capture settles a pending submit: the "unconfirmed" fallback must not fire after it */
+  if (!opts.unconfirmed) await pendingSettle(tid);
+  const early = earlyShots[tid] && Date.now() - earlyShots[tid].at < 120000 ? earlyShots[tid] : null;
+  delete earlyShots[tid];
   if (!opts.unconfirmed) { const ps = await sget("snap:" + tid, null); if (ps && ps.intentAt) await S.set({ ["snap:" + tid]: Object.assign({}, ps, { intentAt: 0 }) }); }
   /* read now, before anything slow: the next application may start while this one is being filed */
   const snaps = opts.snaps || await allSnaps(tid);
@@ -737,7 +740,7 @@ async function capture(tab, trigger, page, opts) {
   try { fresh = await chrome.tabs.get(tid); } catch (e) {}
   const freshHost = (() => { try { return new URL(fresh.url).hostname; } catch (e) { return ""; } })();
   const pageHost = (() => { try { return new URL(page.url || tab.url).hostname; } catch (e) { return ""; } })();
-  if (!fresh.active) {
+  if (!fresh.active && !early && !opts.closed) {
     /* the person moved to another tab: give it a few seconds; after that the capture is saved without
        the picture right away and the screenshot is attached when the tab is shown again */
     for (let i = 0; i < 6 && !fresh.active; i++) {
@@ -745,24 +748,30 @@ async function capture(tab, trigger, page, opts) {
       try { fresh = await chrome.tabs.get(tid); } catch (e) { break; }   // tab closed
     }
   }
-  if (opts.unconfirmed && !fresh.active) {
+  if (opts.unconfirmed && !fresh.active && !opts.closed) {
     /* nothing else proves this one: bring the tab forward so the screenshot can be taken */
     try { await chrome.tabs.update(tid, { active: true }); await new Promise((r) => setTimeout(r, 800)); fresh = await chrome.tabs.get(tid); } catch (e) {}
   }
   const freshHost2 = (() => { try { return new URL(fresh.url).hostname; } catch (e) { return ""; } })();
   let shotLater = false;
   let fullShot = "";
-  if (!fresh.active) { shotNote = "screenshot pending: the tab was not on screen; it is added when the tab is shown again"; shotLater = true; }
+  const useEarly = () => { shot = early.shot; page.shotRegion = early.region; };
+  if (opts.closed) { if (early) useEarly(); else shotNote = "no screenshot: the tab was closed right after the submit"; }
+  else if (!fresh.active && early) useEarly();      /* the picture taken the moment the site confirmed */
+  else if (!fresh.active) { shotNote = "screenshot pending: the tab was not on screen; it is added when the tab is shown again"; shotLater = true; }
   else if (pageHost && freshHost2 !== pageHost) shotNote = "no screenshot: the tab had moved to another site";
-  if (!shotNote) try {
+  if (!shotNote && !shot) try {
     await new Promise((r) => setTimeout(r, 500));
     /* frame the confirmation again now, in the page's top frame: the crop must match the picture, not the moment the
        confirmation first appeared */
     try {
       const fr = await chrome.tabs.sendMessage(fresh.id, { type: "reframe" }, { frameId: 0 });
       if (fr && fr.found) { page.shotRegion = fr; await new Promise((r) => setTimeout(r, 120)); }
+      /* the message has gone from the page (a toast lasts a second or two): the picture taken while it showed is the
+         proof, not a picture of the page after it */
+      else if (early && early.region && early.region.found) useEarly();
     } catch (e) { /* no content script answered: keep the first framing */ }
-    shot = await ownUIShot(fresh);
+    if (!shot) shot = await ownUIShot(fresh);
     /* a shot taken while the confirmation is still painting comes out nearly blank; one retry fixes it */
     if (!shot || shot.length < 20000) {
       await new Promise((r) => setTimeout(r, 800));
@@ -773,9 +782,12 @@ async function capture(tab, trigger, page, opts) {
     }
   } catch (e) {
     /* never lose the application because of the picture: save everything else, try the shot later */
-    shotNote = "screenshot refused by Chrome (" + String(e.message || e).slice(0, 80) + "); it is added when the tab is shown again";
-    shotLater = true;
+    if (early) useEarly();
+    else shotNote = "screenshot refused by Chrome (" + String(e.message || e).slice(0, 80) + "); it is added when the tab is shown again";
+    shotLater = !shot;
   }
+  /* framed after all: the note that nothing carried the wording is no longer true */
+  if (shot && page.shotRegion && page.shotRegion.found) page.proofBlocked = String(page.proofBlocked || "").replace(/(; )?no element on this page carried the confirmation wording/, "");
   /* which strategy produced the stored proof: the confirmation element, or the viewport when the element
      could not be framed. Recorded on the capture so nobody has to guess what the picture is of. */
   let shotStrategy = "";
@@ -800,7 +812,7 @@ async function capture(tab, trigger, page, opts) {
   /* the evidence of the attempt, captured here because it cannot be reconstructed later: what the page asked
      for, what was filled, when the first field was touched and when submit happened. */
   let snapE = {};
-  try { snapE = await sget(snapKey(tid, 0), {}) || {}; } catch (e) {}
+  try { snapE = await sget(snapKey(tid, 0), null) || (opts.closed && snap) || {}; } catch (e) {}
   const evFields = (Array.isArray(fields) && fields.length ? fields : (snapE.intentFields || snapE.fields || [])) || [];
   const evFilled = evFields.filter((f) => String((f && f.value) || "").trim());
   const evMissing = evFields.filter((f) => !String((f && f.value) || "").trim())
@@ -857,7 +869,7 @@ async function capture(tab, trigger, page, opts) {
     fullScreenshot: fullShot && fullShot !== shot ? fullShot : "", meta: metaEv,
     shotStrategy,
     evidence: opts.unconfirmed
-      ? "submit clicked (" + (snap.intent || "submit") + "), no confirmation page seen within " + (UNCONFIRMED_AFTER_MS / 1000) + " s - unconfirmed"
+      ? "submit clicked (" + (snap.intent || "submit") + "), " + (opts.closed ? "the tab was closed before a confirmation showed - unconfirmed" : "no confirmation page seen within " + (UNCONFIRMED_AFTER_MS / 1000) + " s - unconfirmed")
       : (netOnly
         ? (snap.intent ? "submit seen (" + snap.intent + ") then " : "") + NET_ONLY_WORDS + " (" + String((page.meta || {}).confirmationText || page.how || "a success reply to the apply request").slice(0, 120) + ") - needs review"
         : (snap.intent ? "submit seen (" + snap.intent + ") then " : "") + "confirmed by " + (page.how || "confirmation page")),
@@ -921,6 +933,13 @@ async function capture(tab, trigger, page, opts) {
       ui(tid, "info", "Filed. The resume uploaded for this job could not be kept" + (j.resumeGap.missed ? "" : " or named") + ": open the extension to add the same file, or say it was the base resume.");
     }
     if (j.reapplyOf) ui(tid, "info", "Filed as a re-apply: this client applied to this job before. Both applications are kept and linked to each other.");
+    if (opts.closed) {
+      /* there is no page left to say it on: the popup says it */
+      await note({ id: j.id, client: ci.name || ci.id, time: body.time, title: body.title, trigger: trigger,
+                   status: opts.unconfirmed ? "saved, not confirmed - the tab was closed right after Submit" : "saved" });
+      await flushQueue();
+      return;
+    }
     if (!shot) {
       /* A capture saved without its picture is the one gap that turns into a "no proof" row weeks later, so it is
          asked for here, in the tab it happened in, while the page is still open. A background tab keeps the prompt
@@ -1344,32 +1363,78 @@ const PENDING_UNCONFIRMED = "pendingUnconfirmed";
 async function pendingList() { return (await lget(PENDING_UNCONFIRMED, [])) || []; }
 async function pendingSet(list) { await L.set({ [PENDING_UNCONFIRMED]: (list || []).slice(-50) }); }
 async function pendingAdd(rec) { const l = await pendingList(); l.push(rec); await pendingSet(l); }
+/* a real capture has started for this tab: nothing is waiting any more */
+async function pendingSettle(tid) { const l = await pendingList(); if (l.some((x) => x.tid === tid)) await pendingSet(l.filter((x) => x.tid !== tid)); }
+/* the site's yes, told by the page the moment it showed, and the picture of that moment */
+const earlyShots = {};
+async function confirmSeen(tab, m) {
+  await S.set({ ["seen:" + tab.id]: { at: Date.now(), how: m.how, url: m.url, title: m.title, meta: m.meta || {}, logoUrl: m.logoUrl || "" } });
+  try {
+    const t = await chrome.tabs.get(tab.id);
+    if (!t.active || !(await lget("watch", true))) return;
+    const shot = await ownUIShot(t), after = await chrome.tabs.get(tab.id);
+    /* only a picture of this tab, still in front and still on this site, is a picture of this application */
+    const site = (u) => { try { return new URL(u).hostname; } catch (e) { return ""; } };
+    if (shot && after.active && site(after.url) === site(t.url) && site(t.url) === site(m.url)) earlyShots[tab.id] = { at: Date.now(), shot: shot, region: m.shotRegion || null };
+  } catch (e) { /* closed, or Chrome refused: the normal picture still follows */ }
+}
+/* A submit whose confirmation never arrived here. When the page did say yes before it went away, it is filed as
+   confirmed with what the page said; otherwise as unconfirmed, for a person to check. */
+async function waitingCapture(tab, sn, snaps, closed) {
+  const seen = await sget("seen:" + tab.id, null);
+  await S.remove("seen:" + tab.id);
+  const yes = seen && seen.at >= (sn.intentTime || 0) ? seen : null;
+  const page = { fields: [], files: [], url: sn.intentUrl || tab.url, title: sn.intentTitle || tab.title, time: new Date(sn.intentTime || Date.now()).toISOString(), meta: Object.assign({}, sn.intentMeta || {}) };
+  if (yes) {
+    page.how = yes.how; page.confirmedBy = "state"; page.logoUrl = yes.logoUrl;
+    Object.keys(yes.meta || {}).forEach((k) => { if (yes.meta[k] && !page.meta[k]) page.meta[k] = yes.meta[k]; });
+  }
+  await capture(tab, "auto", page, Object.assign({ snaps: snaps }, yes ? {} : { unconfirmed: true }, closed ? { closed: true } : {}));
+}
 async function pendingDrop(tid, stamp) { const l = await pendingList(); await pendingSet(l.filter((x) => !(x.tid === tid && x.stamp === stamp))); }
 
 /* called by the timer, and by the one-minute alarm when the worker slept through it: the alarm called this by name
    while it lived only inside the timer, so those submits were dropped with nothing filed */
-async function fileUnconfirmed(tid, stamp) {
+async function fileUnconfirmed(tid, stamp, closed) {
+    const keep = ((await pendingList()).find((x) => x.tid === tid && x.stamp === stamp) || {}).keep || null;
     const owner = await intentSnap(tid);
-    if (!owner || owner.s.intentAt !== stamp) { await pendingDrop(tid, stamp); return; }
-    const sn = owner.s;
-    await S.set({ [owner.key]: Object.assign({}, sn, { intentAt: 0 }) });
+    let snaps = await allSnaps(tid), sn = null, id = tid;
+    if (owner && owner.s.intentAt === stamp) {
+      sn = owner.s;
+      await S.set({ [owner.key]: Object.assign({}, sn, { intentAt: 0 }) });
+    } else if (keep && !owner && !snaps.some((x) => x.s.intentTime === stamp)) {
+      /* the browser was closed, or the tab moved on to another job: the tab's own notes are gone, this copy is not.
+         Tab numbers start again with the browser, so this one is never looked up. */
+      sn = keep; snaps = [{ key: "", s: keep }]; closed = true; id = -1;
+    }
     await pendingDrop(tid, stamp);
-    if (!(await lget("watch", true))) return;
-    let t; try { t = await chrome.tabs.get(tid); } catch (e) { return; }   // tab closed
-    const page = { fields: [], files: [], url: sn.intentUrl || t.url, title: sn.intentTitle || t.title, time: new Date().toISOString(), meta: sn.intentMeta || {} };
+    if (!sn || !(await lget("watch", true))) return;
+    let t = null;
+    if (!closed) { try { t = await chrome.tabs.get(tid); } catch (e) { closed = true; } }
+    if (closed) t = { id: id, url: sn.intentUrl || "", title: sn.intentTitle || "", active: false, windowId: -1 };
+    const page = { url: sn.intentUrl || t.url, title: sn.intentTitle || t.title, meta: sn.intentMeta || {} };
     /* the fallback used to file whatever page the click happened on: a search box with an email in it and a
        submit-shaped button became an "application" on a client's record. The page decides whether it can carry a
        confirmation, and a capture with no role is not an application either. */
     let gate = null;
-    try { gate = await chrome.tabs.sendMessage(tid, { type: "mayConfirm" }, { frameId: 0 }); } catch (e) { gate = null; }   // the top frame decides: an empty iframe answers "" and would refuse every real page
+    if (!closed) try { gate = await chrome.tabs.sendMessage(tid, { type: "mayConfirm" }, { frameId: 0 }); } catch (e) { gate = null; }   // the top frame decides: an empty iframe answers "" and would refuse every real page
+    /* the page the submit was clicked on already answered this; it may have been closed or left since */
+    if ((!gate || !gate.ok) && sn.canConfirm) gate = { ok: true };
     const role = String(((page.meta || {}).jobTitle) || page.title || "").trim();
     if (!gate || !gate.ok) { await elog("info", "unconfirmed capture refused: the page is not a job page", page.url + " (" + ((gate && gate.host) || "") + ")"); return; }
     if (!role) { await elog("info", "unconfirmed capture refused: no role on the page", page.url); return; }
-    await elog("info", "submit without confirmation", page.url);
-    await capture(t, "auto", page, { unconfirmed: true });
+    await elog("info", closed ? "tab closed after a submit" : "submit without confirmation", page.url);
+    await waitingCapture(t, sn, snaps, closed);
 }
-function scheduleUnconfirmed(tid, stamp) {
-  pendingAdd({ tid: tid, stamp: stamp, dueAt: Date.now() + UNCONFIRMED_AFTER_MS }).catch(() => {});
+/* A tab closed after Submit used to lose the application: its page could no longer confirm, and the fallback gave up
+   when it found no tab. Half a second lets a message the page sent on its way out arrive first. */
+chrome.tabs.onRemoved.addListener((tid) => {
+  setTimeout(async () => {
+    for (const p of (await pendingList()).filter((x) => x.tid === tid)) { try { await fileUnconfirmed(tid, p.stamp, true); } catch (e) {} }
+  }, 500);
+});
+function scheduleUnconfirmed(tid, stamp, keep) {
+  pendingAdd({ tid: tid, stamp: stamp, dueAt: Date.now() + UNCONFIRMED_AFTER_MS, keep: keep || null }).catch(() => {});
   setTimeout(() => { fileUnconfirmed(tid, stamp).catch(() => {}); }, UNCONFIRMED_AFTER_MS);
 }
 
@@ -1386,7 +1451,7 @@ chrome.runtime.onMessage.addListener((m, sender, reply) => {
       if (waiting && await lget("watch", true)) {
         const w = waiting.s;
         await pendingDrop(tab.id, w.intentAt);
-        await capture(tab, "auto", { fields: [], files: [], url: w.intentUrl || tab.url, title: w.intentTitle || tab.title, time: new Date().toISOString(), meta: w.intentMeta || {} }, { unconfirmed: true, snaps: old });
+        await waitingCapture(tab, w, old, false);
       }
       return;
     }
@@ -1749,14 +1814,18 @@ chrome.runtime.onMessage.addListener((m, sender, reply) => {
       /* a form in several steps shows only its last step at Submit: the answers of the earlier steps go with it */
       const intentFields = isIntent ? merge(prev.fields, m.fields) : prev.intentFields;
       const armed = isIntent && m.appLike;   // only an application-like submit arms the unconfirmed fallback
-      const stamp = armed ? Date.now() : (prev.intentAt || 0);
-      await S.set({ [fkey]: { fields: merge(prev.fields, m.fields), files: (m.files && m.files.length) ? m.files : prev.files, intent: isIntent ? m.why : prev.intent, intentFields, resume: prev.resume,
+      const now = Date.now(), stamp = armed ? now : (prev.intentAt || 0);
+      const snapNow = { fields: merge(prev.fields, m.fields), files: (m.files && m.files.length) ? m.files : prev.files, intent: isIntent ? m.why : prev.intent, intentFields, resume: prev.resume,
         builtOnSite: (m.resumeBuiltOnSite === true) || prev.builtOnSite === true,
         siteResume: (isIntent && m.siteResume) || prev.siteResume || null,
         uploadMissed: (isIntent && m.resumeUploadMissed) || prev.uploadMissed || null,
-        firstFieldAt: m.firstFieldAt || prev.firstFieldAt || "", siteName: m.siteName || prev.siteName || "",
-        intentAt: stamp, intentTime: isIntent ? Date.now() : prev.intentTime, intentUrl: armed ? m.url : prev.intentUrl, intentTitle: armed ? m.title : prev.intentTitle, intentMeta: armed ? (m.meta || {}) : prev.intentMeta } });
-      if (armed) scheduleUnconfirmed(tab.id, stamp);
+        firstFieldAt: m.firstFieldAt || prev.firstFieldAt || "", pageSeenAt: m.pageSeenAt || prev.pageSeenAt || "", siteName: m.siteName || prev.siteName || "",
+        intentAt: stamp, intentTime: isIntent ? now : prev.intentTime, canConfirm: armed ? !!m.canConfirm : prev.canConfirm, intentUrl: armed ? m.url : prev.intentUrl, intentTitle: armed ? m.title : prev.intentTitle, intentMeta: armed ? (m.meta || {}) : prev.intentMeta };
+      await S.set({ [fkey]: snapNow });
+      /* a copy that outlives the tab and the browser, without the resume file itself */
+      if (armed) scheduleUnconfirmed(tab.id, stamp, Object.assign({}, snapNow, { resume: prev.resume ? Object.assign({}, prev.resume, { dataB64: undefined }) : prev.resume }));
+    } else if (m.type === "confirmSeen") {
+      if (tab) await confirmSeen(tab, m);
     } else if (m.type === "confirmation") {
       await setSig(tab.id, m.signals);
       if (await lget("watch", true)) await capture(tab, "auto", m);

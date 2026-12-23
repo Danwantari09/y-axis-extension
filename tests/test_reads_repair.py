@@ -21,6 +21,44 @@ class ReadsRepair(unittest.TestCase):
         self.assertEqual(S.tidy_place("Bengaluru,Gurugram, Bengaluru,Gurugram, -"), "Bengaluru, Gurugram")
         self.assertEqual(S.tidy_place("Pune, MH,IN, [object Object]"), "Pune, MH, IN")
 
+    def _li(self, title, meta, page="", **kw):
+        return dict({"id": "x", "clientId": "c", "kind": "confirmation", "title": title + " | LinkedIn", "meta": meta,
+                     "url": "https://www.linkedin.com/jobs/view/1/", "job": {"pageText": page}}, **kw)
+
+    def test_linkedin_title_is_the_job_not_an_answer_in_the_form(self):
+        page = "Learning Sample Hotel Food & Beverage Supervisor Ajman, Ajman Emirate, United Arab Emirates \u00b7 5 hours ago \u00b7 9 applicants"
+        old = self._li("Food & Beverage Supervisor | Sample Hotel", {"jobTitle": "Supervisor", "jobTitleSource": "form input"}, page)
+        self.assertEqual(S.linkedin_reads(old), ["job title", "place"])
+        self.assertEqual(old["meta"]["jobTitle"], "Food & Beverage Supervisor")
+        self.assertEqual(old["meta"]["location"], "Ajman, Ajman Emirate, United Arab Emirates")
+        self.assertEqual(S.linkedin_reads(old), [])
+        new = self._li("Food & Beverage Supervisor | Sample Hotel", {"jobTitle": "Food & Beverage Supervisor"},
+                       fields=[{"label": "Current role", "value": "Supervisor"}, {"label": "Role", "value": "Supervisor"}])
+        S.layered_fields(new)
+        self.assertEqual(new["meta"]["jobTitle"], "Food & Beverage Supervisor")
+
+    def test_the_end_of_a_title_is_not_a_place(self):
+        page = "Sample Resort Assistant Manager - Mediterranean Restaurant Dubai, Dubai, United Arab Emirates \u00b7 Reposted 2 days ago"
+        a = self._li("Assistant Manager - Mediterranean Restaurant | Sample Resort",
+                     {"jobTitle": "Assistant Manager - Mediterranean Restaurant", "location": "Mediterranean Restaurant"}, page)
+        S.linkedin_reads(a)
+        self.assertEqual(a["meta"]["location"], "Dubai, United Arab Emirates")
+        b = self._li("Product Manager - Credit Card | Sample Bank", {"jobTitle": "Product Manager - Credit Card", "location": "Credit Card"}, "no place here")
+        S.linkedin_reads(b)
+        self.assertEqual(b["meta"]["location"], "")          # nothing to read it from: left empty, not guessed
+
+    def test_download_button_is_not_part_of_the_resume_name(self):
+        self.assertEqual(S.clean_resume_name("Download Sample_CV.pdf"), "Sample_CV.pdf")
+        self.assertEqual(S.clean_resume_name("Download"), "Download")
+
+    def test_a_record_staff_confirmed_leaves_needs_review(self):
+        c = self._li("Waiter | Sample Hotel", {"jobTitle": "Waiter", "company": "Sample Hotel"}, screenshot="data/shots/x.png",
+                     shotStrategy="the viewport: no element on this page carried the confirmation wording")
+        self.assertEqual(S.cap_status(c)[0], "needs_review")
+        c["staffConfirmed"] = {"by": "s", "at": "T", "evidence": "the picture says the application was sent"}
+        self.assertEqual(S.cap_status(c)[0], "confirmed")
+        self.assertEqual(S.cap_status(dict(c, screenshot=""))[0], "needs_review")
+
     def test_two_postings_on_one_thank_you_page_are_two_applications(self):
         a = {"id": "a", "clientId": "c", "kind": "confirmation", "url": "https://www.naukri.com/myapply/saveApply",
              "time": "2026-12-22T11:17:21.614Z", "meta": {"jobTitle": "Product Manager", "jobId": "171226025183"},

@@ -981,10 +981,48 @@ def _flat(s):
     return re.sub(r"[^a-z0-9]+", " ", (s or "").lower()).strip()
 
 
+BOARD_HOST = re.compile(r"(^|\.)(linkedin\.com|naukri\.com|naukrigulf\.com)$", re.I)
+
+
+def linkedin_reads(rec):
+    """Job title and place of a LinkedIn record, from what LinkedIn itself printed. Two misreadings are put right:
+    a title taken from an answer in the form ("Supervisor", the applicant's experience, for "Food & Beverage
+    Supervisor"), and the end of the title taken as the place ("Assistant Manager - Mediterranean Restaurant"). The
+    place is read from the line under the title on the saved job page, or left empty. Returns what changed."""
+    m = rec.get("meta") if isinstance(rec.get("meta"), dict) else None
+    if m is None or not re.search(r"(^|\.)linkedin\.com$", host_of(rec.get("url")) or "", re.I):
+        return []
+    job, what = rec.get("job") if isinstance(rec.get("job"), dict) else {}, []
+    title = _title_parts(rec.get("title") or "")[0] or _title_parts(job.get("title") or "")[0]
+    if title and m.get("jobTitleSource") == "form input" and _flat(title) != _flat(m.get("jobTitle")):
+        m["jobTitle"], m["jobTitleSource"] = title, "the job page"
+        what.append("job title")
+    jt, loc = str(m.get("jobTitle") or title or ""), str(m.get("location") or "")
+    tail = re.split(r"\s+[-\u2013\u2014|]\s+", jt)[-1] if re.search(r"\s[-\u2013\u2014|]\s", jt) else ""
+    if loc and tail and _flat(loc) == _flat(tail):
+        m["location"], loc = "", ""
+        what.append("place")
+    if not loc and jt:
+        # "<title> Ajman, Ajman Emirate, United Arab Emirates \u00b7 5 hours ago"
+        page = re.sub(r"\s+", " ", str(job.get("pageText") or ""))
+        hit = re.search(re.escape(re.sub(r"\s+", " ", jt).strip()) + r"\s+([A-Z][^\u00b7|\d]{2,80}?)\s+\u00b7\s+(?:Reposted\s+)?\d+\s+(?:minute|hour|day|week|month)s?\s+ago", page)
+        if hit and tidy_place(hit.group(1)):
+            m["location"] = tidy_place(hit.group(1))
+            if "place" not in what:
+                what.append("place")
+    return what
+
+
 def layered_fields(rec):
     """Fill role, company and location from the inputs first and the page text second, keeping every
     disagreement. Returns {field: {"value": ..., "source": ..., "pageText": ...}}."""
     ins = input_values(rec.get("fields"))
+    if BOARD_HOST.search(host_of(rec.get("url")) or ""):
+        # a job board never asks which job this is: a "role" or "company" box there is about the applicant
+        if (rec.get("meta") or {}).get("jobTitle"):
+            ins.pop("role", None)
+        if (rec.get("meta") or {}).get("company"):
+            ins.pop("company", None)
     person = detected_person(rec.get("fields"))
     m = rec.get("meta") or {}
     page = {"role": m.get("jobTitle") or "", "company": m.get("company") or "", "location": m.get("location") or "",
@@ -1321,7 +1359,8 @@ def clean_resume_name(name):
     """LinkedIn's hint and badge had been read into the file's name ("DOC, DOCX, or PDF format that is less than 2MB
     PDF 1-Name.pdf"); only the name is kept."""
     n = str(name or "")
-    return re.sub(r"^.*?\bless than \d+\s*MB\s+(?:(?:PDF|DOCX?|RTF)\s+)?(?=\S)", "", n).strip() or n
+    n = re.sub(r"^.*?\bless than \d+\s*MB\s+(?:(?:PDF|DOCX?|RTF)\s+)?(?=\S)", "", n).strip() or n
+    return re.sub(r"^Download\s+(?=\S.*\.(?:pdf|docx?|rtf|odt)$)", "", n, flags=re.I)      # the button beside the name
 
 
 def staff_confirm_capture(cap_id, evidence, by):
@@ -1431,9 +1470,11 @@ def cap_status(c):
     am = c.get("accountMismatch")
     if isinstance(am, dict) and am.get("account"):
         why.insert(0, "applied from LinkedIn account %s, not %s" % (am.get("account"), am.get("client") or "the client"))
-    if c.get("kind") == "confirmation" and str(c.get("shotStrategy") or "").lower().startswith("the viewport"):
+    # a person who looked at the record and named what shows it was sent has answered both questions below
+    seen_by_staff = isinstance(c.get("staffConfirmed"), dict) and bool(c["staffConfirmed"].get("evidence"))
+    if not seen_by_staff and c.get("kind") == "confirmation" and str(c.get("shotStrategy") or "").lower().startswith("the viewport"):
         why.append("the picture is the whole screen: nothing on the page carried the confirmation wording")
-    if (TITLE_SOURCE.search(str(m.get("jobTitleSource") or "")) or _truthy(m.get("jobTitleNotRead"))
+    if not seen_by_staff and (TITLE_SOURCE.search(str(m.get("jobTitleSource") or "")) or _truthy(m.get("jobTitleNotRead"))
             or _truthy(m.get("companyNotRead"))):
         why.append("role read from the page title")
     if why:
@@ -2062,6 +2103,7 @@ def save_capture(p, info=None):
         pass
     if not (rec.get("meta") or {}).get("jobTitle"):
         role_from_job_id(rec)
+    linkedin_reads(rec)
     layered_fields(rec)      # the inputs win over the page, and a disagreement is kept on the row
     derive_sf(rec)
     # a search page's pay and experience are not this job's: drop them at the door, and keep the old values
@@ -3283,7 +3325,7 @@ def repair_reads(now=None):
     an employer dropped as if it were the board (companyRefused), a place like 'Bengaluru, Bengaluru, -', and two
     different postings folded into one application. Nothing is invented: the company restored is the one the page
     showed and the extension sent, kept in companyRefused."""
-    fixed = []
+    fixed, reread = [], []
     with LOCK:
         caps = jread("captures.json", [])
         for c in caps:
@@ -3317,6 +3359,10 @@ def repair_reads(now=None):
                 if t != meta["location"]:
                     meta["location"] = t
                     what.append("location")
+            read = linkedin_reads(c)
+            if read:
+                what.extend(read)
+                reread.append(c.get("id"))
             if meta is not None and str(meta.get("site") or "").lstrip().startswith(("{", "[")):
                 meta.pop("site", None)
                 what.append("site")
@@ -3337,7 +3383,7 @@ def repair_reads(now=None):
             if what:
                 c.setdefault("repairs", []).append({"at": now or time.strftime("%Y-%m-%dT%H:%M:%S%z"), "what": what})
                 fixed.append((c.get("id"), what))
-        remake, touched = [], bool(fixed)
+        remake, touched = list(reread), bool(fixed)
         # the "thank you" page stored as the job description, and the skills looked for in it: the ad takes its place,
         # and the match is measured again when the resume it was measured against can still be read
         for c in caps:

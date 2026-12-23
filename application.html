@@ -319,7 +319,7 @@ function render(j,cap,dash){
   if(j.date)tiles.push(['Sent',esc(fmt(j.date)),esc(clock(j.date))]);
   if(who)tiles.push(['Filed by',esc(who),/consultant/i.test(who)?'on your behalf':'your Y-Axis consultant']);
   if(site)tiles.push(['Where',esc(site),isLinkedIn?'LinkedIn Easy Apply':'the employer\u2019s own site']);
-  if(IS_STAFF&&dur(cap.durationSeconds))tiles.push(['Time taken (staff only)',esc(dur(cap.durationSeconds)),'first field to submit']);
+  if(IS_STAFF&&dur(cap.durationSeconds))tiles.push(['Time taken (staff only)',esc(dur(cap.durationSeconds)),esc(String(cap.durationBasis||'from the start of the form to the submit'))]);
   if(tiles.length)h+='<div class="ap-tiles">'+tiles.map(function(t){return '<div class="ap-tile"><span>'+t[0]+'</span><b>'+t[1]+'</b>'+(t[2]?'<i>'+t[2]+'</i>':'')+'</div>';}).join("")+'</div>';
 
   var main="",side="";

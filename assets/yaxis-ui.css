@@ -367,3 +367,7 @@ h1 .yx-ai{font-size:11px;padding:2px 8px;transform:translateY(-4px)}
 .ccards.list .yx-thumb.sc{height:auto;min-height:0;padding:4px 6px}.ccards.list .yx-thumb.sc s{display:none}
 .ccards.list .ccard .cb{border:0;padding:0;margin:0;display:grid;grid-template-columns:130px 1fr auto}
 @media(max-width:900px){.ccards.list .ccard{grid-template-columns:minmax(0,1fr);gap:9px}.ccards.list .ccard .cb{display:flex}}
+/* when it was sent: the date, and under it the time with its zone */
+time{white-space:nowrap}time i{display:block;font-style:normal;font-size:11.5px;font-weight:600;color:var(--ink3)}
+.ccard .cb{align-items:flex-start}.ccard .cb .dt{text-align:right;line-height:1.35}
+.ccards.list .ccard .cb{align-items:center}

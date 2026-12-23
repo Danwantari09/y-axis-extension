@@ -17,7 +17,7 @@ const PROFILES = {
   c1: { id: 'c1', name: 'Asha Rao', email: 'asha@example.com', phone: '9876543210' },
   c2: { id: 'c2', name: 'Vikram Menon', email: 'vikram@example.com', phone: '9812345678' }
 };
-const sent = [], BODIES = [], MSG = [];
+const sent = [], BODIES = [], MSG = [], CLOSED = [];
 let badgeText = [], authReply = null;
 let BG_CHROME = null;
 let fetchMode = 'ok';
@@ -29,6 +29,7 @@ function makeChrome() {
     action: { setBadgeText(o) { badgeText.push((o && o.text) || ''); return Promise.resolve(); }, setBadgeBackgroundColor() {} },
     tabs: {
       onActivated: { addListener() {} },
+      onRemoved: { addListener(fn) { CLOSED.push(fn); } },
       onUpdated: { addListener() {} },
       sendMessage(tid, m) { sent.push(m); return Promise.resolve(); },
       get() { return Promise.resolve({ id: 7, active: true, url: 'https://jobs.example.com/apply/1', windowId: 1 }); },
@@ -364,6 +365,12 @@ async function more3() {
   ok('the apply route alone is an apply context', envRoute.applyContext() === true);
   ok('a plain job page is not an apply context', build([], [], true, '/jobs/view/4501471037/', '').applyContext() === false);
 
+  // LinkedIn's Review step has nothing left to fill in: its Submit click must still count, and only there
+  const lsSrc = cs3.slice(cs3.indexOf('function liSubmit('), cs3.indexOf('function intent(why, btnText)'));
+  const liSub = (li, ctx) => new Function('IS_LI', 'isFinalSubmit', 'applyContext', lsSrc + '; return liSubmit;')(li, t => /submit/i.test(t), () => ctx);
+  ok('LinkedIn: "Submit application" counts with no form boxes in view', liSub(true, false)('Submit application') === true);
+  ok('LinkedIn: another "Submit" outside an application does not count', liSub(true, false)('Submit feedback') === false);
+  ok('other sites keep their own rule', !liSub(false, true)('Submit application'));
   // step buttons must not arm the unconfirmed fallback; submit must
   const stepSrc = cs3.match(/var STEP_BTN = (\/.*?\/i);/)[1];
   const STEP = eval(stepSrc);
@@ -552,7 +559,7 @@ async function more3() {
   const man = JSON.parse(fs.readFileSync(DIR + 'manifest.json', 'utf8'));
   const mainCs = (man.content_scripts || []).find((c) => c.world === 'MAIN');
   ok('manifest: net.js runs in the page world before the page scripts', !!mainCs && (mainCs.js || []).indexOf('net.js') !== -1 && mainCs.run_at === 'document_start');
-  ok('manifest: version is 0.24.59', man.version === '0.24.59', man.version);
+  ok('manifest: version is 0.24.60', man.version === '0.24.60', man.version);
   ok('content.js: listens for the network report', /__yaxNet/.test(cs3));
   ok('content.js: records which signal confirmed the application', /confirmedBy\s*=/.test(cs3));
 
@@ -616,6 +623,7 @@ async function more3() {
   ok('content.js: dismisses or waits out a promo modal, never shoots through it', /promoState/.test(cs3) && /dismissed a promo/.test(cs3));
   ok('content.js: a doubtful frame is marked, not called proof', /proofBlocked/.test(cs3));
 
+  await closedTab();
   await more4();
   // run net.js against a fake page and check exactly what it would report
   {
@@ -653,6 +661,57 @@ async function more3() {
   console.log('\n' + pass + ' passed, ' + fail + ' failed');
   process.exit(fail ? 1 : 0);
 
+}
+
+/* ---------- 0.24.60: a tab closed right after Submit ---------- */
+async function closedTab() {
+  const wait = (ms) => new Promise(r => setTimeout(r, ms));
+  const url = 'https://www.linkedin.com/jobs/view/4501132993/apply/';
+  const meta = { jobTitle: 'Head Waiter', company: 'Sample Bistro', jobId: '4501132993', accountName: 'Asha Rao', account: 'LinkedIn account: Asha Rao' };
+  const submit = { type: 'submitIntent', appLike: true, canConfirm: true, why: 'button click', url: url, title: 'Head Waiter | LinkedIn', meta: meta, files: [],
+    fields: [{ label: 'Notice', name: 'n', type: 'text', value: '30' }], signals: { emails: [], phones: [], names: [] } };
+  const seenMsg = { type: 'confirmSeen', how: 'LinkedIn application status', url: url, title: 'Head Waiter | LinkedIn', meta: meta, shotRegion: null };
+  async function run(id, msgs, close, prep) {
+    const { ctx, chrome } = load('background.js');
+    await chrome.storage.local.set({ acct: { id: 'consultant', name: 'Consultant (ravi)', consultant: true, token: 't' }, clientId: 'c1', authProblem: { on: false } });
+    const onMsg = MSG[MSG.length - 1], onClose = CLOSED[CLOSED.length - 1], from = BODIES.length;
+    const tab = { id: id, url: url, title: 'Head Waiter | LinkedIn', active: true, windowId: 1 };
+    let open = true;
+    chrome.tabs.get = () => open ? Promise.resolve(Object.assign({}, tab)) : Promise.reject(new Error('No tab with id'));
+    if (prep) prep(ctx, chrome);
+    for (const m of msgs) { onMsg(m, { tab: tab, frameId: 0 }, () => {}); await wait(400); }
+    if (close) { open = false; onClose(id, {}); }
+    await wait(1800);
+    return { ctx, chrome, got: BODIES.slice(from), tab, onMsg };
+  }
+  {
+    const r = await run(301, [submit], true), b = r.got[0] || {};
+    ok('tab closed before any confirmation: still filed, once, as unconfirmed', r.got.length === 1 && b.unconfirmed === true && /tab was closed before a confirmation/.test(b.evidence), JSON.stringify([r.got.length, b.evidence]));
+    ok('tab closed: with its client, job and answers', b.clientId === 'c1' && (b.meta || {}).company === 'Sample Bistro' && (b.fields || []).length === 1, JSON.stringify(b.meta));
+    await r.ctx.fileUnconfirmed(301, 1); await wait(200);
+    ok('tab closed: nothing is left waiting to be filed twice', !((await r.chrome.storage.local.get('pendingUnconfirmed')).pendingUnconfirmed || []).length);
+  }
+  {
+    const r = await run(302, [submit, seenMsg], true), b = r.got[0] || {};
+    ok('tab closed after LinkedIn said submitted: filed as confirmed', r.got.length === 1 && b.unconfirmed === false && /confirmed by LinkedIn application status/.test(b.evidence), JSON.stringify([r.got.length, b.evidence]));
+    ok('tab closed after LinkedIn said submitted: the picture of that moment goes with it', !!b.screenshot, String(b.screenshot).slice(0, 40));
+  }
+  {
+    const r = await run(303, [submit, seenMsg, Object.assign({ how: 'LinkedIn application status', confirmedBy: 'state', time: new Date().toISOString() }, seenMsg, { type: 'confirmation' })], true);
+    ok('the normal way: one record, the close adds nothing', r.got.length === 1 && r.got[0].unconfirmed === false, String(r.got.length));
+  }
+  {
+    const r = await run(304, [Object.assign({}, submit, { canConfirm: false })], true);
+    ok('a submit on a page that is not a job page is still refused when its tab closes', r.got.length === 0, String(r.got.length));
+  }
+  {
+    /* the whole browser closed: session storage is empty on the next start, the kept copy is not */
+    const { ctx, chrome } = load('background.js'), from = BODIES.length;
+    await chrome.storage.local.set({ acct: { id: 'consultant', name: 'Consultant (ravi)', consultant: true, token: 't' }, clientId: 'c1', authProblem: { on: false },
+      pendingUnconfirmed: [{ tid: 9, stamp: 55, dueAt: 1, keep: { fields: submit.fields, intentFields: submit.fields, files: [], intent: 'button click', intentAt: 55, intentTime: 55, intentUrl: url, intentTitle: 'Head Waiter | LinkedIn', intentMeta: meta, canConfirm: true } }] });
+    await ctx.fileUnconfirmed(9, 55); await wait(300);
+    ok('browser closed after Submit: filed on the next start', BODIES.length - from === 1 && BODIES[from].unconfirmed === true && (BODIES[from].fields || []).length === 1, String(BODIES.length - from));
+  }
 }
 
 /* ---------- 0.24.45 ---------- */
