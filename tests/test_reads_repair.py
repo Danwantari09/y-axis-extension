@@ -121,6 +121,38 @@ class ReadsRepair(unittest.TestCase):
         self.assertEqual(S.jd_for({"job": {"pageText": self.PAGE}}), S.jd_only(self.PAGE))
 
 
+
+class ThankYouPageRepair(unittest.TestCase):
+    def test_a_match_measured_on_the_thank_you_page_is_measured_on_the_ad(self):
+        page = "Thank you for applying. Our analytics team will reply."
+        rec = lambda i, **k: dict({"id": i, "clientId": "c", "kind": "confirmation", "url": "https://careers.example.org/done",
+                                   "pageText": page, "meta": {"jobTitle": "PM", "company": "Acme"}, "skillsCheckV": S.SKILLS_CHECK_V,
+                                   "sf": {"jobDescription": page}, "job": {"jdText": "We need SQL and a roadmap."},
+                                   "match": {"terms": ["analytics"], "matched": [], "missing": ["analytics"], "pct": 0,
+                                             "resumeSource": "the resume on the client's profile"}}, **k)
+        good = "We need SQL and Jira."
+        store = {"captures.json": [rec("bad"), rec("fine", sf={"jobDescription": good}),
+                                   rec("gone", match={"terms": ["analytics"], "matched": [], "missing": ["analytics"], "pct": 0,
+                                                      "resumeSource": "the resume file filed with this record"})],
+                 "profiles.json": {"c": {"id": "c", "name": "C", "resume": "SQL reporting."}}}
+        made, old = [], (S.jread, S.jwrite, S.make_receipt)
+        S.jread = lambda f, d=None: store.get(f, d)
+        S.jwrite = lambda f, v: store.__setitem__(f, v)
+        S.make_receipt = lambda i, *a, **k: made.append(i)
+        try:
+            fixed = dict(S.repair_reads(now="T"))
+            again = S.repair_reads(now="T2")
+        finally:
+            S.jread, S.jwrite, S.make_receipt = old
+        bad, fine, gone = store["captures.json"]
+        self.assertEqual((bad["match"]["matched"], bad["match"]["missing"]), (["sql"], ["roadmap"]))
+        self.assertIn("We need SQL", bad["sf"]["jobDescription"])
+        self.assertEqual(fine["sf"]["jobDescription"], good)
+        self.assertEqual(gone["match"]["terms"], ["analytics"], "its resume is gone: not measured with another one")
+        self.assertEqual(set(fixed), {"bad", "gone"})
+        self.assertEqual((made, again), (["bad"], []))
+
+
 if __name__ == "__main__":
     unittest.main()
 

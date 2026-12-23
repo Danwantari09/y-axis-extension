@@ -17,7 +17,7 @@ import urllib.request
 import urllib.error
 import cap_portal
 import cv_portal
-import telegram_notify, gmail_sync, ai_fill, resume_retention
+import telegram_notify, gmail_sync, ai_fill, resume_retention, company_logo
 import jobs as jobcat
 import resume_memory
 from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
@@ -531,7 +531,7 @@ def derive_sf(rec):
     if not sf.get("company"):
         sf["company"] = meta.get("company", "")
     if not sf.get("jobDescription"):
-        sf["jobDescription"] = str((rec.get("job") or {}).get("pageText") or rec.get("pageText") or "")[:4000]
+        sf["jobDescription"] = ad_text(rec)[:4000]
     if not sf.get("capturedAt"):
         sf["capturedAt"] = rec.get("time", "")
     if not (sf.get("city") or sf.get("state") or sf.get("country")):
@@ -1515,7 +1515,7 @@ def unreadable_why(name):
 def measure_resume(rec, resume_text, src):
     """The ad measured against the resume that went, and against the base resume when they differ. Shared by
     the save path's late fills and the staff attach, so a resume added afterwards is scored the same way."""
-    jd = str(((rec.get("sf") or {}).get("jobDescription")) or jd_for(rec) or "")[:12000]
+    jd = ad_text(rec)[:12000]
     if not (jd and resume_text):
         return None
     with LOCK:
@@ -1950,7 +1950,9 @@ def applied_before(client_id, key, before_id=""):
     return out
 
 
-def save_capture(p):
+def save_capture(p, info=None):
+    """Save one application. info["repeat"] is set when this was a retry of a capture already saved."""
+    info = info if isinstance(info, dict) else {}
     # the extension stamps every capture attempt with a key and keeps it across retries. A repeat of a key is the same
     # capture, not a second one: a 502 that was written before it fell over used to be retried into a duplicate.
     # A caller that sends no key gets one derived from the capture's own content, so the rule cannot depend on the
@@ -1966,12 +1968,14 @@ def save_capture(p):
         prior = next((c for c in jread("captures.json", []) if c.get("captureKey") == ckey), None)
         if prior:
             if not derived:
+                info["repeat"] = True
                 return prior
             try:
                 gap = abs(_parse_time(prior.get("time") or "") - _parse_time(p.get("time") or ""))
             except Exception:
                 gap = 0
             if gap <= 600:
+                info["repeat"] = True
                 return prior
     cid = new_id("cap")
     shot = p.get("screenshot") or ""
@@ -2148,6 +2152,9 @@ def save_capture(p):
                     rec["meta"]["company"] = ""
             except Exception:
                 pass
+    # the Salesforce fields were filled before the job page was on the record: the ad goes in now
+    if isinstance(rec.get("sf"), dict):
+        rec["sf"]["jobDescription"] = rec["sf"].get("jobDescription") or ad_text(rec)[:4000]
     # the resume used for this application: name + fingerprint always; the file copy only when the
     # client's profile has resumeConsent on (checked again here, not just in the extension)
     res = p.get("resume")
@@ -2232,7 +2239,7 @@ def save_capture(p):
     # How the resume lines up with this job: the receipt's own rules, run for every record that has both.
     # The resume text comes from the uploaded file, else the copy stored for this client, else the
     # profile's pasted resume. Nothing is stored from the upload beyond what consent already allows.
-    jd_for_match = str(((rec.get("sf") or {}).get("jobDescription")) or jd_for(rec) or "")[:12000]
+    jd_for_match = ad_text(rec)[:12000]
     resume_text, resume_src = "", ""
     if isinstance(res, dict) and res.get("name"):
         pth = (rec.get("resume") or {}).get("path")
@@ -2324,7 +2331,7 @@ def save_capture(p):
     # receipt at all.
     if rec.get("kind") == "confirmation" and rec.get("clientId") not in ("", "unassigned") and not rec.get("duplicateOf"):
         try:
-            rc, err = make_receipt(rec["id"])
+            rc, err = make_receipt_once(rec["id"])
             if err:
                 rec["receiptError"] = str(err)[:160]
                 with LOCK:
@@ -2572,6 +2579,29 @@ _JD_HEADING = re.compile(r"^\s*[#*\-\u2022]*\s*((key|job|the|minimum|basic|our|y
                          r"what you bring|what we need)\s*:?\s*$", re.I)
 
 
+def _is_thanks_page(own, rec):
+    """True when a stored job description is only the text of the confirmation page."""
+    one = lambda t: re.sub(r"\s+", " ", str(t or "")).strip()
+    return bool(rec.get("kind") == "confirmation" and one(own) and one(rec.get("pageText")).startswith(one(own))
+                and not _JD_START.search(str(own)))
+
+
+def ad_text(rec):
+    """The job ad a record is measured against. The description the extension read comes first, then the job page seen
+    before the form. The words of a confirmation page are never the ad, unless that page shows the ad as well."""
+    own = str((rec.get("sf") or {}).get("jobDescription") or "").strip()
+    page = str(rec.get("pageText") or "").strip()
+    if _is_thanks_page(own, rec):
+        own = ""        # an older rule stored the "thank you" page here
+    full = str((rec.get("job") or {}).get("jdText") or "").strip()
+    if own and not (len(own) >= 3900 and len(full) > len(own)):
+        return own      # a description cut at its 4000 characters gives way to the whole ad, when that was kept
+    ad = jd_for(rec) or own
+    if not ad and (rec.get("kind") != "confirmation" or _JD_START.search(page)):
+        ad = jd_only(page)
+    return ad
+
+
 def jd_match(jd_text, resume_text, skills=None):
     """Rules only, no AI: which skills in the checker list the job description names, and which of those
     the resume text shows. Returns the terms, the matches, the gaps and a percentage."""
@@ -2673,6 +2703,24 @@ def llm_json(prompt, tries=3):
         if a >= 0 and b > a:
             return json.loads(txt[a:b + 1])
     raise last or Exception("no model available")
+
+
+_MAKING = set()     # captures whose first receipt is being written now
+
+
+def make_receipt_once(cap_id):
+    """The first receipt of a capture, written once: a save, its follow-up work and a retry may all ask for it.
+    (None, None) means it is already there or being written. A corrected record still uses make_receipt."""
+    with LOCK:
+        if cap_id in _MAKING or any(isinstance(r, dict) and r.get("captureId") == cap_id and not r.get("numberOnly")
+                                    for r in jread("receipts.json", []) or []):
+            return None, None
+        _MAKING.add(cap_id)
+    try:
+        return make_receipt(cap_id)
+    finally:
+        with LOCK:
+            _MAKING.discard(cap_id)
 
 
 def make_receipt(cap_id):
@@ -3289,9 +3337,29 @@ def repair_reads(now=None):
             if what:
                 c.setdefault("repairs", []).append({"at": now or time.strftime("%Y-%m-%dT%H:%M:%S%z"), "what": what})
                 fixed.append((c.get("id"), what))
+        remake, touched = [], bool(fixed)
+        # the "thank you" page stored as the job description, and the skills looked for in it: the ad takes its place,
+        # and the match is measured again when the resume it was measured against can still be read
+        for c in caps:
+            sf = c.get("sf") if isinstance(c.get("sf"), dict) else {}
+            old = str(sf.get("jobDescription") or "").strip()
+            if not _is_thanks_page(old, c):
+                continue
+            ad = ad_text(c)
+            sf["jobDescription"] = ad[:4000]
+            what, touched = ["job description: the ad, not the thank-you page"], True
+            src = str((c.get("match") or {}).get("resumeSource") or "")
+            path = str((c.get("resume") or {}).get("path") or "")
+            text = str(c.get("resumeText") or "") if src.startswith("the resume uploaded with this capture") else \
+                (extract_resume_text(os.path.join(ROOT, path)) or "") if src == "the resume file filed with this record" and path else \
+                str((profiles().get(c.get("clientId")) or {}).get("resume") or "") if src == "the resume on the client's profile" else ""
+            if ad and text and measure_resume(c, text, src):
+                what.append("skills measured against the ad")
+                remake.append(c.get("id"))
+            c.setdefault("repairs", []).append({"at": now or time.strftime("%Y-%m-%dT%H:%M:%S%z"), "what": what})
+            fixed.append((c.get("id"), what))
         # a skill match measured against the whole saved page (menu, other jobs' cards) is measured again against the
         # ad alone, and the receipt built from it is made again with the same receipt number
-        remake, touched = [], bool(fixed)
         for c in caps:
             m = c.get("match")
             # version 2: section headings ("Requirements") are no longer skills, so records checked once are checked again
@@ -3323,7 +3391,7 @@ def repair_reads(now=None):
                 remake.append(c.get("id"))
         if touched:
             jwrite("captures.json", caps)
-    for cap_id in remake:
+    for cap_id in dict.fromkeys(remake):
         threading.Thread(target=make_receipt, args=(cap_id,), daemon=True).start()
     for cid, what in fixed:
         print("repaired %s: %s" % (cid, ", ".join(what)), flush=True)
@@ -3618,7 +3686,7 @@ class Handler(SimpleHTTPRequestHandler):
         self.send_header("Referrer-Policy", "same-origin")
         if HOSTED:
             self.send_header("X-Frame-Options", "SAMEORIGIN")
-            self.send_header("Cache-Control", "no-store" if self.path.startswith(("/api/", "/data/", "/p/")) else "no-cache")
+            self.send_header("Cache-Control", "private, max-age=86400" if self.path.startswith("/api/p/logo/") else "no-store" if self.path.startswith(("/api/", "/data/", "/p/")) else "no-cache")
             if PUBLIC_URL.startswith("https://"):
                 self.send_header("Strict-Transport-Security", "max-age=31536000")
         super().end_headers()
@@ -4168,7 +4236,12 @@ class Handler(SimpleHTTPRequestHandler):
                 _w = cap_portal._who(self, sys.modules[__name__])   # which staff member filed it (also on the demo build)
                 if _w and not p.get("by"):
                     p["by"] = str(_w.get("sub") or "")[:40]
-                rec = save_capture(p)
+                info = {}
+                rec = save_capture(p, info)
+                _co = (rec.get("meta") or {}).get("company")
+                _sent = p["meta"].get("company") if isinstance(p.get("meta"), dict) else ""
+                if not info.get("repeat") and company_logo.same(_co, _sent):      # the logo was read for that name only
+                    company_logo.save(sys.modules[__name__], _co, p.get("companyLogo"))
                 # An explicit "Save job record" must land on the board. The catalogue normally hears about a job from
                 # the page-open ping, so a job saved from a page that never sent one was filed and then invisible:
                 # the panel closed on success and nothing appeared. The save now writes the row itself.
@@ -4181,8 +4254,11 @@ class Handler(SimpleHTTPRequestHandler):
                     except Exception as e:
                         print("job row from the capture failed:", e)
                 if rec["kind"] == "confirmation" and p.get("clientId") and not rec.get("duplicateOf"):
-                    threading.Thread(target=make_receipt, args=(rec["id"],), daemon=True).start()
-                    threading.Thread(target=telegram_notify.notify_capture, args=(sys.modules[__name__], rec["id"]), daemon=True).start()
+                    # save_capture wrote the receipt already; this covers a record with no client yet, and a retry of a
+                    # save that was cut off before its receipt
+                    threading.Thread(target=make_receipt_once, args=(rec["id"],), daemon=True).start()
+                    if not info.get("repeat"):      # a retry is not a second application: one message
+                        threading.Thread(target=telegram_notify.notify_capture, args=(sys.modules[__name__], rec["id"]), daemon=True).start()
                     # details the page did not give up to the extension: the model reads the stored page text
                     ai_fill.start(sys.modules[__name__], rec["id"])
                 threading.Thread(target=sync_blobs, daemon=True).start()

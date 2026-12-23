@@ -78,7 +78,7 @@
   window.yxMiniJourney=function(j){
     var S=steps(j);
     return '<div class="yx-mj" style="--n:'+S.length+'" aria-label="'+esc(S.map(function(s){return s[0]+": "+s[1]}).join(", "))+'">'+S.map(function(s){
-      return '<span class="s j-'+s[2]+'"><i></i><b>'+esc(s[0])+'</b>'+(s[4]?'<small>'+esc(s[4])+'</small>':'')+'</span>';
+      return '<span class="s j-'+s[2]+'"><i></i><b>'+esc({"Base resume":"Base","Questions":"Answers"}[s[0]]||s[0])+'</b>'+(s[4]?'<small>'+esc(s[4])+'</small>':'')+'</span>';
     }).join("")+'</div>';
   };
   /* the banner at the top of the application page */
@@ -107,6 +107,11 @@
   window.yxInitials=function(name){
     var w=String(name||"").replace(/^www\./i,"").replace(/\.[a-z.]+$/i,"").split(/[\s.\-_]+/).filter(Boolean);
     return ((w[0]||"?").charAt(0)+(w[1]?w[1].charAt(0):(w[0]||"").charAt(1))).toUpperCase();
+  };
+  /* the company's mark: its real logo when a job page gave one, its initials until then or if the file is gone */
+  window.yxLogo=function(name,logo,cls){
+    var ok=/^\/api\/p\/logo\/[0-9a-f]{24}\.png\?v=\d+$/.test(String(logo||""));
+    return '<span class="'+cls+(ok?' has':'')+'" aria-hidden="true">'+(ok?'<img src="'+logo+'" alt="" loading="lazy" onerror="this.parentNode.classList.remove(\'has\');this.remove()">':'')+'<i>'+esc(yxInitials(name))+'</i></span>';
   };
   window.yxProofState=proofState;
   /* a detail the capture missed and the AI read from the saved job page: marked, with the words it came from */

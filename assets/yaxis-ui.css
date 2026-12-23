@@ -346,3 +346,24 @@ h1 .yx-ai{font-size:11px;padding:2px 8px;transform:translateY(-4px)}
 .yx-jr .s.j-tl small{color:#b3141c;font-weight:700}
 /* the resume filter's chips on a card */
 .yb.tl{background:#fdeceb;color:#b3141c}
+/* the company's real logo on the cards; the initials stay underneath for when there is none */
+.yx-logo i,.ap-logo i{font-style:normal}
+.yx-logo.has,.ap-logo.has{background:#fff;border:1px solid var(--line);overflow:hidden}
+.yx-logo.has i,.ap-logo.has i{display:none}
+.yx-logo img,.ap-logo img{width:100%;height:100%;object-fit:contain;padding:4px;box-sizing:border-box;display:block}
+.pcard .phd{display:flex;align-items:center;gap:11px}.pcard .phd>div{min-width:0}
+.ccard,.pcard{cursor:pointer}
+.ccard:focus-visible,.pcard:focus-visible{outline:3px solid var(--brand2);outline-offset:2px}
+/* cards or list */
+.jfview{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:#fff}
+.jfview button{display:inline-flex;align-items:center;gap:6px;border:0;background:none;color:var(--ink2);font:600 12.5px var(--sans);padding:8px 12px;cursor:pointer;margin:0;border-radius:0}
+.jfview button+button{border-left:1px solid var(--line)}
+.jfview button[aria-pressed=true]{background:#2b2f37;color:#fff}
+.jfview button:focus-visible{outline:3px solid var(--brand2);outline-offset:-3px}
+.jfview svg{width:15px;height:15px}
+.ccards.list{grid-template-columns:minmax(0,1fr);gap:8px}
+.ccards.list .ccard{display:grid;grid-template-columns:minmax(0,1fr) 380px;align-items:center;gap:18px;padding:11px 18px;border-radius:13px}
+.ccards.list .ccard>:not(.ch):not(.cb){display:none}
+.ccards.list .yx-thumb.sc{height:auto;min-height:0;padding:4px 6px}.ccards.list .yx-thumb.sc s{display:none}
+.ccards.list .ccard .cb{border:0;padding:0;margin:0;display:grid;grid-template-columns:130px 1fr auto}
+@media(max-width:900px){.ccards.list .ccard{grid-template-columns:minmax(0,1fr);gap:9px}.ccards.list .ccard .cb{display:flex}}

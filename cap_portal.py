@@ -1,7 +1,7 @@
 """Client dashboards + staff dashboard API, on top of the local capture store.
 Everything shown comes from data/captures.json, receipts.json and outcomes.json (outcomes are logged by staff).
 Nothing is invented: a field with no recorded value says so."""
-import telegram_notify, threading, gmail_sync, interview_prep
+import telegram_notify, threading, gmail_sync, interview_prep, company_logo
 import base64, hashlib, hmac, json, os, re, secrets, time
 from urllib.parse import urlparse, parse_qs
 
@@ -1530,6 +1530,7 @@ def _job(srv, c, rc, outs):
         "events": events,
         "id": c["id"], "clientId": c.get("clientId"),
         "company": _company_or_nothing(m.get("company") or (rc or {}).get("company") or host),
+        "logo": company_logo.url(srv, m.get("company") or (rc or {}).get("company")),   # "" = the card shows initials
         "title": m.get("jobTitle") or (rc or {}).get("role") or "Role not captured yet",
         "mails": gmail_sync.mails_for(srv, c["id"]),
         "titleKnown": bool(m.get("jobTitle") or (rc or {}).get("role")),
@@ -2982,7 +2983,11 @@ def handle(h, method, srv):
             h._json({"error": "sign in required"}, 401)
             return True
         import jobs as _jobcat
-        row = _jobcat.add_seen(srv, _body(h))
+        seen = _body(h)
+        row = _jobcat.add_seen(srv, seen)
+        co = str((seen.get("meta") or {}).get("company") or "") if isinstance(seen.get("meta"), dict) else ""
+        if row and co and not srv.board_own_name(co, str(seen.get("url") or "")):
+            company_logo.save(srv, co, seen.get("companyLogo"))
         if not row:
             h._json({"ok": False, "why": "not a job page worth keeping"}, 200)
             return True
@@ -3096,6 +3101,18 @@ def handle(h, method, srv):
     if method == "POST" and p == "/api/p/logout":
         h._cookie = "jss=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0"
         h._json({"ok": True})
+        return True
+    if p.startswith("/api/p/logo/") and method == "GET":
+        data = company_logo.read(srv, p.rsplit("/", 1)[1]) if who_for_files(h, srv) else None
+        if not data:
+            h._json({"error": "not found"}, 404)
+            return True
+        h.send_response(200)
+        h.send_header("Content-Type", "image/png")
+        h.send_header("Content-Length", str(len(data)))
+        h.send_header("X-Content-Type-Options", "nosniff")
+        h.end_headers()
+        h.wfile.write(data)
         return True
     if p.startswith("/api/p/mail/") and method == "GET":
         wf = who_for_files(h, srv)

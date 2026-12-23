@@ -599,6 +599,35 @@ function otherJob(job, pageMeta) {
   const a = String(((job && job.meta) || {}).jobId || ""), b = String((pageMeta || {}).jobId || "");
   return !!(a && b && a !== b);
 }
+/* The logo as one small PNG (128 x 128, the picture fitted inside), or "" when it cannot be read. Fetched here, in the
+   person's own browser, without their cookies, from the address the job page gave. Never a reason to delay or lose an
+   application: it gives up after four seconds. */
+function logoFetchable(u) {
+  try {
+    const x = new URL(u), h = x.hostname;
+    return x.protocol === "https:" && h.indexOf(".") > 0 && !/^[\d.]+$/.test(h) && h.indexOf(":") === -1 && !/\.(local|internal|localhost|lan)$/i.test(h);
+  } catch (e) { return false; }
+}
+async function logoData(u) {
+  if (!u || !logoFetchable(u)) return "";
+  const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 4000);
+  try {
+    const r = await fetch(u, { credentials: "omit", referrerPolicy: "no-referrer", signal: ctl.signal });
+    if (!r.ok || !logoFetchable(r.url || u) || !/^image\//i.test(r.headers.get("content-type") || "")) return "";
+    const bl = await r.blob();
+    if (bl.size > 2 * 1024 * 1024) return "";
+    const bm = await createImageBitmap(bl);
+    if (bm.width < 24 || bm.height < 24) return "";
+    const k = Math.min(128 / bm.width, 128 / bm.height), w = bm.width * k, h = bm.height * k;
+    const cv = new OffscreenCanvas(128, 128);
+    cv.getContext("2d").drawImage(bm, (128 - w) / 2, (128 - h) / 2, w, h);
+    const a = new Uint8Array(await (await cv.convertToBlob({ type: "image/png" })).arrayBuffer());
+    let s = "";
+    for (let i = 0; i < a.length; i += 8192) s += String.fromCharCode.apply(null, a.subarray(i, i + 8192));
+    return "data:image/png;base64," + btoa(s);
+  } catch (e) { return ""; } finally { clearTimeout(t); }
+}
+
 async function capture(tab, trigger, page, opts) {
   opts = opts || {};
   const tid = tab.id, startedAt = Date.now();
@@ -842,6 +871,9 @@ async function capture(tab, trigger, page, opts) {
     unconfirmed: !!opts.unconfirmed || netOnly
   };
   if (shotNote) body.evidence += "; " + shotNote;
+  /* the logo that belongs to the company this record names, and to no other */
+  const logoFrom = meta.company && meta.company === jm.company && job.logoUrl ? job.logoUrl : (meta.company && meta.company === pm.company ? page.logoUrl : "");
+  body.companyLogo = await logoData(logoFrom);
   /* the identity of THIS capture attempt: a retry carries the same key, so a server that stored the capture and then
      answered with an error page (a 502 during a restart does exactly that) cannot be given the same application twice */
   body.captureKey = (opts && opts.captureKey) || ("ck-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 10));
@@ -1677,7 +1709,7 @@ chrome.runtime.onMessage.addListener((m, sender, reply) => {
         await S.remove("sig:" + tab.id);
         await elog("info", "new job in this tab", prevKey + " -> " + key);
       }
-      await S.set({ ["job:" + tab.id]: { url: m.url, title: m.title, pageText: m.pageText, jdText: String(m.jdText || "").slice(0, 12000), meta: m.meta || {} } });
+      await S.set({ ["job:" + tab.id]: { url: m.url, title: m.title, pageText: m.pageText, jdText: String(m.jdText || "").slice(0, 12000), meta: m.meta || {}, logoUrl: m.logoUrl || "" } });
       /* the catalogue hears about a job page the moment it is opened, application or not: once per
          canonical address per tab per half hour, and silently - a job page should look like a job page,
          not like a form submitting. The address is what dedupes it, so a re-render or a scroll costs
@@ -1688,8 +1720,8 @@ chrome.runtime.onMessage.addListener((m, sender, reply) => {
         const url = String(m.url || "").split("#")[0];
         if (url && !(seen && seen.url === url && Date.now() - seen.at < 30 * 60 * 1000)) {
           await S.set({ ["jobSent:" + tab.id]: { url: url, at: Date.now() } });
-          api("/api/ext/jobs-seen", { method: "POST", headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ url: url, title: m.title || "", pageText: String(m.pageText || "").slice(0, 6000), meta: m.meta || {}, time: new Date().toISOString() }) })
+          logoData(m.logoUrl).then((companyLogo) => api("/api/ext/jobs-seen", { method: "POST", headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ url: url, title: m.title || "", pageText: String(m.pageText || "").slice(0, 6000), meta: m.meta || {}, companyLogo: companyLogo, time: new Date().toISOString() }) }))
             .then(async (r) => {
               const d = await r.json().catch(() => ({}));
               /* the answer goes back down the same channel the page used to report itself: the page that asked is
@@ -1699,7 +1731,7 @@ chrome.runtime.onMessage.addListener((m, sender, reply) => {
             .catch((e) => { elog("warn", "the catalogue did not answer for this page", String((e && e.message) || e)); });
         }
       } catch (e) { /* quiet: the catalogue is a convenience, never a reason to disturb the page */ }
-      await L.set({ lastJob: { url: m.url, title: m.title, pageText: m.pageText, jdText: String(m.jdText || "").slice(0, 12000), meta: m.meta || {}, at: Date.now() } });
+      await L.set({ lastJob: { url: m.url, title: m.title, pageText: m.pageText, jdText: String(m.jdText || "").slice(0, 12000), meta: m.meta || {}, logoUrl: m.logoUrl || "", at: Date.now() } });
     } else if (m.type === "resumeSeen" || m.type === "resumeData") {
       const fkey = snapKey(tab.id, sender.frameId || 0);
       const prevr = await sget(fkey, { fields: [], files: [] });

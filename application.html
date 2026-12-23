@@ -297,7 +297,7 @@ function render(j,cap,dash){
   var hostOf=function(u){try{return new URL(u).host.replace(/^www\./,"");}catch(x){return "";}};
 
   /* ---- header: who, what, where, and the state it is in ---- */
-  var logo=company?'<span class="ap-logo">'+esc(yxInitials(company))+'</span>':'<span class="ap-logo gen">'+IC.brief+'</span>';
+  var logo=company?yxLogo(company,j.logo,"ap-logo"):'<span class="ap-logo gen">'+IC.brief+'</span>';
   var pills=[];
   if(place)pills.push('<span class="ap-pill">'+esc(place)+yxAI(j,"location")+'</span>');
   if(mode)pills.push('<span class="ap-pill">'+esc(mode)+yxAI(j,"workMode")+'</span>');
@@ -317,7 +317,7 @@ function render(j,cap,dash){
   /* the facts at a glance: only those on the record */
   var tiles=[];
   if(j.date)tiles.push(['Sent',esc(fmt(j.date)),esc(clock(j.date))]);
-  if(who)tiles.push(['Filed by',esc(who),'your Y-Axis consultant']);
+  if(who)tiles.push(['Filed by',esc(who),/consultant/i.test(who)?'on your behalf':'your Y-Axis consultant']);
   if(site)tiles.push(['Where',esc(site),isLinkedIn?'LinkedIn Easy Apply':'the employer\u2019s own site']);
   if(IS_STAFF&&dur(cap.durationSeconds))tiles.push(['Time taken (staff only)',esc(dur(cap.durationSeconds)),'first field to submit']);
   if(tiles.length)h+='<div class="ap-tiles">'+tiles.map(function(t){return '<div class="ap-tile"><span>'+t[0]+'</span><b>'+t[1]+'</b>'+(t[2]?'<i>'+t[2]+'</i>':'')+'</div>';}).join("")+'</div>';
@@ -338,7 +338,7 @@ function render(j,cap,dash){
     if(wr.length){var cl=wr.filter(function(a){return /cover/i.test(a.label||"")})[0],ww=wr.reduce(function(n,a){return n+String(a.value||"").trim().split(/\s+/).length},0);
       W.push([IC.form,cl?"Cover letter written":(wr.length===1?"Written answer":wr.length+" written answers"),ww+" words, written for this job"]);}
     if(all.length)W.push([IC.form,all.length+(all.length===1?" question":" questions")+" answered",all.length-wr.length?"from your profile and your consultant":"each one written for this job"]);
-    if(fit.pct!=null&&fit.pct>0)W.push([IC.target,fit.pct+"% job match",(fit.matched||[]).length+" of the skills the job names are in the resume"]);
+    if(fit.pct!=null&&fit.pct>0&&(j.effort||{}).resumeKind!=="pending")W.push([IC.target,fit.pct+"% job match",(fit.matched||[]).length+" of the skills the job names are in the resume"]);
     if(cap.shotUrl)W.push([IC.shield,"Proof saved","the employer\u2019s page at the moment it was sent"]);
     else if(rno)W.push([IC.receipt,"Receipt filed",esc(rno)]);
     if(W.length>=2)main+='<section class="card ap-card" id="effort"><div class="ap-h"><span class="ap-hi">'+IC.check2+'</span><div><h2>What we did for this job</h2><p>'+W.length+' things done for this one application</p></div></div><div class="ap-ef">'+

@@ -12,6 +12,7 @@ import os
 import secrets
 import shutil
 import socket
+import struct
 import subprocess
 import sys
 import tempfile
@@ -19,6 +20,7 @@ import time
 import unittest
 import urllib.error
 import urllib.request
+import zlib
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
@@ -668,6 +670,67 @@ class HostedServerTests(unittest.TestCase):
         st, _, _ = self.s.req("POST", "/api/p/staff/attach-resume", {"captureId": "cap-1", "name": "x.txt",
                                                                      "dataB64": base64.b64encode(b"x").decode()}, token=j["token"])
         self.assertEqual(st, 403)
+
+    def test_the_ad_is_measured_and_never_the_thank_you_page(self):
+        pid = self._resume_client()
+        thanks = "Thank you for applying. Our analytics team will read your application."
+        job = {"url": "https://careers.acme-test.org/jobs/" + secrets.token_hex(3), "title": "Product Manager",
+               "jdText": "We need SQL, a roadmap and stakeholder management.", "pageText": "Product Manager"}
+        a = self._post_capture(pid, job=job, pageText=thanks, evidence="confirmation wording on the page")
+        c = self._caps()[a["id"]]
+        self.assertEqual(sorted(c["match"]["matched"]), ["roadmap", "stakeholder management"])
+        self.assertEqual(c["match"]["missing"], ["sql"], "nothing from the thank-you page")
+        self.assertIn("We need SQL", c["sf"]["jobDescription"])
+        # no ad was read at all: the description stays empty and nothing is scored
+        b = self._post_capture(pid, pageText=thanks, evidence="confirmation wording on the page")
+        c = self._caps()[b["id"]]
+        self.assertFalse(c["sf"].get("jobDescription"))
+        self.assertFalse((c.get("match") or {}).get("terms"))
+
+    def test_company_logo_comes_from_the_job_page_and_only_for_that_company(self):
+        def png(side):
+            raw = b"".join(b"\0" + b"\x10\x50\xa0" * side for _ in range(side))
+            ch = lambda t, d: struct.pack(">I", len(d)) + t + d + struct.pack(">I", zlib.crc32(t + d))
+            return "data:image/png;base64," + base64.b64encode(b"\x89PNG\r\n\x1a\n" + ch(b"IHDR", struct.pack(">IIBBBBB", side, side, 8, 2, 0, 0, 0))
+                                                                + ch(b"IDAT", zlib.compress(raw)) + ch(b"IEND", b"")).decode()
+        pid, un, pw = self._client("Logo Person")
+        ev = "confirmation wording on the page"
+        a = self._post_capture(pid, evidence=ev, meta={"company": "Tailspin Toys"}, companyLogo=png(64))
+        b = self._post_capture(pid, evidence=ev, meta={"company": "TAILSPIN  toys"})
+        c = self._post_capture(pid, evidence=ev, meta={"company": "Other Company"})
+        d = self._post_capture(pid, evidence=ev, meta={"company": "Big Picture"}, companyLogo=png(400))
+        e = self._post_capture(pid, evidence=ev, meta={"company": "Not A Picture"},
+                               companyLogo="data:image/png;base64," + base64.b64encode(b"<svg onload=alert(1)>" * 9).decode())
+        _, lj, _ = self._login_client(un, pw)
+        jobs = {j["id"]: j for j in self.s.req("GET", "/api/p/me/dashboard", token=lj["token"])[1]["jobs"]}
+        self.assertTrue(jobs[a["id"]]["logo"].startswith("/api/p/logo/"))
+        self.assertEqual(jobs[b["id"]]["logo"], jobs[a["id"]]["logo"], "every card of that company shows it")
+        self.assertEqual([jobs[x["id"]]["logo"] for x in (c, d, e)], ["", "", ""])
+        st, _, h = self.s.req("GET", jobs[a["id"]]["logo"], token=lj["token"])
+        self.assertEqual((st, h.get("Content-Type")), (200, "image/png"))
+        self.assertEqual(self.s.req("GET", jobs[a["id"]]["logo"])[0], 404, "signed in only")
+        self.assertEqual(self.s.req("GET", "/api/p/logo/..%2fcaptures.json", token=lj["token"])[0], 404)
+        # opening a job page gives older applications of that company their logo; a job board's own mark is refused
+        for co, url in (("Other Company", "https://careers.other-test.org/jobs/77-analyst"), ("Naukri", "https://www.naukri.com/job-listings-x-1")):
+            self.s.req("POST", "/api/ext/jobs-seen", {"url": url, "title": "Data Analyst", "pageText": "Data Analyst. Responsibilities and requirements. Apply.",
+                                                      "meta": {"jobTitle": "Data Analyst", "company": co}, "companyLogo": png(48)}, token=self._consultant())
+        jobs = {j["id"]: j for j in self.s.req("GET", "/api/p/me/dashboard", token=lj["token"])[1]["jobs"]}
+        self.assertTrue(jobs[c["id"]]["logo"])
+        self.assertEqual(len([f for f in os.listdir(os.path.join(self.s.app, "data", "logos"))]), 2)
+
+    def test_one_receipt_even_when_the_save_is_retried(self):
+        pid = self._resume_client()
+        for who in (pid, "unassigned"):
+            key = "ck-" + secrets.token_hex(6)
+            over = dict(captureKey=key, url="https://careers.acme-test.org/apply/" + key, evidence="confirmation wording on the page")
+            a = self._post_capture(who, **over)
+            for _ in range(2):
+                self.assertEqual(self._post_capture(who, **over)["id"], a["id"])
+            time.sleep(2)
+            with open(os.path.join(self.s.app, "data", "receipts.json"), encoding="utf-8") as f:
+                mine = [r for r in json.load(f) if r.get("captureId") == a["id"]]
+            self.assertEqual(len(mine), 1, who)
+            self.assertTrue(mine[0].get("receiptNo"))
 
     def test_staff_confirm_an_unconfirmed_submit_with_evidence(self):
         pid, un, pw = self._resume_client(creds=True)

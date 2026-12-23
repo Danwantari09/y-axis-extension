@@ -575,6 +575,44 @@ var CONFIRM = /(application (has been |was )?(received|submitted|sent|complete)|
   }
   /* --- li-job-fields:end --- */
 
+  /* The employer's logo, for the client's application cards. Only a picture the page itself ties to this company:
+     the job ad's own hiringOrganization logo, or an image whose text is the company's name. A picture that is only
+     nearby could be the board's or another job's, so it is left alone and the card shows initials. */
+  function companyLogoUrl(company, doc) {
+    doc = doc || document;
+    var nm = function (s) { return String(s || "").toLowerCase().replace(/[^a-z0-9\u00c0-\uffff]+/g, " ").trim(); };
+    var want = nm(company), found = "";
+    if (want.length < 2) return "";
+    var ok = function (u) {
+      try { var x = new URL(String(u || ""), location.href); return x.protocol === "https:" && !/\.svg$/i.test(x.pathname) ? x.href.slice(0, 1000) : ""; }
+      catch (e) { return ""; }
+    };
+    try {
+      doc.querySelectorAll('script[type="application/ld+json"]').forEach(function (s) {
+        var j;
+        try { j = JSON.parse(s.textContent); } catch (e) { return; }
+        (Array.isArray(j) ? j : [j]).forEach(function (o) {
+          ((o && o["@graph"]) || [o]).forEach(function (g) {
+            if (found || !g || [].concat(g["@type"]).indexOf("JobPosting") === -1) return;
+            var org = g.hiringOrganization;
+            if (!org || nm(org.name) !== want) return;
+            var l = Array.isArray(org.logo) ? org.logo[0] : org.logo;
+            found = ok(l && typeof l === "object" ? (l.url || l.contentUrl) : l);
+          });
+        });
+      });
+      if (found) return found;
+      var im = doc.querySelectorAll("img[alt]");
+      for (var i = 0; i < im.length && i < 400; i++) {
+        var alt = im[i].getAttribute("alt") || "", src = im[i].currentSrc || im[i].src || "";
+        var name = nm(alt.replace(/\bcompany logo( for| of)?\b|\blogo( for| of)?\b/ig, " "));
+        if (name !== want || !(/\blogo\b/i.test(alt) || /logo/i.test(src))) continue;
+        if (im[i].naturalWidth && im[i].naturalWidth < 24) continue;
+        if ((found = ok(src))) return found;
+      }
+    } catch (e) {}
+    return "";
+  }
   function extractMeta() {
     var m = {};
     try {
@@ -1580,7 +1618,7 @@ var CONFIRM = /(application (has been |was )?(received|submitted|sent|complete)|
       var board = looksLikeBoard();
       if (board) sayNotAJob(board);
       else {
-        var b = base(); b.type = "jobSeen"; b.pageText = t.slice(0, 6000); b.jdText = jdText();
+        var b = base(); b.type = "jobSeen"; b.pageText = t.slice(0, 6000); b.jdText = jdText(); b.logoUrl = companyLogoUrl(b.meta.company);
         try {
           chrome.runtime.sendMessage(b, function (r) {
             if (chrome.runtime.lastError) return;
@@ -2692,7 +2730,7 @@ function siteName() {
   }
   function sendConfirmNow(how, text, blockedWhy) {
     paintPill();
-    var b = base(); b.type = "confirmation"; b.how = how; b.pageText = pageText().slice(0, 1500);
+    var b = base(); b.type = "confirmation"; b.logoUrl = companyLogoUrl(b.meta.company); b.how = how; b.pageText = pageText().slice(0, 1500);
     b.shotRegion = proofRegion();   // the job header down to the confirmation, so the picture proves both
     if (blockedWhy) b.proofBlocked = String(blockedWhy).slice(0, 120);
     if (b.shotRegion && b.shotRegion.found === false) b.proofBlocked = (b.proofBlocked ? b.proofBlocked + "; " : "") + "no element on this page carried the confirmation wording";
@@ -2815,7 +2853,7 @@ function siteName() {
          description), before the site moves to its confirmation page */
       /* an apply-flow page holds the form, not the ad: it may add fields to the application but it must never
          replace the posting that was read on the job page itself */
-      if (!CONFIRM.test(headlineText()) && !isApplyFlowPage()) { noteJobHost(); var jb = base(); jb.type = "jobSeen"; jb.pageText = pageText().slice(0, 6000); jb.jdText = jdText(); send(jb); }
+      if (!CONFIRM.test(headlineText()) && !isApplyFlowPage()) { noteJobHost(); var jb = base(); jb.type = "jobSeen"; jb.pageText = pageText().slice(0, 6000); jb.jdText = jdText(); jb.logoUrl = companyLogoUrl(jb.meta.company); send(jb); }
       /* tell the extension which job this click belongs to, so a popup tab it opens inherits the role and
          company instead of filing an application with neither */
       var jm = extractMeta();

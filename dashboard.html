@@ -127,7 +127,7 @@ label{display:block;font-size:12.5px;font-weight:500;color:var(--ink2);margin:14
 .ccard .cf i{font-style:normal;font-size:12px;color:var(--ink2);border:1px solid var(--line);border-radius:5px;padding:2px 7px}
 .ccard .cf i.d{border-style:dashed;color:var(--ink3)}
 .ccard .cb{margin-top:auto;display:flex;align-items:center;gap:10px;padding-top:12px;border-top:1px solid var(--line2);font-size:12.5px;color:var(--ink2)}
-.ccard .cb .go{margin-left:auto;font-weight:600;color:var(--brand2)}
+.ccard .cb .dt{margin-left:auto}
 .ccard .cb span.mono{white-space:nowrap}
 .ccard .cb>span{white-space:nowrap}
 .ccard .cring{width:46px;height:46px;border-radius:50%;flex:none;display:grid;place-items:center;font:700 14px var(--sans);border:2px solid var(--line);color:var(--ink2)}
@@ -151,7 +151,6 @@ label{display:block;font-size:12.5px;font-weight:500;color:var(--ink2);margin:14
 .pmeta i{font-style:normal;font-size:11.5px;color:var(--ink2);border:1px solid var(--line);border-radius:5px;padding:2px 7px;white-space:nowrap}
 .pmeta i.d{border-style:dashed;color:var(--ink3)}
 .pfoot{margin-top:auto;display:flex;align-items:center;gap:10px;padding-top:11px;border-top:1px solid var(--line2);font-size:12.5px;color:var(--ink2)}
-.pfoot .go{margin-left:auto;font-weight:600;color:var(--brand2)}
 .plead{font-size:13px;color:var(--ink2);margin:0 0 14px;max-width:760px}
 
 .asksplit{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:16px;align-items:start}
@@ -605,22 +604,33 @@ function clientCard(j){
      circle reads as a verdict, so an unscored match is said in words on the card as it is on the record. */
   var ring=p==null?"":(p===0?'<div class="cring ns" title="the posting named no skill the checker recognises, so there was nothing to compare">not scored</div>':'<div class="cring '+(p>=70?"hi":p>=40?"mid":"")+'">'+p+'%</div>');
   return '<a class="ccard" data-res="'+esc((j.effort||{}).resumeKind||"")+'" data-proof="'+(j.proof&&j.proof.screenshot?"ok":"none")+'" data-id="'+esc(j.id)+'" data-stage="'+esc(String(j.stage||"Applied"))+'" data-date="'+esc(j.date||"")+'" data-q="'+esc((role+" "+co+" "+place+" "+(j.receiptNo||"")).toLowerCase())+'" href="/application.html?id='+encodeURIComponent(j.id)+'">'+
-    '<div class="ch">'+(co?'<span class="yx-logo" aria-hidden="true">'+esc(yxInitials(co))+'</span>':'<span class="yx-logo gen" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg></span>')+'<div class="cr"><b>'+esc(role||co||"Application")+(role?yxAI(j,"jobTitle"):yxAI(j,"company"))+'</b>'+
+    '<div class="ch">'+(co?yxLogo(co,j.logo,"yx-logo"):'<span class="yx-logo gen" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg></span>')+'<div class="cr"><b>'+esc(role||co||"Application")+(role?yxAI(j,"jobTitle"):yxAI(j,"company"))+'</b>'+
     (role&&co?'<span>'+esc(co)+yxAI(j,"company")+'</span>':'')+'</div>'+
     yxScore(j)+'</div>'+
     yxBadges(j)+
     (facts?'<div class="cf">'+facts+'</div>':'')+
     yxMiniJourney(j)+
-    '<div class="cb">'+stage(j.stage)+(j.receiptNo?'<span class="mono" style="color:var(--ink3)">'+esc(j.receiptNo)+'</span>':'')+'<span>'+fmt(j.date)+'</span><span class="go">Open &rarr;</span></div></a>';
+    '<div class="cb">'+stage(j.stage)+(j.receiptNo?'<span class="mono" style="color:var(--ink3)">'+esc(j.receiptNo)+'</span>':'')+'<span class="dt">'+fmt(j.date)+'</span></div></a>';
 }
 function clientCards(jobs){
   if(!jobs.length)return '<div class="box empty"><b style="display:block;color:var(--ink);margin-bottom:6px">No applications on file yet</b>Nothing has been filed for you so far. When your consultant submits an application, it appears here with its proof.</div>';
-  return jfBar(jobs)+'<div class="ccards">'+jobs.map(clientCard).join("")+'</div><div id="jf-none" class="box empty" style="display:none">No application matches these filters. <a href="#" id="jf-clear">Clear the filters</a>.</div>';
+  return jfBar(jobs)+'<div class="ccards'+(jobs.length>1&&jfView()==="list"?" list":"")+'">'+jobs.map(clientCard).join("")+'</div><div id="jf-none" class="box empty" style="display:none">No application matches these filters. <a href="#" id="jf-clear">Clear the filters</a>.</div>';
 }
 /* Filters for the application cards: search, status, period and order. They hide and reorder the cards in place,
    so typing never re-renders the page, and the cards left visible are the ones Previous / Next walk through
    on the application page. */
 function jfState(){return ST.jf||(ST.jf={q:"",stage:"",days:"",sort:"new",res:""});}
+/* Cards or List: the same cards laid out as rows, so the filters, the order and Previous / Next work in both. */
+function jfView(){try{return localStorage.getItem("jssView")==="list"?"list":"cards"}catch(e){return ST.jfView||"cards"}}
+function setJfView(v){
+  ST.jfView=v;try{localStorage.setItem("jssView",v)}catch(e){}
+  var w=document.querySelector(".ccards");if(w)w.classList.toggle("list",v==="list");
+  Array.prototype.forEach.call(document.querySelectorAll(".jfview button"),function(b){b.setAttribute("aria-pressed",String(b.dataset.v===v))});
+}
+function jfViewBtns(){
+  var cur=jfView(),b=function(v,l,ic){return '<button type="button" data-v="'+v+'" aria-pressed="'+(cur===v)+'" onclick="setJfView(\''+v+'\')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+ic+'</svg>'+l+'</button>'};
+  return '<span class="jfview" role="group" aria-label="How to show the applications">'+b("cards","Cards",'<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>')+b("list","List",'<path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01"/>')+'</span>';
+}
 function jfBar(jobs){
   if(jobs.length<2)return "";
   var stages={};jobs.forEach(function(j){var s=String(j.stage||"Applied");stages[s]=(stages[s]||0)+1;});
@@ -632,7 +642,7 @@ function jfBar(jobs){
       return (nt||nb)?'<select id="jf-res" style="width:auto;flex:0 1 auto;margin:0">'+opt("","Any resume",f.res||"")+opt("tailored","Tailored for the job ("+nt+")",f.res||"")+opt("base","Base resume ("+nb+")",f.res||"")+(np?opt("pending","Resume not compared ("+np+")",f.res||""):"")+'</select>':"";})()+
     '<select id="jf-days" style="width:auto;flex:0 1 auto;margin:0">'+opt("","Any time",f.days)+opt("7","Last 7 days",f.days)+opt("30","Last 30 days",f.days)+opt("90","Last 90 days",f.days)+'</select>'+
     '<select id="jf-sort" style="width:auto;flex:0 1 auto;margin:0">'+opt("new","Newest first",f.sort)+opt("old","Oldest first",f.sort)+opt("co","Company A-Z",f.sort)+'</select>'+
-    '<span id="jf-n" class="small muted"></span><a class="small" href="/report.html" style="margin-left:auto">Monthly report</a></div>';
+    '<span id="jf-n" class="small muted"></span><a class="small" href="/report.html" style="margin-left:auto">Monthly report</a>'+jfViewBtns()+'</div>';
 }
 function applyJF(){
   var wrap=document.querySelector(".ccards");if(!wrap)return;
@@ -672,10 +682,10 @@ function proofCard(j){
   if(j.receiptNo)facts+='<i>'+esc(j.receiptNo)+'</i>';
   facts+='<i>'+fmt(j.date)+'</i>';
   return '<a class="pcard" data-proof="'+(shot?"ok":"none")+'" data-id="'+esc(j.id)+'" href="/application.html?id='+encodeURIComponent(j.id)+'">'+thumb+
-    '<div class="pbody"><div class="pr">'+esc(role||co||"Application")+'</div>'+
-    (role&&co?'<div class="pc">'+esc(co)+'</div>':'')+
+    '<div class="pbody"><div class="phd">'+(co?yxLogo(co,j.logo,"yx-logo"):'')+'<div><div class="pr">'+esc(role||co||"Application")+'</div>'+
+    (role&&co?'<div class="pc">'+esc(co)+'</div>':'')+'</div></div>'+
     '<div class="pmeta">'+facts+'</div>'+
-    '<div class="pfoot">'+stage(j.stage)+'<span class="go">Open the proof &rarr;</span></div></div></a>';
+    '<div class="pfoot">'+stage(j.stage)+'</div></div></a>';
 }
 function proofCards(jobs){
   if(!jobs.length)return '<div class="box empty"><b style="display:block;color:var(--ink);margin-bottom:6px">No proofs on file yet</b>A proof is filed the moment an application is submitted: the screenshot the site showed, the receipt number, and the answers that went out. Nothing has been filed for you yet.</div>';
@@ -818,7 +828,8 @@ function mountJobs(){
   host.style.width=Math.max(320,r.width)+"px";
   host.style.height=Math.max(360,window.innerHeight-Math.max(8,r.top)-14)+"px";
 }
-window.addEventListener("resize",function(){if(ST&&ST.tab==="jobs")mountJobs()});
+/* staff only: a client's "My applications" is also called "jobs", and turning the phone laid the board over it */
+window.addEventListener("resize",function(){if(ST&&ST.tab==="jobs"&&ROLE==="staff")mountJobs()});
 function boardView(){return'<div class="box pad" style="max-width:640px"><h2>Agent work board</h2><p class="small muted" style="margin-top:0">The board where the apply agent shows each job, who is eligible, the answers it needs and what is ready to review. It runs as its own service next to this dashboard and opens in a new tab.</p><button class="btn" id="wbo">Open the work board</button><div id="wbm" class="small muted" style="margin-top:10px"></div></div>'}
 function wireBoard(){var b=document.getElementById("wbo");if(b)b.onclick=function(){api("/api/p/staff/workboard").then(function(j){if(j.url)window.open(j.url,"_blank");else document.getElementById("wbm").textContent="The work board is not connected on this server yet (WORKBOARD_KEY is not set)."})}}
 function accountView(){var st=ROLE==="staff";return'<div class="box pad" style="max-width:520px"><h2>Change password</h2><p class="small muted" style="margin-top:0">'+(st?'12 or more characters. You are signed out on other devices.':'8 or more characters. You are signed out on other devices and in the extension, and sign in again with the new one.')+'</p><label>Current password</label><input id="ao" type="password" autocomplete="current-password"><label>New password</label><input id="an" type="password" autocomplete="new-password"><div id="am" class="small muted" style="min-height:20px;margin-top:8px"></div><button class="btn" id="asv">Change password</button></div>'}
