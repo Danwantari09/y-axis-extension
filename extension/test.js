@@ -172,6 +172,39 @@ function load(file) {
   ok('jobContext: unknown form whose text is a job ad IS', makeCtx({ href: 'https://apply.someco.com/f/abc', pathname: '/f/abc', hostname: 'apply.someco.com' }, 'Form', [], 'Responsibilities: build things. Apply below.')() === true);
   ok('jobContext: plain newsletter form is NOT', makeCtx({ href: 'https://www.someco.com/newsletter', pathname: '/newsletter', hostname: 'www.someco.com' }, 'Newsletter', [], 'Email address Submit')() === false);
 
+  // ---------- a form in steps, and the next job started while the last one is still being saved ----------
+  {
+    const { ctx: cx, chrome: ch } = load('background.js');
+    const say = MSG[MSG.length - 1], W = (ms) => new Promise((r) => setTimeout(r, ms));
+    fetchMode = 'ok';
+    await ch.storage.local.set({ acct: { id: 'consultant', name: 'Consultant (ravi)', consultant: true, token: 't' }, clientId: 'c1' });
+    const T = { id: 21, url: 'https://www.linkedin.com/jobs/search-results/', title: 'PM | One | LinkedIn', active: true, windowId: 1 };
+    const F = (l, v) => ({ label: l, name: '', type: 'textarea', value: v });
+    const tell = async (m) => { say(m, { tab: T, frameId: 0 }, () => {}); await W(40); };
+    const meta = (id, co) => ({ jobId: id, company: co, jobTitle: 'PM' });
+    const conf = (id, co) => ({ fields: [], files: [], url: T.url, title: 'PM | ' + co + ' | LinkedIn', time: new Date().toISOString(), meta: meta(id, co) });
+    const labels = (b) => ((b || {}).fields || []).map((f) => f.label).join(',');
+    const of = (co) => BODIES.filter((b) => (b.meta || {}).company === co);
+    await tell({ type: 'newApplication' });
+    await tell({ type: 'formSnap', fields: [F('Cover letter', 'Dear')], files: [] });
+    await tell({ type: 'submitIntent', why: 'button click', appLike: true, fields: [F('Notice period', '30')], files: [], url: T.url, title: 'PM | One | LinkedIn', meta: meta('1', 'One') });
+    captureDelay = 700;
+    const saving = cx.capture(T, 'auto', conf('1', 'One'));
+    await W(200);
+    await tell({ type: 'newApplication' });
+    await tell({ type: 'formSnap', fields: [F('Why us', 'Because')], files: [] });
+    await saving; captureDelay = 0;
+    ok('steps: the answers of every step are filed, not only the last', /Cover letter/.test(labels(of('One')[0])) && /Notice period/.test(labels(of('One')[0])), labels(of('One')[0]));
+    const kept = (await ch.storage.session.get('snap:21'))['snap:21'];
+    ok('steps: a slow save does not wipe the answers of the next job', !!kept && kept.fields.some((f) => f.label === 'Why us'), JSON.stringify(kept));
+    await tell({ type: 'submitIntent', why: 'button click', appLike: true, fields: [], files: [], url: T.url, title: 'PM | Two | LinkedIn', meta: meta('2', 'Two') });
+    await tell({ type: 'newApplication' });
+    await W(1500);
+    const two = of('Two')[0];
+    ok('a submit still waiting when the next Easy Apply starts is filed with its own answers', labels(two) === 'Why us', labels(two));
+    ok('and it is filed as unconfirmed, never as applied', !!two && (two.unconfirmed === true || /unconfirmed/.test(two.evidence || '')), JSON.stringify(two && [two.unconfirmed, two.evidence]));
+  }
+
   console.log('0.13.0 block done: ' + pass + ' passed so far');
   await more();
 })();
@@ -521,6 +554,9 @@ async function more3() {
     ok('resume name: a badge on the same line is dropped', fileNameIn('PDF 1-Sample_Resume.pdf') === '1-Sample_Resume.pdf');
     ok('resume name: spaces inside a name are kept', fileNameIn('My Sample CV.docx') === 'My Sample CV.docx');
     ok('a new Easy Apply ends the last Submit and its replies', /easy apply\$\/i\.test\(t\)\) \{\s*lastFinalSubmit = 0; recentIntent = false; netSignal = null/.test(cs3));
+    ok('LinkedIn resume card: works in a native dialog and offers the base resume', /deepAll\("dialog, \.jobs-easy-apply-modal, \[role=dialog\]"\)/.test(cs3) && /It's the base resume/.test(cs3));
+    const sameResume = new Function(cut(cs3, '  function sameResume(', '  function liKey(') + '; return sameResume;')();
+    ok('the cut name in the list and the full name on review are one resume', sameResume('1-...', '1-Sample.pdf') && !sameResume('1-...', '2-Sample.pdf') && !sameResume('', '1-Sample.pdf'));
     const otherJob = new Function(cut(bgSrc, 'function otherJob(', 'async function capture(') + '; return otherJob;')();
     ok('earlier job in the tab: another job id is not this application', otherJob({ meta: { jobId: '1' } }, { jobId: '2' }) === true);
     ok('earlier job in the tab: the same id, or none, is kept', !otherJob({ meta: { jobId: '1' } }, { jobId: '1' }) && !otherJob({ meta: {} }, { jobId: '1' }) && !otherJob(null, { jobId: '1' }));

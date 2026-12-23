@@ -590,12 +590,14 @@ function otherJob(job, pageMeta) {
 }
 async function capture(tab, trigger, page, opts) {
   opts = opts || {};
-  const tid = tab.id;
+  const tid = tab.id, startedAt = Date.now();
   page = page || {};
   /* (the old per-tab "lastCap" check compared page.meta.jobTitle with the filed body.meta.jobTitle, which never
      matched on Easy Apply, and was written only after the POST: replaced by the per-browser claim further down) */
   /* any real capture settles a pending submit: the "unconfirmed" fallback must not fire after it */
   if (!opts.unconfirmed) { const ps = await sget("snap:" + tid, null); if (ps && ps.intentAt) await S.set({ ["snap:" + tid]: Object.assign({}, ps, { intentAt: 0 }) }); }
+  /* read now, before anything slow: the next application may start while this one is being filed */
+  const snaps = opts.snaps || await allSnaps(tid);
   /* a hand capture (Alt+Shift+C, popup, blocked-site button) reads the form now: identify the client from it */
   if (page && page.signals) await setSig(tid, page.signals);
   /* fast: the screenshot must not wait minutes on a client list from a server that is down (item 2) */
@@ -627,7 +629,6 @@ async function capture(tab, trigger, page, opts) {
   } else if (eff.source === "none") {
     ui(tid, "error", "Could not identify the client from the form. Filing under unassigned - pick the client in the extension to fix it.");
   }
-  const snaps = await allSnaps(tid);
   const intentOwner = snaps.filter((x) => x.s.intentAt).sort((a, b) => (b.s.intentTime || 0) - (a.s.intentTime || 0))[0] || null;
   const snap = (intentOwner && intentOwner.s) || (snaps[0] && snaps[0].s) || { fields: [], files: [] };
   /* the page and an iframe on it can both see the same thank-you: file the first, ignore the echo */
@@ -862,7 +863,8 @@ async function capture(tab, trigger, page, opts) {
     const j = await r.json();
     await S.set({ ["capAt:" + tid]: Date.now() });
     if (((await lget("authProblem", {})) || {}).on) await setAuthProblem(false);
-    await clearSnaps(tid);
+    /* a save can take most of a minute; by then the person may be filling in the next job, and those answers stay */
+    if ((await sget("appAt:" + tid, 0)) < startedAt) await clearSnaps(tid);
     /* a clean save is not news: the popup list is only for what needs a person */
     await elog("info", "capture saved", j.id + " · " + body.title);
     rtrace(tid, "capture saved", j.id + (j.duplicateOf ? " (duplicate of " + j.duplicateOf + ")" : "") + (shot ? " with screenshot" : " - " + shotNote));
@@ -1328,6 +1330,20 @@ function scheduleUnconfirmed(tid, stamp) {
 chrome.runtime.onMessage.addListener((m, sender, reply) => {
   (async () => {
     const tab = sender.tab;
+    if (m.type === "newApplication") {
+      /* a new Easy Apply in this tab. A submit still waiting for its confirmation is filed now as unconfirmed, with
+         its own answers, instead of being lost or mixed into the next job */
+      if (!tab) return;
+      const old = await allSnaps(tab.id), waiting = old.filter((x) => x.s.intentAt)[0] || null;
+      await S.set({ ["appAt:" + tab.id]: Date.now() });
+      await clearSnaps(tab.id);
+      if (waiting && await lget("watch", true)) {
+        const w = waiting.s;
+        await pendingDrop(tab.id, w.intentAt);
+        await capture(tab, "auto", { fields: [], files: [], url: w.intentUrl || tab.url, title: w.intentTitle || tab.title, time: new Date().toISOString(), meta: w.intentMeta || {} }, { unconfirmed: true, snaps: old });
+      }
+      return;
+    }
     if (m.type === "applyClicked") {
       const tid0 = tab ? tab.id : 0;
       if (tid0 && m.job) await S.set({ ["pjob:" + tid0]: { job: m.job, at: Date.now() } });
@@ -1675,7 +1691,8 @@ chrome.runtime.onMessage.addListener((m, sender, reply) => {
       const prevr = await sget(fkey, { fields: [], files: [] });
       const res = { name: String(m.name || "").slice(0, 120), sha256: String(m.sha256 || "").slice(0, 64), size: m.size || 0 };
       if (m.type === "resumeData" && m.dataB64) { res.dataB64 = String(m.dataB64); if (m.textOnly) res.textOnly = true; }
-      await S.set({ [fkey]: Object.assign({}, prevr, { resume: res }) });
+      /* no name and no fingerprint: the page took back the file it reported (another resume was picked) */
+      await S.set({ [fkey]: Object.assign({}, prevr, { resume: (res.name || res.sha256) ? res : null }) });
     } else if (m.type === "formSnap" || m.type === "submitIntent") {
       await setSig(tab.id, m.signals);
       const fkey = snapKey(tab.id, sender.frameId || 0);
@@ -1683,7 +1700,8 @@ chrome.runtime.onMessage.addListener((m, sender, reply) => {
       /* submitIntent fires before the site can reset or re-render the form, so its field set is the
          one that was actually sent. Freeze it; later snaps of a reset form must not overwrite it. */
       const isIntent = m.type === "submitIntent";
-      const intentFields = isIntent ? m.fields : prev.intentFields;
+      /* a form in several steps shows only its last step at Submit: the answers of the earlier steps go with it */
+      const intentFields = isIntent ? merge(prev.fields, m.fields) : prev.intentFields;
       const armed = isIntent && m.appLike;   // only an application-like submit arms the unconfirmed fallback
       const stamp = armed ? Date.now() : (prev.intentAt || 0);
       await S.set({ [fkey]: { fields: merge(prev.fields, m.fields), files: (m.files && m.files.length) ? m.files : prev.files, intent: isIntent ? m.why : prev.intent, intentFields, resume: prev.resume,

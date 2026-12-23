@@ -269,6 +269,8 @@ var CONFIRM = /(application (has been |was )?(received|submitted|sent|complete)|
         if (type === "search" || (el.closest("header, nav, [role=search], [role=banner], [class*='search-bar'], [class*='searchBar'], [class*='nI-gNb']") && !el.closest("[role=dialog], [aria-modal=true]"))) return;
       } catch (e) {}
       var label = labelFor(el);
+      /* LinkedIn's own job search box ("Describe the job you want") is not a question the employer asked */
+      if (IS_LI && /^(describe the job you want|search\b.*|city, state, or zip code)$/i.test(String(label || el.getAttribute("placeholder") || "").trim())) return;
       if (SENSITIVE.test(label) || SENSITIVE.test(el.name || "") || SENSITIVE.test(el.id || "")) return;
       if (type === "file") { if (el.files && el.files[0]) files.push(el.files[0].name); return; }
       if ((type === "checkbox" || type === "radio") && !el.checked) return;
@@ -1708,47 +1710,100 @@ function siteName() {
     } catch (e) { return null; }
   }
   /* The resume picked from LinkedIn's saved list never reaches the page as a file, so it can't be read or compared.
-     Asked once per picked resume, beside the list: choose the same file here, and it is read exactly as an upload
-     would be. Skipping leaves the record saying which one was picked and that it was not compared. */
-  var liAsked = {};
-  function liResumeWatch(e) {
-    if (!IS_LI || !IS_TOP) return;
-    setTimeout(function () {
-      try {
-        var r = siteResumeName();
-        if (!r || !/LinkedIn/.test(r.how)) return;
-        var k = r.name + "|" + (r.uploadedOn || "");
-        if (liAsked[k]) return;
-        liAsked[k] = 1;
-        var scope = document.querySelector(".jobs-easy-apply-modal, [role=dialog]");
-        var anchor = (scope && scope.querySelector("input[type=radio]:checked")) || scope;
-        if (!anchor) return;
-        anchor = anchor.closest ? (anchor.closest("label, li, [class*='card'], [class*='document']") || anchor) : anchor;
-        resumeNote(anchor, "Which file is this resume?",
-          "LinkedIn keeps <b>" + escT(r.name) + "</b>" + (r.uploadedOn ? " (uploaded " + escT(r.uploadedOn) + ")" : "") +
-          " on its own server, so Y-Axis can't read it to compare with the job. Choose the same file from this computer and it will be compared. " +
-          "Skip, and the record says which one was picked and that it wasn't compared.", 90000, function (c) {
-            var go = document.createElement("button");
-            go.textContent = "Choose the file";
-            go.style.cssText = "background:#e5232d;color:#fff;border-color:#e5232d;margin-right:8px";
-            var fi = document.createElement("input");
-            fi.type = "file"; fi.accept = ".pdf,.doc,.docx,.rtf"; fi.style.display = "none";
-            fi.onchange = function () {
-              if (fi.files && fi.files[0]) { rpClose(); uploadMissed = null; handleResumeFile(fi.files[0], anchor); trace("LinkedIn resume chosen to match", fi.files[0].name); }
-            };
-            go.onclick = function () { fi.click(); };
-            var ok = c.querySelector("#ok"); if (ok) { ok.textContent = "Skip"; c.insertBefore(go, ok); } else c.appendChild(go);
-            c.appendChild(fi);
-          });
-        uploadMissed = { name: r.name, why: "kept on LinkedIn, not read" };
-      } catch (err) {}
-    }, 250);
+     Asked once per picked resume: choose the same file, say it is the base resume, or skip. It is asked when a
+     different resume is picked, and again on the review step for one that was already selected, so an application
+     does not go out without the question. A file chosen once is used again for the same resume in this tab. */
+  var liAsked = null, liPicked = null, liFiles = {};
+  /* LinkedIn's apply window: a native <dialog> now, a role=dialog before */
+  function liScope() {
+    var all = deepAll("dialog, .jobs-easy-apply-modal, [role=dialog]").filter(function (d) {
+      return !(d.tagName === "DIALOG" && !d.open) && !inChat(d) && !(d.closest && d.closest("[data-ys-ui]")) &&
+        /\b(apply to|resume|submit application)\b/i.test(d.innerText || "");
+    });
+    return all[0] || null;
   }
-  document.addEventListener("change", liResumeWatch, true);
-  document.addEventListener("click", function (e) {
+  /* "1-..." in the list and "1-Name.pdf" on the review step are the same resume */
+  function sameResume(a, b) {
+    var f = function (x) { return String(x || "").toLowerCase().replace(/\s+/g, " ").trim(); };
+    var x = f(a), y = f(b), cut = /(\.\.\.|…)$/;
+    if (!x || !y) return false;
+    if (cut.test(x)) return y.indexOf(x.replace(cut, "")) === 0;
+    if (cut.test(y)) return x.indexOf(y.replace(cut, "")) === 0;
+    return x === y;
+  }
+  function liKey(r) { return r.name + "|" + (r.uploadedOn || ""); }
+  function liNewApplication() { liAsked = null; liPicked = null; uploadMissed = null; send({ type: "newApplication" }); }
+  function liUse(file, r, anchor) {
+    uploadMissed = null;
+    resumeKeyNow(function (k) { if (k) liFiles[k + "|" + liKey(r)] = file; });
+    handleResumeFile(file, anchor);
+  }
+  function liAsk(r, anchor) {
+    if (liAsked && (liKey(liAsked) === liKey(r) || ((!liAsked.uploadedOn || !r.uploadedOn) && sameResume(liAsked.name, r.name)))) return;
+    /* another resume than the one a file was given for: that file must not be filed with this one */
+    if (liAsked) send({ type: "resumeSeen", name: "", sha256: "", size: 0 });
+    liAsked = r;
+    uploadMissed = { name: r.name, why: "kept on LinkedIn, not read" };
+    resumeKeyNow(function (k) {
+      if (liAsked !== r) return;
+      var had = k && liFiles[k + "|" + liKey(r)];
+      if (had) {
+        uploadMissed = null; handleResumeFile(had, anchor);
+        show("<b>Resume noted.</b> Using " + escT(had.name) + ", the file you chose earlier for " + escT(r.name) + ".", 6000, false);
+        return;
+      }
+      liCard(r, anchor);
+    });
+  }
+  function liCard(r, anchor) {
+    resumeNote(anchor, "Which file is this resume?",
+      "LinkedIn keeps <b>" + escT(r.name) + "</b>" + (r.uploadedOn ? " (uploaded " + escT(r.uploadedOn) + ")" : "") +
+      " on its own server, so Y-Axis can't read it. Choose the same file, the one you edited for this job if you changed it, and it will be compared with the job.", 180000, function (c) {
+        var go = document.createElement("button"), bs = document.createElement("button");
+        go.textContent = "Choose the file";
+        go.style.cssText = "background:#e5232d;color:#fff;border-color:#e5232d;margin:0 8px 8px 0";
+        bs.textContent = "It's the base resume";
+        bs.style.cssText = "margin:0 8px 8px 0";
+        var fi = document.createElement("input");
+        fi.type = "file"; fi.accept = ".pdf,.doc,.docx,.rtf"; fi.style.display = "none";
+        fi.onchange = function () {
+          var f = fi.files && fi.files[0]; if (!f) return;
+          rpClose(); liUse(f, r, anchor); trace("LinkedIn resume chosen to match", f.name);
+        };
+        go.onclick = function () { fi.click(); };
+        bs.onclick = function () {
+          bs.disabled = true;
+          chrome.runtime.sendMessage({ type: "wantBaseResume" }, function (x) {
+            if (chrome.runtime.lastError || !x || !x.ok) {
+              bs.textContent = "No base resume on file"; return;
+            }
+            uploadMissed = null; rpClose(); trace("LinkedIn resume is the base resume", r.name);
+          });
+        };
+        var ok = c.querySelector("#ok"); if (ok) { ok.textContent = "Skip"; c.insertBefore(go, ok); c.insertBefore(bs, ok); } else { c.appendChild(go); c.appendChild(bs); }
+        c.appendChild(fi);
+      });
+  }
+  function liResumeWatch(byHand) {
+    if (!IS_LI || !IS_TOP) return;
+    try {
+      var scope = liScope(); if (!scope) return;
+      var r = siteResumeName(); if (!r) return;
+      if (r.review) return liAsk(r, scope);
+      /* the picker: what LinkedIn selected by itself is only noted; a pick by the person is asked about */
+      var k = liKey(r), was = liPicked;
+      liPicked = k;
+      if (byHand || (was && was !== k)) liAsk(r, r.el || scope);
+    } catch (err) {}
+  }
+  document.addEventListener("change", function (e) {
     var t = evTarget(e);
-    if (IS_LI && t && t.closest && t.closest(".jobs-easy-apply-modal, [role=dialog]") && !t.closest("[data-ys-ui]")) liResumeWatch(e);
+    if (IS_LI && t && t.type === "radio") setTimeout(function () {
+      var r = siteResumeName();
+      if (r && r.el && r.el.contains(t)) liResumeWatch(true);
+    }, 250);
   }, true);
+  if (IS_LI && IS_TOP) setInterval(function () { liResumeWatch(false); }, 1200);
   /* one line at a time: with the lines run together the name swallowed the hint and the badge before it
      ("DOC, DOCX, or PDF format that is less than 2MB PDF 1-Name.pdf") */
   function fileNameIn(raw) {
@@ -1761,7 +1816,20 @@ function siteName() {
   }
   function siteResumeName() {
     try {
-      var scope = document.querySelector(".jobs-easy-apply-modal, [role=dialog]") || document;
+      var scope = (IS_LI && liScope()) || document.querySelector(".jobs-easy-apply-modal, [role=dialog]") || document;
+      if (IS_LI) {
+        /* class names on LinkedIn are scrambled: from the selected circle, up to the first box that reads as a
+           resume, and never as far as a box that holds a second circle */
+        var on = scope.querySelectorAll("input[type=radio]:checked, [role=radio][aria-checked='true']");
+        for (var q = 0; q < on.length; q++) {
+          for (var bx = on[q], u = 0; bx && bx !== scope && u < 9; bx = bx.parentElement, u++) {
+            if (bx.querySelectorAll("input[type=radio],[role=radio]").length > 1) break;
+            var c1 = liResumeCard(bx), n1 = c1 ? "" : fileNameIn(bx.innerText);
+            if (c1) { c1.el = bx; return c1; }
+            if (n1) return { name: n1, how: "picked from the resumes saved on LinkedIn", el: bx };
+          }
+        }
+      }
       var picked = scope.querySelectorAll("input[type=radio]:checked, [aria-checked='true'], [aria-selected='true'], [class*='--selected'], [class*='is-selected']");
       for (var i = 0; i < picked.length; i++) {
         var box = picked[i].closest("label, li, [class*='card'], [class*='document']") || picked[i];
@@ -1781,11 +1849,13 @@ function siteName() {
         var sec = heads[h].parentElement;
         for (var up = 0; up < 2 && sec && String(sec.innerText || "").length < 120; up++) sec = sec.parentElement;
         var st = sec ? String(sec.innerText || "").replace(ht, " ").slice(0, 600) : "";
+        /* a list to choose from is not a review: its first name is not the picked one */
+        if (sec && sec.querySelectorAll("input[type=radio],[role=radio]").length > 1) continue;
         var mm = fileNameIn(st);
         if (mm) names[mm] = 1;
       }
       var list = Object.keys(names);
-      if (list.length === 1) return { name: list[0].slice(0, 120), how: "shown on the review step" };
+      if (list.length === 1) return { name: list[0].slice(0, 120), how: "shown on the review step", review: true };
     } catch (e) {}
     return null;
   }
@@ -1971,7 +2041,9 @@ function siteName() {
         + 'p{margin:0 0 10px;color:#4a4f58;font-size:13px}'
         + 'button{font:700 13px/1 Mulish,system-ui,sans-serif;border-radius:999px;padding:9px 16px;cursor:pointer;border:1px solid #d9dce2;background:#fff;color:#16181d}'
         + '</style><div class="c" role="alert"><div class="k">Y-Axis &middot; Resume</div><div class="ti">' + escT(title) + '</div><p>' + html + '</p><button id="ok">OK</button></div>';
-      document.documentElement.appendChild(rpHost);
+      /* behind a modal window everything outside it is dead to clicks: the card then goes inside it */
+      var modal = null; try { modal = inp.closest("dialog:modal"); } catch (e) {}
+      (modal || document.documentElement).appendChild(rpHost);
       rpPlace(inp);
       window.addEventListener("scroll", rpOnMove, true);
       window.addEventListener("resize", rpOnMove, true);
@@ -2087,7 +2159,10 @@ function siteName() {
     /* the last moment the form still exists: after the submit the page is replaced by the confirmation, and a rule
        asked about the resume there would be judging a page that no longer has a form on it */
     b.resumeBuiltOnSite = resumeBuiltOnSite(c);
-    b.siteResume = siteResumeName();
+    var sr = siteResumeName();
+    b.siteResume = sr ? { name: sr.name, how: sr.how, uploadedOn: sr.uploadedOn || "" } : null;
+    /* LinkedIn showed no name at all: the question is asked after filing instead of never */
+    if (IS_LI && inApplyWin && !sr && !liAsked && !uploadMissed && isFinalSubmit(String(btnText || ""))) uploadMissed = { name: "", why: "LinkedIn did not show which one" };
     b.resumeUploadMissed = uploadMissed;
     /* Inside an apply window a submit click counts even with few fields read: LinkedIn's review step
        shows almost no inputs, which is why an Easy Apply submission had no fallback when the toast was
@@ -2733,6 +2808,7 @@ function siteName() {
       if (IS_LI && /^easy apply$/i.test(t)) {
         lastFinalSubmit = 0; recentIntent = false; netSignal = null; liConfirmedAt = 0;
         if (netWait) { clearInterval(netWait); netWait = null; }
+        liNewApplication();
       }
       applyClick = { t: Date.now(), applied: appliedButtons() };
       /* the page the person clicked Apply on IS the job page: keep its details now (title, company,

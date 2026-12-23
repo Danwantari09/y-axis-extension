@@ -540,6 +540,15 @@ class HostedServerTests(unittest.TestCase):
         self.assertTrue(j.get("resumeGap"), j)
         self.assertIn("Priya_PM_tailored.pdf", j["resumeGap"]["ask"])
 
+    def test_a_cover_letter_is_kept_whole(self):
+        pid, _, _ = self._client("Long Answer Person")
+        letter = "Dear Hiring Manager, " + "x" * 2400
+        j = self._post_capture(pid, fields=[{"label": "Cover letter", "name": "", "type": "textarea", "value": letter},
+                                            {"label": "City", "name": "", "type": "text", "value": "y" * 900}])
+        got = {f["label"]: f["value"] for f in self._caps()[j["id"]]["fields"]}
+        self.assertEqual(got["Cover letter"], letter)
+        self.assertEqual(len(got["City"]), 300)
+
     def test_staff_and_client_usernames_cannot_collide(self):
         st, j, _ = self.s.req("POST", "/api/p/staff/clients", {"name": "Clash Person", "email": "clash@example.com",
                                                                 "username": self.s.staff_user.upper(), "password": secrets.token_urlsafe(12),

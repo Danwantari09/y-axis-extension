@@ -427,12 +427,15 @@ def profiles():
 def scrub_fields(fields):
     out = []
     for f in (fields or [])[:80]:
-        label = str(f.get("label", ""))[:80]
+        label = str(f.get("label", ""))[:200]
         name = str(f.get("name", ""))[:80]
         ftype = str(f.get("type", ""))[:20]
         if ftype in ("password", "hidden", "file") or SENSITIVE.search(label) or SENSITIVE.search(name):
             continue
-        out.append({"label": label or name, "value": str(f.get("value", ""))[:300], "type": ftype})
+        # a written answer (cover letter, "why us") is kept whole: cut at 300 characters, the record held only the
+        # opening of a letter the client had actually sent
+        room = 6000 if ftype in ("textarea", "div") else 2000 if ftype == "chat" else 300
+        out.append({"label": label or name, "value": str(f.get("value", ""))[:room], "type": ftype})
     return out
 
 
