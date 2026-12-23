@@ -1243,8 +1243,25 @@ var CONFIRM = /(application (has been |was )?(received|submitted|sent|complete)|
 
   /* 1. a job page */
   var pillFor = null;
+  /* The tag covered the dashboard's own Sign out. It says who an application would file for, and nobody applies for
+     a job on the Y-Axis dashboard, so it is not drawn there. Elsewhere it closes to a dot, remembered for that
+     client: another client, or a warning, opens it again. */
   function paintPill() {
     if (!IS_TOP) return;
+    try {
+      chrome.storage.local.get(["backendUrl", "pillMin"], function (o) {
+        o = o || {};
+        var own = "";
+        try { own = new URL(String(o.backendUrl || "")).origin; } catch (e) {}
+        if (own && own === location.origin && location.pathname.indexOf("/demo/") !== 0) {
+          var was = document.getElementById("jss-pill"); if (was) was.remove();
+          return;
+        }
+        drawPill(String(o.pillMin || ""));
+      });
+    } catch (e) {}
+  }
+  function drawPill(minFor) {
     if (/^https?:\/\/(localhost|127\.0\.0\.1):8000$/.test(location.origin) && location.pathname.indexOf("/demo/") !== 0) return;
     try {
       var sig = null;
@@ -1279,7 +1296,27 @@ var CONFIRM = /(application (has been |was )?(received|submitted|sent|complete)|
           });
         }
         html += '<span style="color:#5c7264;font-size:11px;">Y-Axis Client Status</span>';
+        /* only a settled answer may be closed: "no client", "which client?", a dead pick and a sign-in problem stay */
+        var calm = !!ci.id && (ci.source === "auto" || ci.source === "picked" || (ci.source === "signed-in" && ci.authOk !== false));
+        var setMin = function (v) {
+          try { chrome.storage.local.set({ pillMin: v }); } catch (e) {}
+          drawPill(v);
+        };
+        if (calm && minFor === String(ci.id)) {
+          el.style.padding = "0"; el.style.borderRadius = "50%";
+          el.innerHTML = '<button type="button" id="jss-pill-open" style="all:unset;pointer-events:auto;box-sizing:border-box;width:26px;height:26px;display:flex;align-items:center;justify-content:center;cursor:pointer;border-radius:50%;"><span style="width:9px;height:9px;border-radius:50%;background:' + dot + ';"></span></button>';
+          var op = el.querySelector("#jss-pill-open");
+          var tip = "Y-Axis: filing for " + (ci.name || "the picked client") + ". Click to show.";
+          op.title = tip; op.setAttribute("aria-label", tip);
+          op.onclick = function (e) { e.stopPropagation(); setMin(""); };
+          pillFor = ci.id;
+          return;
+        }
+        el.style.padding = "8px 14px 8px 10px"; el.style.borderRadius = "14px";
+        if (calm) html += '<button type="button" id="jss-pill-x" title="Shrink to a dot" aria-label="Shrink to a dot" style="all:unset;pointer-events:auto;box-sizing:border-box;width:24px;height:24px;margin:-4px -8px -4px 0;display:flex;align-items:center;justify-content:center;cursor:pointer;border-radius:50%;color:#5c7264;font:17px/1 system-ui;">&times;</button>';
         el.innerHTML = html;
+        var px = el.querySelector("#jss-pill-x");
+        if (px) px.onclick = function (e) { e.stopPropagation(); setMin(String(ci.id)); };
         el.querySelectorAll("button[data-cid]").forEach(function (b) {
           b.onclick = function () {
             chrome.runtime.sendMessage({ type: "pickClient", clientId: b.getAttribute("data-cid") }, function () { paintPill(); });
@@ -1291,7 +1328,7 @@ var CONFIRM = /(application (has been |was )?(received|submitted|sent|complete)|
   }
   chrome.storage.onChanged.addListener(function (ch, area) {
     if (!IS_TOP) return;
-    if (area === "local" && ch.clientId && document.getElementById("jss-pill")) paintPill();
+    if (area === "local" && (ch.clientId || ch.pillMin) && document.getElementById("jss-pill")) paintPill();
     if (area === "local" && (ch.authProblem || ch.token || ch.acct)) authNotice();
   });
 
