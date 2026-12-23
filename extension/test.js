@@ -365,6 +365,14 @@ async function more3() {
   ok('the apply route alone is an apply context', envRoute.applyContext() === true);
   ok('a plain job page is not an apply context', build([], [], true, '/jobs/view/4501471037/', '').applyContext() === false);
 
+  // our own questions must never read as the site's confirmation
+  const cfSrc = cs3.match(/var CONFIRM = (\/.*\/i);/), CF = cfSrc && eval(cfSrc[1]);
+  const askSrc = cs3.slice(cs3.indexOf('function missAsk(m)'), cs3.indexOf('function appliedButtons()')), said = [];
+  const asks = new Function('missPaint', 'captureNow', 'ask1', askSrc.slice(0, askSrc.indexOf('/* An apply form that closes')) + '; return missAsk;')((k, t, x, b) => said.push([t, x].concat(b.map(q => q[0])).join(' ')), () => {}, () => {});
+  ['off', 'submit', 'unsure', 'pic', 'closed-nopic', 'closed-unsure', 'closed-form', 'reopened-nopic', 'reopened'].forEach(kind => { asks({ kind, role: 'Waiter', company: 'Sample Bistro' }); asks({ kind, away: true, key: 'k', tid: 1 }); });
+  ok('every kind of miss has a message', said.length === 18, String(said.length));
+  ok('none of our own messages reads as a confirmation', !!CF && !said.some(x => CF.test(x)), CF ? said.filter(x => CF.test(x)).join(' | ') : 'CONFIRM not found');
+  ok('the page reader skips our own boxes', /hasAttribute\("data-ys-ui"\) \? null/.test(cs3));
   // LinkedIn's Review step has nothing left to fill in: its Submit click must still count, and only there
   const lsSrc = cs3.slice(cs3.indexOf('function liSubmit('), cs3.indexOf('function intent(why, btnText)'));
   const liSub = (li, ctx) => new Function('IS_LI', 'isFinalSubmit', 'applyContext', lsSrc + '; return liSubmit;')(li, t => /submit/i.test(t), () => ctx);
@@ -559,7 +567,7 @@ async function more3() {
   const man = JSON.parse(fs.readFileSync(DIR + 'manifest.json', 'utf8'));
   const mainCs = (man.content_scripts || []).find((c) => c.world === 'MAIN');
   ok('manifest: net.js runs in the page world before the page scripts', !!mainCs && (mainCs.js || []).indexOf('net.js') !== -1 && mainCs.run_at === 'document_start');
-  ok('manifest: version is 0.24.60', man.version === '0.24.60', man.version);
+  ok('manifest: version is 0.24.61', man.version === '0.24.61', man.version);
   ok('content.js: listens for the network report', /__yaxNet/.test(cs3));
   ok('content.js: records which signal confirmed the application', /confirmedBy\s*=/.test(cs3));
 
@@ -663,7 +671,7 @@ async function more3() {
 
 }
 
-/* ---------- 0.24.60: a tab closed right after Submit ---------- */
+/* ---------- 0.24.61: a tab closed right after Submit ---------- */
 async function closedTab() {
   const wait = (ms) => new Promise(r => setTimeout(r, ms));
   const url = 'https://www.linkedin.com/jobs/view/4501132993/apply/';

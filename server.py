@@ -1363,6 +1363,15 @@ def clean_resume_name(name):
     return re.sub(r"^Download\s+(?=\S.*\.(?:pdf|docx?|rtf|odt)$)", "", n, flags=re.I)      # the button beside the name
 
 
+def picture_can_settle(c):
+    """True when the only thing keeping a record in Needs review is a question its own saved picture can answer, so a
+    person who looks at it may confirm it. Never for a record with no picture, an unconfirmed submit, a wrong LinkedIn
+    account, no client, or a page that is not a job."""
+    if not c.get("screenshot") or c.get("unconfirmed") or c.get("staffConfirmed") or c.get("kind") != "confirmation":
+        return False
+    return cap_status(c)[0] == "needs_review" and cap_status(dict(c, staffConfirmed={"evidence": "x"}))[0] == "confirmed"
+
+
 def staff_confirm_capture(cap_id, evidence, by):
     """Staff confirm a submit the extension saved as unconfirmed, on evidence they name (the site's own words, its
     email). The record keeps who, when and the evidence, so the confirmation is never mistaken for the page's own."""
@@ -1376,9 +1385,16 @@ def staff_confirm_capture(cap_id, evidence, by):
             return None, "capture not found"
         if c.get("kind") == "job":
             return None, "this capture is a job page, not an application"
-        if not c.get("unconfirmed"):
-            return None, "this capture is already confirmed"
         at = time.strftime("%Y-%m-%dT%H:%M:%S%z")
+        if not c.get("unconfirmed"):
+            if not picture_can_settle(c):
+                return None, ("this capture is already confirmed" if cap_status(c)[0] == "confirmed" else
+                              "looking at the picture does not settle this one: " + "; ".join(cap_status(c)[1]))
+            # the page's own confirmation stays as recorded; the person's check is written beside it
+            c["staffConfirmed"] = {"by": by, "at": at, "evidence": evidence}
+            c.setdefault("history", []).append({"time": at, "edit": "picture checked by staff", "by": by, "evidence": evidence})
+            jwrite("captures.json", caps)
+            return {"ok": True}, None
         c["unconfirmed"] = False
         c["confirmedBy"] = "staff"
         c["staffConfirmed"] = {"by": by, "at": at, "evidence": evidence}
@@ -2342,8 +2358,10 @@ def save_capture(p, info=None):
         try:
             t_new = _parse_time(rec["time"])
             key_new = _job_key(rec)
-            if key_new:
+            if key_new and not settle_waiting(rec, caps):
                 for c in reversed(caps):
+                    if c.get("unconfirmed") and not rec.get("unconfirmed"):
+                        continue      # never hide a confirmed capture behind an unconfirmed one
                     if c.get("clientId") != rec["clientId"] or c.get("kind") != rec.get("kind") or c.get("duplicateOf"):
                         continue
                     if _job_key(c) != key_new:
@@ -2367,6 +2385,11 @@ def save_capture(p, info=None):
                 rec["duplicateWhy"] = "the same page and role were filed for this client within ten minutes"
         caps.append(rec)
         jwrite("captures.json", caps)
+    if rec.get("settled"):
+        try:
+            remake_receipt_later(rec["settled"])
+        except Exception:
+            pass
     # A capture that was matched to a client by email or phone is assigned in every way that matters, so it
     # gets its receipt here, the same writer and the same number sequence as a manual assign. Before this,
     # only a manual assign wrote one, which is why a matched capture could sit in a client's record with no
@@ -2423,6 +2446,50 @@ def _posting_url(c):
         return jobcat.canon_url(u)
     except Exception:
         return clean_url(u)
+
+
+def settle_waiting(rec, caps):
+    """A confirmed capture of an application already saved as "submit clicked, not confirmed" answers that record: it
+    becomes confirmed, with the new picture, and keeps its own submit time, answers, resume and receipt number. The
+    new capture is kept as its later step. Before this the good capture was hidden behind the unconfirmed one."""
+    if rec.get("unconfirmed") or rec.get("kind") != "confirmation" or rec.get("clientId") in ("", "unassigned", None):
+        return None
+    try:
+        t_new = _parse_time(rec.get("time"))
+    except Exception:
+        return None
+    same = lambda c: str((c.get("meta") or {}).get("jobId") or "") and str((c.get("meta") or {}).get("jobId")) == str((rec.get("meta") or {}).get("jobId") or "")
+    for c in reversed(caps):
+        if not c.get("unconfirmed") or c.get("duplicateOf") or c.get("kind") != "confirmation" or c.get("clientId") != rec["clientId"]:
+            continue
+        if host_of(c.get("url")) != host_of(rec.get("url")):
+            continue
+        if not same(c) and not (_posting_url(rec) and _posting_url(c) == _posting_url(rec)):
+            continue
+        try:
+            if not -60 <= t_new - _parse_time(c.get("time", "")) <= 24 * 3600:
+                continue
+        except Exception:
+            continue
+        if rec.get("accountMismatch"):
+            return None
+        c["evidenceBeforeConfirm"] = c.get("evidence") or ""
+        c["evidence"] = (rec.get("evidence") or "confirmed by a later capture")
+        c["confirmedBy"] = rec.get("confirmedBy") or "manual"
+        c["unconfirmed"] = False
+        if rec.get("screenshot"):
+            for k in ("screenshot", "fullScreenshot", "shotStrategy", "shotCheck", "shotUnverified", "proofBlocked", "proofLink"):
+                if k in rec:
+                    c[k] = rec[k]
+                else:
+                    c.pop(k, None)
+        if not c.get("fields") and rec.get("fields"):
+            c["fields"] = rec["fields"]
+        c.setdefault("history", []).append({"time": time.strftime("%Y-%m-%dT%H:%M:%S%z"), "edit": "confirmed by a later capture", "by": rec.get("by") or "", "evidence": rec["id"]})
+        rec["duplicateOf"], rec["settled"] = c["id"], c["id"]
+        rec["duplicateWhy"] = "it confirmed the application saved as unconfirmed"
+        return c
+    return None
 
 
 def find_recent_duplicate(rec, caps, window=600):
@@ -4310,7 +4377,7 @@ class Handler(SimpleHTTPRequestHandler):
                 threading.Thread(target=sync_blobs, daemon=True).start()
                 # the resume question (a page that gave us no resume) and a re-apply travel back with the save, so the
                 # extension can ask at once, in the tab where it happened
-                self._json({"ok": True, "id": rec["id"], "fields": len(rec["fields"]), "url": rec["url"], "trigger": rec["trigger"], "duplicateOf": rec.get("duplicateOf", ""),
+                self._json({"ok": True, "id": rec["id"], "settled": rec.get("settled") or "", "fields": len(rec["fields"]), "url": rec["url"], "trigger": rec["trigger"], "duplicateOf": rec.get("duplicateOf", ""),
                             "resumeGap": rec.get("resumeGap") or None, "reapplyOf": rec.get("reapplyOf") or "", "reapplyFirstAt": rec.get("reapplyFirstAt") or ""})
             elif self.path == "/api/profile":
                 pid = re.sub(r"[^a-z0-9_-]", "", str(p.get("id", "")).lower())[:40]

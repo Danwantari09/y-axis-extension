@@ -1241,7 +1241,9 @@ def _evidence(c):
             net.get("method") or "POST", net.get("path") or "", net.get("status"))
     if net.get("ids"):
         ev += " Ids the site sent: %s." % ", ".join(net["ids"][:4])
-    if c.get("shotStrategy"):
+    if isinstance(c.get("staffConfirmed"), dict) and str(c.get("shotStrategy") or "").lower().startswith("the viewport"):
+        ev += " The screenshot is the whole screen; a Y-Axis consultant checked it and confirmed the application."
+    elif c.get("shotStrategy"):
         ev += " The screenshot frames %s." % c["shotStrategy"]
     if c.get("proofBlocked"):
         ev += " Doubtful proof: %s." % c["proofBlocked"]
@@ -3870,7 +3872,7 @@ def handle(h, method, srv):
                 st, why = srv.cap_status(c)
                 if st != "confirmed":
                     m = c.get("meta") or {}
-                    review.append({"detected": c.get("detected"), "match": c.get("match"), "suggest": srv.name_suggestions(c.get("detected")) if c.get("clientId") == "unassigned" else [], "id": c["id"], "clientId": c.get("clientId"), "clientName": (srv.profiles().get(c.get("clientId"), {}) or {}).get("name") or ("Unassigned" if c.get("clientId") == "unassigned" else c.get("clientId")), "status": st, "why": why, "company": m.get("company"), "title": m.get("jobTitle"), "url": c.get("url"), "date": c.get("time"), "account": m.get("account") or ""})
+                    review.append({"shot": c["screenshot"] if srv.picture_can_settle(c) else "", "detected": c.get("detected"), "match": c.get("match"), "suggest": srv.name_suggestions(c.get("detected")) if c.get("clientId") == "unassigned" else [], "id": c["id"], "clientId": c.get("clientId"), "clientName": (srv.profiles().get(c.get("clientId"), {}) or {}).get("name") or ("Unassigned" if c.get("clientId") == "unassigned" else c.get("clientId")), "status": st, "why": why, "company": m.get("company"), "title": m.get("jobTitle"), "url": c.get("url"), "date": c.get("time"), "account": m.get("account") or ""})
             auto = [{"id": c["id"], "clientName": (srv.profiles().get(c.get("clientId"), {}) or {}).get("name", c.get("clientId")), "match": c.get("match"),
                      "company": (c.get("meta") or {}).get("company"), "title": (c.get("meta") or {}).get("jobTitle"), "date": c.get("time")}
                     for c in caps if c.get("match") and c.get("clientId") != "unassigned"]
@@ -4077,7 +4079,7 @@ def handle(h, method, srv):
             b = _body(h)
             rec, err = srv.staff_confirm_capture(str(b.get("captureId", "")), b.get("evidence"), who["sub"])
             if not err:
-                _audit(srv, who["sub"], "confirmed an unconfirmed capture", str(b.get("captureId", "")), str(b.get("evidence", ""))[:200])
+                _audit(srv, who["sub"], "confirmed a capture", str(b.get("captureId", "")), str(b.get("evidence", ""))[:200])
                 srv.remake_receipt_later(str(b.get("captureId", "")))
             h._json({"error": err} if err else {"ok": True}, 400 if err else 200)
             return True

@@ -59,6 +59,38 @@ class ReadsRepair(unittest.TestCase):
         self.assertEqual(S.cap_status(c)[0], "confirmed")
         self.assertEqual(S.cap_status(dict(c, screenshot=""))[0], "needs_review")
 
+    def test_staff_can_confirm_from_the_picture_only_when_it_settles_it(self):
+        base = self._li("Waiter | Sample Hotel", {"jobTitle": "Waiter", "company": "Sample Hotel"}, screenshot="data/shots/x.png",
+                        evidence="submit seen", shotStrategy="the viewport: no element on this page carried the confirmation wording")
+        caps = [dict(base, id="ok"), dict(base, id="nopic", screenshot=""), dict(base, id="un", clientId="unassigned"),
+                dict(base, id="acct", accountMismatch={"account": "A", "client": "B"}), dict(base, id="open", unconfirmed=True)]
+        self.assertEqual([c["id"] for c in caps if S.picture_can_settle(c)], ["ok"])
+        store, old_r, old_w = {"captures.json": caps}, S.jread, S.jwrite
+        S.jread, S.jwrite = (lambda f, d=None: store.get(f, d)), (lambda f, v: store.__setitem__(f, v))
+        try:
+            say = "the picture shows the application was sent"
+            self.assertEqual(S.staff_confirm_capture("ok", say, "ravi"), ({"ok": True}, None))
+            for i in ("ok", "nopic", "un", "acct"):
+                self.assertIsNone(S.staff_confirm_capture(i, say, "ravi")[0], i)
+        finally:
+            S.jread, S.jwrite = old_r, old_w
+        self.assertEqual(S.cap_status(caps[0])[0], "confirmed")
+        self.assertEqual(caps[0]["evidence"], "submit seen")          # what the page said is kept as it was
+        self.assertEqual(caps[0]["history"][-1]["by"], "ravi")
+
+    def test_a_later_capture_confirms_the_one_that_was_waiting(self):
+        j = {"jobTitle": "Waiter", "company": "Sample Hotel", "jobId": "9900000001"}
+        old = self._li("Waiter | Sample Hotel", dict(j), id="old", unconfirmed=True, time="2026-12-23T10:00:00Z", fields=[{"label": "Notice", "value": "30"}], evidence="submit clicked")
+        new = self._li("Waiter | Sample Hotel", dict(j), id="new", time="2026-12-23T10:20:00Z", screenshot="data/shots/cap-2.png", evidence="confirmed by staff", confirmedBy="manual")
+        other = dict(new, id="other", meta=dict(j, jobId="9900000002"))
+        self.assertIsNone(S.settle_waiting(other, [old]))
+        self.assertIsNone(S.settle_waiting(dict(new, accountMismatch={"account": "A", "client": "B"}), [old]))
+        self.assertTrue(old["unconfirmed"])
+        self.assertIs(S.settle_waiting(new, [old]), old)
+        self.assertFalse(old["unconfirmed"])
+        self.assertEqual((old["screenshot"], old["time"], len(old["fields"])), ("data/shots/cap-2.png", "2026-12-23T10:00:00Z", 1))
+        self.assertEqual(new["duplicateOf"], "old")
+
     def test_two_postings_on_one_thank_you_page_are_two_applications(self):
         a = {"id": "a", "clientId": "c", "kind": "confirmation", "url": "https://www.naukri.com/myapply/saveApply",
              "time": "2026-12-22T11:17:21.614Z", "meta": {"jobTitle": "Product Manager", "jobId": "171226025183"},

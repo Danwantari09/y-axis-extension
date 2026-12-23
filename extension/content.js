@@ -65,7 +65,8 @@ var CONFIRM = /(application (has been |was )?(received|submitted|sent|complete)|
     var out = Array.prototype.slice.call(root.querySelectorAll(sel));
     if (!knownJobHost()) return out;
     var all = root.querySelectorAll("*");
-    for (var i = 0; i < all.length; i++) { var sr = all[i].shadowRoot; if (sr) out = out.concat(deepAll(sel, sr)); }
+    /* never into our own boxes: "was this sent?", asked by us, was read as the site saying it was */
+    for (var i = 0; i < all.length; i++) { var sr = all[i].hasAttribute("data-ys-ui") ? null : all[i].shadowRoot; if (sr) out = out.concat(deepAll(sel, sr)); }
     return out;
   }
   function deepOne(sel) { var a = deepAll(sel); return a.length ? a[0] : null; }
@@ -137,6 +138,8 @@ var CONFIRM = /(application (has been |was )?(received|submitted|sent|complete)|
     return applyContext() ? all : [];
   }
   function evTarget(e) { var p = e.composedPath && e.composedPath(); var t = (p && p[0]) || e.target; return t && t.closest ? t : e.target; }
+  /* after the extension is updated, a page that was already open keeps this old copy, and nothing it sends arrives */
+  function alive() { try { return !!(chrome.runtime && chrome.runtime.id); } catch (e) { return false; } }
   function send(msg) { try { chrome.runtime.sendMessage(msg); } catch (e) { /* extension reloaded */ } }
 
   function labelFor(el) {
@@ -2218,6 +2221,7 @@ function siteName() {
       && (c.fields.length >= 3 || inApply) && !STEP_BTN.test(String(btnText || "").trim())
       && !APPLY_BTN.test(String(btnText || "").replace(/\s+/g, " ").trim());   // #20: "Apply" opens, it does not submit
     send(b);
+    if (b.appLike) applyAsk = null;       // from here the background waits for the confirmation, and asks if none comes
     /* LinkedIn never reloads after Easy Apply: the confirmation is drawn on this same page, so the wait for it starts
        here, at the submit, not only after a page load */
     if (b.appLike && isFinalSubmit(String(btnText || ""))) {
@@ -2239,6 +2243,7 @@ function siteName() {
   function announceSeen(how, text) {
     if (seenSent || !IS_TOP) return;
     seenSent = true;
+    applyAsk = null; missClear("here");
     try {
       var b = base(); b.type = "confirmSeen"; b.how = how; b.logoUrl = companyLogoUrl(b.meta.company);
       if (text && !b.meta.confirmationText) b.meta.confirmationText = String(text).replace(/\s+/g, " ").trim().slice(0, 300);
@@ -2863,6 +2868,128 @@ function siteName() {
       }
     }
   }
+  /* ---- asked at the moment it is missing ----
+     One box, bottom left, one entry per application. It is our own element in a shadow root, so its words are never
+     read as the site's confirmation and it is hidden while a picture is taken. */
+  var missBox = null, missItems = {};
+  function missClear(key) {
+    var it = missItems[key];
+    if (it) { try { it.remove(); } catch (e) {} delete missItems[key]; }
+    if (missBox && !Object.keys(missItems).length) { try { missBox.remove(); } catch (e) {} missBox = null; }
+  }
+  function missPaint(key, title, text, buttons) {
+    if (!IS_TOP) return;
+    missClear(key);
+    if (!missBox || !missBox.isConnected) {
+      missItems = {};
+      missBox = document.createElement("div");
+      missBox.id = "jss-miss"; missBox.setAttribute("data-ys-ui", "1");
+      missBox.style.cssText = "all:initial;position:fixed;z-index:2147483647;left:14px;bottom:104px;display:block;max-width:min(380px,calc(100vw - 36px));max-height:calc(100vh - 130px);overflow-y:auto;padding:0 14px 14px 0;";
+      missBox.attachShadow({ mode: "open" }).innerHTML = "<style>.i{background:#fff;color:#12261b;border:1px solid #e0b4ae;border-left:5px solid #e44126;border-radius:12px;" +
+        "box-shadow:0 10px 30px rgba(20,25,32,.28);padding:13px 15px;margin-top:10px;font:14px/1.45 system-ui,sans-serif}.t{font-weight:700;color:#b3261e;margin-bottom:4px}" +
+        "button{font:600 13px system-ui,sans-serif;margin:10px 8px 0 0;padding:9px 15px;border-radius:999px;border:1px solid #cfd5da;background:#fff;color:#444c56;cursor:pointer}" +
+        "button.p{background:#12261b;border-color:#12261b;color:#fff}button:focus-visible{outline:2px solid #e44126;outline-offset:2px}button:disabled{opacity:.6}</style>";
+      document.documentElement.appendChild(missBox);
+    }
+    var el = document.createElement("div"); el.className = "i"; el.setAttribute("role", "alert");
+    var t = document.createElement("div"); t.className = "t"; t.textContent = title; el.appendChild(t);
+    var x = document.createElement("div"); x.textContent = text; el.appendChild(x);
+    buttons.forEach(function (b, i) {
+      var n = document.createElement("button"); n.type = "button"; n.textContent = b[0]; if (!i) n.className = "p";
+      n.onclick = function () { b[1]({ text: function (s) { x.textContent = s; }, close: function () { missClear(key); }, off: function (v) { n.disabled = v; } }); };
+      el.appendChild(n);
+    });
+    missItems[key] = el;
+    missBox.shadowRoot.appendChild(el);
+  }
+  function ask1(msg, ui, okText) {
+    ui.off(true);
+    try {
+      chrome.runtime.sendMessage(msg, function (r) {
+        if (chrome.runtime.lastError || !r || !r.ok) { ui.off(false); ui.text("That did not work: " + String((r && r.error) || "the extension did not answer") + "."); return; }
+        if (okText) { ui.text(okText); setTimeout(ui.close, 6000); } else ui.close();
+      });
+    } catch (e) { ui.off(false); paintRefresh(); }
+  }
+  /* the person says it was sent: filed on their word, with the page as it is now, and marked as captured by hand */
+  function captureNow(ui) {
+    if (!alive()) { paintRefresh(); return; }
+    ui.close();
+    done = true; applyAsk = null; seenSent = true;
+    var c = collect(), b = base(); b.type = "manual"; b.fields = c.fields; b.files = c.files; b.pageText = pageText().slice(0, 1500);
+    b.how = "a Y-Axis staff member on the page, who pressed Capture now"; b.logoUrl = companyLogoUrl(b.meta.company); b.shotRegion = proofRegion();
+    if (c.fields.length || c.files.length) b.signals = signals(c);
+    send(b);
+  }
+  function paintRefresh() {
+    missPaint("refresh", "Refresh this page first", "The extension was updated while this page was open, so nothing on this page can be saved. Refresh before you apply. If you already sent an application here, refresh, then open the extension and press \"Capture this page now\".",
+      [["Refresh the page", function () { location.reload(); }]]);
+  }
+  function missAsk(m) {
+    var who = [m.role, m.company].map(function (s) { return String(s || "").trim(); }).filter(Boolean).join(" at ") || "this application";
+    var key = m.away ? String(m.key) : "here";
+    var shut = ["Close", function (ui) { ui.close(); }];
+    var now = ["It was sent, capture now", captureNow];
+    var go = ["Go to that tab", function (ui) { ask1({ type: "missGo", tabId: m.tid }, ui); }];
+    var no = ["It was not sent", function (ui) { ask1({ type: "missNo", tabId: m.away ? m.tid : 0 }, ui); }];
+    var open = function (label) { return [label, function (ui) { ask1({ type: "missOpen", kind: m.kind, url: m.url, captureId: m.captureId, role: m.role, company: m.company }, ui); }]; };
+    if (m.kind === "off") return missPaint(key, "Automatic capture is off", "This application will not be saved until capture is turned on.", [["Turn it on", function (ui) { ask1({ type: "missWatch" }, ui, "Capture is on. Carry on with the application."); }], shut]);
+    if (m.kind === "submit") return m.away
+      ? missPaint(key, "Check your other tab", "Submit was clicked for " + who + ", but the site has not confirmed it yet.", [go, no])
+      : missPaint(key, "Did this application go through?", "Submit was clicked for " + who + ", but no confirmation has been seen yet. If the page shows it was sent, capture it now. If the form shows an error, fix it and submit again.", [now, no]);
+    if (m.kind === "unsure") return m.away
+      ? missPaint(key, "Check your other tab", who + " is saved as unconfirmed, because no confirmation was seen.", [go, shut])
+      : missPaint(key, "Saved, but not confirmed", "No confirmation was seen for " + who + ". If the site shows it was sent, capture it now so it has proof.", [now, shut]);
+    if (m.kind === "pic") return missPaint(key, "Proof picture still needed", who + " is saved, but its picture can only be taken while its tab is in front.", [go, shut]);
+    if (m.kind === "closed-nopic") return missPaint(key, "Tab closed before the picture", who + " is saved without a proof picture. Open the job again to take it.", [open("Open the job again"), shut]);
+    if (m.kind === "closed-unsure") return missPaint(key, "Tab closed right after Submit", who + " is saved as unconfirmed. Open the job again to check it was sent and capture it.", [open("Open the job again"), shut]);
+    if (m.kind === "closed-form") return missPaint(key, "Did you send this application?", "The tab with the apply form for " + who + " was closed and nothing was captured.", [open("Yes, open it to capture"), ["No, not sent", function (ui) { ui.close(); }]]);
+    if (m.kind === "reopened-nopic") return missPaint(key, "Take the proof picture", "When the page shows that " + who + " was applied to, take the picture.", [["Take the picture now", function (ui) {
+      ui.text("Taking the picture. Hold the page still for a moment."); ask1({ type: "proofTake", captureId: m.captureId }, ui, "Proof added to this application."); }], shut]);
+    if (m.kind === "reopened") return missPaint(key, "Did this application go through?", "When the page shows that " + who + " was applied to, capture it now.", [now, shut]);
+  }
+  /* An apply form that closes, or a one-click Apply that nothing answers, with nothing captured: no submit was
+     recognised, so nobody but the person knows. They are asked once, while the page is still open. */
+  var applyAsk = null, ASK_KEY = "jssApplyAsk";
+  function postingId() { var m = (location.pathname + location.search).match(/\d{6,}/); return m ? m[0] : ""; }
+  function applyOver() { applyAsk = null; try { sessionStorage.removeItem(ASK_KEY); } catch (e) {} send({ type: "missOver" }); }
+  function watchApply(role, company) {
+    applyAsk = { at: Date.now(), role: role, company: company, id: postingId(), opened: false, gone: 0, asked: false };
+    try { sessionStorage.setItem(ASK_KEY, JSON.stringify(applyAsk)); } catch (e) {}
+  }
+  function formShowing() {
+    if (IS_LI) return applyContext();
+    if (visibleControls() > 3 || document.querySelector("input[type=password]")) return true;
+    var q = document.querySelectorAll("[class*=chatbot],[class*=drawer],[role=dialog],dialog[open]");
+    for (var i = 0; i < q.length; i++) if (!ownUi(q[i]) && shown(q[i])) return true;
+    return false;
+  }
+  if (IS_TOP) {
+    try {
+      var kept = JSON.parse(sessionStorage.getItem(ASK_KEY) || "null");
+      if (kept && Date.now() - kept.at < 300000) { applyAsk = kept; applyAsk.gone = 0; } else sessionStorage.removeItem(ASK_KEY);
+    } catch (e) {}
+    setInterval(function () {
+      var a = applyAsk;
+      if (!a) return;
+      if (done) { applyAsk = null; try { sessionStorage.removeItem(ASK_KEY); } catch (e) {} return; }
+      if (Date.now() - a.at > 1800000) { applyOver(); return; }
+      if (document.hidden) { if (!IS_LI && !a.opened && Date.now() - a.at < 4000) applyOver(); return; }   // Apply opened the employer's own site in a new tab: that tab is watched
+      if (IS_LI && a.id && postingId() && postingId() !== a.id && !applyContext()) { applyOver(); return; }
+      if (formShowing()) { a.opened = true; a.gone = 0; return; }
+      a.gone++;
+      if (a.gone < (IS_LI ? 4 : 10) || (IS_LI && !a.opened)) return;
+      applyAsk = null;
+      try { sessionStorage.removeItem(ASK_KEY); } catch (e) {}
+      var who = [a.role, a.company].filter(Boolean).join(" at ") || "this job";
+      missPaint("here", "Did you send this application?", "Nothing was captured for " + who + ". If the site shows it was sent, capture it now.",
+        [["It was sent, capture now", captureNow], ["No, not sent", function (ui) { ui.close(); send({ type: "missNo" }); }]]);
+    }, 1000);
+    document.addEventListener("click", function (e) {
+      var el = evTarget(e).closest && evTarget(e).closest("button,[role=button]");
+      if (el && applyAsk && IS_LI && applyContext() && /^(discard|save)$/i.test(String(el.innerText || "").trim())) applyOver();
+    }, true);
+  }
   function appliedButtons() {
     var n = 0;
     document.querySelectorAll("button,[role=button],a,span,div").forEach(function (e) {
@@ -2877,6 +3004,7 @@ function siteName() {
     var el = evTarget(e).closest && evTarget(e).closest("button,[role=button],a,input[type=submit]");
     if (!el) return;
     var t = (el.innerText || el.value || "").replace(/\s+/g, " ").trim();
+    if (!alive() && (isFinalSubmit(t) || /^(easy apply|apply|apply now|quick apply)$/i.test(t))) { paintRefresh(); return; }
     if (/^(easy apply|apply|apply now|quick apply|1-click apply|one click apply|apply for (this )?job)$/i.test(t)) {
       /* a new Easy Apply: the last application's Submit and its replies end here. A reply that came while the next
          form was still on its resume step was filed as that job's application, two minutes before its own Submit */
@@ -2896,7 +3024,10 @@ function siteName() {
       /* tell the extension which job this click belongs to, so a popup tab it opens inherits the role and
          company instead of filing an application with neither */
       var jm = extractMeta();
-      send({ type: "applyClicked", job: { url: location.origin + location.pathname, title: document.title, role: jm.jobTitle || "", company: jm.company || "" } });
+      var mayAsk = (IS_LI ? /^easy apply$/i.test(t) : (jobContext() && mayConfirmHere()));      // LinkedIn's plain Apply opens the employer's site
+      missClear("here");
+      if (mayAsk) watchApply(jm.jobTitle || "", jm.company || "");
+      send({ type: "applyClicked", watchForm: mayAsk, job: { url: location.origin + location.pathname, title: document.title, role: jm.jobTitle || "", company: jm.company || "" } });
       done = false;   // a new application may start on the same page
       confirmHint = null;
       var k = 0, iv2 = setInterval(function () { checkConfirm(); if (done || ++k > 40) clearInterval(iv2); }, 500);
@@ -3321,6 +3452,13 @@ function siteName() {
   chrome.runtime.onMessage.addListener(function (m, s, reply) {
     if (!IS_TOP) return;
     if (m.type === "collectNow") { var c = collect(); var b = base(); b.fields = c.fields; b.files = c.files; b.pageText = pageText().slice(0, 6000); if (c.fields.length || c.files.length) b.signals = signals(c); reply(b); }
+    if (m.type === "missAsk") { missAsk(m); if (reply) reply({ ok: true }); return; }
+    if (m.type === "missClear") {
+      missClear(m.away ? String(m.key) : "here");
+      if (!m.away) { var pp = document.getElementById("jss-proof"); if (pp && !/PROOF ADDED/.test(pp.textContent)) pp.remove(); }
+      if (reply) reply({ ok: true });
+      return;
+    }
     if (m.type === "advertOverlay") { if (reply) reply({ on: !!promoOverlay() }); return; }
     if (m.type === "proofPrompt") {
       /* The picture is missing and the page is still here. Say so now, with a button that takes it, instead of

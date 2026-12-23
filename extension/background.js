@@ -636,6 +636,8 @@ async function capture(tab, trigger, page, opts) {
      matched on Easy Apply, and was written only after the POST: replaced by the per-browser claim further down) */
   /* any real capture settles a pending submit: the "unconfirmed" fallback must not fire after it */
   if (!opts.unconfirmed) await pendingSettle(tid);
+  await S.remove("applyOpen:" + tid);
+  if (!opts.unconfirmed) clearMiss(tid);
   const early = earlyShots[tid] && Date.now() - earlyShots[tid].at < 120000 ? earlyShots[tid] : null;
   delete earlyShots[tid];
   if (!opts.unconfirmed) { const ps = await sget("snap:" + tid, null); if (ps && ps.intentAt) await S.set({ ["snap:" + tid]: Object.assign({}, ps, { intentAt: 0 }) }); }
@@ -923,7 +925,10 @@ async function capture(tab, trigger, page, opts) {
     /* a clean save is not news: the popup list is only for what needs a person */
     await elog("info", "capture saved", j.id + " · " + body.title);
     rtrace(tid, "capture saved", j.id + (j.duplicateOf ? " (duplicate of " + j.duplicateOf + ")" : "") + (shot ? " with screenshot" : " - " + shotNote));
-    if (shotLater) await S.set({ ["shotFor:" + tid]: { id: j.id, host: pageHost, url: String(body.url || ""), at: Date.now() } });
+    const keepId = j.settled || j.id;       /* the record this capture confirmed, when there was one waiting */
+    const who = { role: String(meta.jobTitle || ""), company: String(meta.company || "") };
+    const link = (job && job.url) || body.url || "";
+    if (shotLater) await S.set({ ["shotFor:" + tid]: { id: keepId, role: who.role, company: who.company, link: link, host: pageHost, url: String(body.url || ""), at: Date.now() } });
     /* the page did not show which resume went (LinkedIn's saved resume, a profile on the site): ask now, once for this
        client and site. The server prepared the question; it waits in the popup, and the badge says so. */
     if (j.resumeGap && !j.duplicateOf) {
@@ -937,14 +942,17 @@ async function capture(tab, trigger, page, opts) {
       /* there is no page left to say it on: the popup says it */
       await note({ id: j.id, client: ci.name || ci.id, time: body.time, title: body.title, trigger: trigger,
                    status: opts.unconfirmed ? "saved, not confirmed - the tab was closed right after Submit" : "saved" });
+      if (!shot) await askMiss(Object.assign({ key: "c" + j.id, kind: opts.unconfirmed ? "closed-unsure" : "closed-nopic", captureId: keepId, url: link }, who));
       await flushQueue();
       return;
     }
-    if (!shot) {
+    if (opts.unconfirmed) await askMiss(Object.assign({ kind: "unsure", tid: tid }, who));
+    else if (!shot) {
       /* A capture saved without its picture is the one gap that turns into a "no proof" row weeks later, so it is
          asked for here, in the tab it happened in, while the page is still open. A background tab keeps the prompt
          on itself: it is there the moment that tab is brought to the front, so nothing is dropped. */
-      await askForProof(tid, j, shotNote || "no screenshot was taken with this application");
+      await askForProof(tid, { id: keepId, meta: { jobTitle: who.role, company: who.company } }, shotNote || "no screenshot was taken with this application");
+      if (shotLater) { let tn = null; try { tn = await chrome.tabs.get(tid); } catch (e) {} if (tn && !tn.active) await askMiss(Object.assign({ kind: "pic", tid: tid, frontOnly: true }, who)); }
     }
     await flushQueue();
     if (opts.unconfirmed && !shot) {
@@ -953,6 +961,7 @@ async function capture(tab, trigger, page, opts) {
       ui(tid, "error", "Submit clicked, but no confirmation page appeared and no screenshot could be taken (" + (shotNote || "the tab was not on screen") + "). The capture is saved and marked unconfirmed - open the extension to see it.");
       return;
     }
+    if (j.settled) { ui(tid, "info", "Confirmed. This application was saved as unconfirmed; it now has your capture as its proof."); return; }
     if (j.duplicateOf) {
       /* folded into the application already on the board: say so, in words. Silence here is how an application
          looked lost. */
@@ -1068,11 +1077,106 @@ async function ownUIShot(tab) {
   try { await chrome.tabs.sendMessage(tab.id, { type: "hideOwnUI", on: true }); } catch (e) { /* no content script: nothing to hide */ }
   try {
     await new Promise((r) => setTimeout(r, 250));
-    return await chrome.tabs.captureVisibleTab(tab.windowId, { format: "png" });
+    /* Chrome refuses for a moment while a tab is being dragged or another picture was just taken: that passes */
+    for (let i = 0; ; i++) {
+      try { return await chrome.tabs.captureVisibleTab(tab.windowId, { format: "png" }); }
+      catch (e) { if (i >= 3 || !/dragging|cannot be edited|MAX_CAPTURE|quota/i.test(String((e && e.message) || e))) throw e; }
+      await new Promise((r) => setTimeout(r, 1000));
+      const now = await chrome.tabs.get(tab.id);
+      if (!now.active) throw new Error("the tab is no longer in front");
+    }
   } finally {
     try { await chrome.tabs.sendMessage(tab.id, { type: "hideOwnUI", on: false }); } catch (e) {}
   }
 }
+
+/* ---- nothing is missed in silence ----
+   Wherever a capture did not happen, or happened without its confirmation or picture, the person is asked at that
+   moment: on the tab itself, and when that tab is closed or not in front, on the tab they are looking at. */
+const MISS_AFTER_MS = 8000;
+const missOn = {};      // key -> the front tab that shows it
+async function tell(id, m) { try { const r = await chrome.tabs.sendMessage(id, m, { frameId: 0 }); return !!(r && r.ok); } catch (e) { return false; } }
+async function frontTab() { try { return (await chrome.tabs.query({ active: true, lastFocusedWindow: true }))[0] || null; } catch (e) { return null; } }
+async function askMiss(o) {
+  let t = null;
+  if (o.tid) try { t = await chrome.tabs.get(o.tid); } catch (e) {}
+  const m = Object.assign({ type: "missAsk", key: "t" + (o.tid || 0) }, o);
+  let shown = false;
+  if (t && !o.frontOnly) shown = await tell(t.id, m);
+  if (!t || !t.active) {
+    const f = await frontTab();
+    if (f && f.id !== o.tid && await tell(f.id, Object.assign({}, m, { away: true }))) { missOn[m.key] = f.id; shown = true; }
+  }
+  try { chrome.action.setBadgeText({ text: "!" }); chrome.action.setBadgeBackgroundColor({ color: "#e44126" }); } catch (e) {}
+  await elog("info", "asked the person: " + o.kind, [o.role, o.company].filter(Boolean).join(" at ") + (shown ? "" : " (no page could show it; it is in the popup)"));
+  return shown;
+}
+async function clearMiss(tid) {
+  const key = "t" + tid;
+  await tell(tid, { type: "missClear", key: key });
+  if (missOn[key]) { await tell(missOn[key], { type: "missClear", key: key, away: true }); delete missOn[key]; }
+  try { updateBadge(); } catch (e) {}
+}
+/* the posting, never its apply form: opening the form again would start a second application */
+function postingLink(u) { return String(u || "").replace(/(linkedin\.com\/jobs\/view\/\d+)\/.*$/i, "$1/"); }
+async function askSubmitMiss(tid, stamp) {
+  const p = (await pendingList()).find((x) => x.tid === tid && x.stamp === stamp);
+  if (!p || !(await lget("watch", true))) return;
+  const seen = await sget("seen:" + tid, null);
+  if (seen && seen.at >= stamp) return;       // the site said yes: the normal capture is on its way
+  const im = (p.keep || {}).intentMeta || {};
+  await askMiss({ kind: "submit", tid: tid, role: im.jobTitle || "", company: im.company || "" });
+}
+async function missMessage(m, tab, reply) {
+  const tid = m.tabId || (tab && tab.id) || 0;
+  if (m.type === "missGo") {
+    try { const t = await chrome.tabs.update(tid, { active: true }); await chrome.windows.update(t.windowId, { focused: true }); reply({ ok: true }); }
+    catch (e) { reply({ ok: false, error: "that tab is closed" }); }
+  } else if (m.type === "missOpen") {
+    if (!/^https?:/i.test(String(m.url || ""))) { reply({ ok: false, error: "the job's address was not recorded" }); return; }
+    const t = await chrome.tabs.create({ url: postingLink(m.url), active: true });
+    await S.set({ ["reopen:" + t.id]: { kind: m.kind === "closed-nopic" ? "reopened-nopic" : "reopened", captureId: m.captureId || "", role: m.role || "", company: m.company || "" } });
+    reply({ ok: true });
+  } else if (m.type === "missNo") {
+    /* the person says it was not sent: nothing is filed for it, and the log says who decided that */
+    await pendingSettle(tid);
+    for (const x of await allSnaps(tid)) if (x.s.intentAt) await S.set({ [x.key]: Object.assign({}, x.s, { intentAt: 0 }) });
+    await S.remove("applyOpen:" + tid);
+    await elog("info", "not filed: the person said it was not sent", (tab && tab.title) || "");
+    await clearMiss(tid);
+    reply({ ok: true });
+  } else if (m.type === "missOver") { await S.remove("applyOpen:" + tid); reply({ ok: true });
+  } else if (m.type === "missWatch") { await L.set({ watch: true }); reply({ ok: true }); }
+}
+/* a tab that was reopened for its proof: asked once its page has been read */
+chrome.tabs.onUpdated.addListener((tid, info) => {
+  if (info.status !== "complete") return;
+  (async () => {
+    const o = await sget("reopen:" + tid, null);
+    if (!o) return;
+    await S.remove("reopen:" + tid);
+    for (let i = 0; i < 6; i++) {
+      await new Promise((r) => setTimeout(r, 1500));
+      if (await tell(tid, Object.assign({ type: "missAsk", key: "t" + tid, tid: tid }, o))) return;
+    }
+  })();
+});
+/* Pages open while the extension is installed or updated keep the old, dead copy (or none): an application sent from
+   one is seen by nobody. Each open job page is told to refresh. */
+chrome.runtime.onInstalled.addListener(async () => {
+  try {
+    const tabs = await chrome.tabs.query({ url: ["https://*.linkedin.com/*", "https://*.naukri.com/*", "https://*.naukrigulf.com/*", "https://*.indeed.com/*"] });
+    for (const t of tabs) chrome.scripting.executeScript({ target: { tabId: t.id }, func: () => {
+      if (document.getElementById("jss-refresh")) return;
+      const d = document.createElement("div"); d.id = "jss-refresh"; d.setAttribute("data-ys-ui", "1"); d.setAttribute("role", "alert");
+      d.style.cssText = "all:initial;position:fixed;z-index:2147483647;top:0;left:0;right:0;background:#b3261e;color:#fff;font:600 14px/1.4 system-ui,sans-serif;padding:11px 16px;text-align:center";
+      d.textContent = "Y-Axis capture was just installed or updated. Refresh this page before you apply, or the application will not be saved. ";
+      const b = document.createElement("button"); b.textContent = "Refresh now";
+      b.style.cssText = "all:initial;cursor:pointer;background:#fff;color:#b3261e;font:700 13px system-ui,sans-serif;padding:6px 14px;border-radius:999px;margin-left:8px";
+      b.onclick = () => location.reload(); d.appendChild(b); document.documentElement.appendChild(d);
+    } }).catch(() => {});
+  } catch (e) {}
+});
 
 /* Ask for the missing picture at the moment it is missing. The prompt lives in the page, not in the worker, so a
    tab in the background carries it until the person looks at that tab. The button shoots the tab it is on and files
@@ -1096,7 +1200,7 @@ async function takeProofNow(tid, capId) {
     let body = {};
     try { body = await resp.json(); } catch (e) { body = {}; }
     const ok = !!(resp.ok && body.ok);
-    if (ok) { await S.remove("shotFor:" + tid); rtrace(tid, "screenshot taken on request", capId); }
+    if (ok) { await S.remove("shotFor:" + tid); clearMiss(tid); rtrace(tid, "screenshot taken on request", capId); }
     return { ok: ok, status: resp.status,
              error: ok ? "" : String(body.error || body.detail || ("the server answered " + resp.status)),
              detail: String(body.detail || "") };
@@ -1230,7 +1334,7 @@ async function attachPendingShot(tid) {
   try {
     const shot = await ownUIShot(t);
     const r = await api("/api/attach-shot", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ captureId: p.id, screenshot: shot }) });
-    if (r.ok) { await S.remove("shotFor:" + tid); rtrace(tid, "screenshot added later", p.id); }   // silent: nothing to do about it
+    if (r.ok) { await S.remove("shotFor:" + tid); clearMiss(tid); rtrace(tid, "screenshot added later", p.id); }   // silent: nothing to do about it
   } catch (e) { rtrace(tid, "late screenshot failed", String(e.message || e)); }
 }
 chrome.tabs.onActivated.addListener((info) => { attachPendingShot(info.tabId); });
@@ -1430,17 +1534,26 @@ async function fileUnconfirmed(tid, stamp, closed) {
    when it found no tab. Half a second lets a message the page sent on its way out arrive first. */
 chrome.tabs.onRemoved.addListener((tid) => {
   setTimeout(async () => {
-    for (const p of (await pendingList()).filter((x) => x.tid === tid)) { try { await fileUnconfirmed(tid, p.stamp, true); } catch (e) {} }
+    const waiting = (await pendingList()).filter((x) => x.tid === tid);
+    for (const p of waiting) { try { await fileUnconfirmed(tid, p.stamp, true); } catch (e) {} }
+    /* saved, but its picture was still waiting for this tab */
+    const pic = await sget("shotFor:" + tid, null), form = await sget("applyOpen:" + tid, null);
+    await S.remove("shotFor:" + tid); await S.remove("applyOpen:" + tid);
+    if (pic) await askMiss({ key: "c" + pic.id, kind: "closed-nopic", captureId: pic.id, url: pic.link || pic.url, role: pic.role, company: pic.company });
+    /* an apply form was open and no submit was ever seen: only the person knows whether it was sent */
+    else if (form && !waiting.length && Date.now() - form.at < 60 * 60000 && await lget("watch", true)) await askMiss({ key: "f" + tid, kind: "closed-form", url: form.url, role: form.role, company: form.company });
   }, 500);
 });
 function scheduleUnconfirmed(tid, stamp, keep) {
   pendingAdd({ tid: tid, stamp: stamp, dueAt: Date.now() + UNCONFIRMED_AFTER_MS, keep: keep || null }).catch(() => {});
+  setTimeout(() => { askSubmitMiss(tid, stamp).catch(() => {}); }, MISS_AFTER_MS);
   setTimeout(() => { fileUnconfirmed(tid, stamp).catch(() => {}); }, UNCONFIRMED_AFTER_MS);
 }
 
 chrome.runtime.onMessage.addListener((m, sender, reply) => {
   (async () => {
     const tab = sender.tab;
+    if (/^miss(Go|Open|No|Over|Watch)$/.test(String(m.type))) { await missMessage(m, tab, reply); return; }
     if (m.type === "newApplication") {
       /* a new Easy Apply in this tab. A submit still waiting for its confirmation is filed now as unconfirmed, with
          its own answers, instead of being lost or mixed into the next job */
@@ -1458,6 +1571,8 @@ chrome.runtime.onMessage.addListener((m, sender, reply) => {
     if (m.type === "applyClicked") {
       const tid0 = tab ? tab.id : 0;
       if (tid0 && m.job) await S.set({ ["pjob:" + tid0]: { job: m.job, at: Date.now() } });
+      if (tid0 && m.job && m.watchForm) await S.set({ ["applyOpen:" + tid0]: { at: Date.now(), url: m.job.url, role: m.job.role, company: m.job.company } });
+      if (tid0 && m.watchForm && !(await lget("watch", true))) await askMiss({ kind: "off", tid: tid0 });
       reply({ ok: true });
       return;
     }
