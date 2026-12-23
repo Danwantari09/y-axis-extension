@@ -682,6 +682,15 @@ class UnitTests(unittest.TestCase):
                     "http://10.0.0.5/", "http://192.168.1.1/", "http://[::1]/", "file:///etc/passwd", "ftp://example.org/"):
             self.assertFalse(jobs.fetchable(url), url)
 
+    def test_a_payments_job_is_a_job_and_a_checkout_is_not(self):
+        import server
+        v = lambda t: server.capture_verdict({"kind": "confirmation", "url": "https://www.linkedin.com/jobs/search-results/", "title": t})[0]
+        for t in ("Payment Product Manager | EPOS | LinkedIn", "Senior product manager, payments", "Payments Lead - Acme",
+                  "Payment Operations Analyst", "Payment Gateway Engineer"):
+            self.assertTrue(v(t), t)
+        for t in ("Payment", "Payment | Shop", "Payment method", "Complete your payment", "Payment successful", "Your cart"):
+            self.assertFalse(v(t), t)
+
     def test_ids_never_repeat(self):
         import server
         ids = [server.new_id("cap") for _ in range(2000)]

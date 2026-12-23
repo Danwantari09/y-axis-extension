@@ -1352,7 +1352,10 @@ BAD_PAGE_TITLE = re.compile(
     r"\bsign in\b|\blog ?in\b|\blogin\b|sign up|create (?:an )?account|reset (?:your )?password|"
     r"\binbox\b|\bgmail\b|outlook|sent mail|drafts|mailbox|"
     r"search results?|search try|premium features|"
-    r"your cart|shopping cart|order (?:confirmed|summary)|payment)", re.I)
+    # a checkout page, not the word on its own: "Payment Product Manager" is a role, and "payment" anywhere hid it
+    r"your cart|shopping cart|order (?:confirmed|summary)|"
+    r"payment (?:method|details|information|successful|received|failed|declined|confirm\w*|options?|page|gateway error)|"
+    r"(?:make|complete|confirm|secure|enter) (?:a |your )?payment|^\s*payments?\s*(?:$|[|\u00b7\u2013\u2014-]))", re.I)
 
 
 def host_of(u):
