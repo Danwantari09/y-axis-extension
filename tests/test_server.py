@@ -540,6 +540,21 @@ class HostedServerTests(unittest.TestCase):
         self.assertTrue(j.get("resumeGap"), j)
         self.assertIn("Priya_PM_tailored.pdf", j["resumeGap"]["ask"])
 
+    def test_a_site_resume_never_borrows_the_base_score(self):
+        import cap_portal
+        base = {"baseResume": {"fileName": "Base.pdf"}}
+        nc = cap_portal._resume_not_compared
+        self.assertTrue(nc({"resume": {"name": "1-Other.pdf", "fromSite": True}}, base), "only the name is known")
+        self.assertFalse(nc({"resume": {"name": "Base.pdf", "fromSite": True, "matchesBase": True}}, base))
+        self.assertFalse(nc({"resume": {"name": "1-Other.pdf", "sha256": "ab", "path": "data/resumes/x/1.pdf"}}, base))
+
+    def test_resume_name_loses_the_hint_and_badge(self):
+        import server
+        f = server.clean_resume_name
+        self.assertEqual(f("DOC, DOCX, or PDF format that is less than 2MB PDF 1-Sample_CV.pdf"), "1-Sample_CV.pdf")
+        self.assertEqual(f("ume in DOC, DOCX, or PDF format that is less than 2MB PDF Sample.pdf"), "Sample.pdf")
+        self.assertEqual(f("PDF guide.pdf"), "PDF guide.pdf")
+
     def test_a_cover_letter_is_kept_whole(self):
         pid, _, _ = self._client("Long Answer Person")
         letter = "Dear Hiring Manager, " + "x" * 2400

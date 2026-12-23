@@ -180,7 +180,11 @@ def _resume_not_compared(cap, prof):
     r = cap.get("resume") or {}
     if (cap.get("resumeGap") or {}).get("missed") or cap.get("resumeUnreadable"):
         return True
-    return bool(r.get("name") and not r.get("fromSite") and not r.get("path") and not cap.get("resumeText")
+    if r.get("fromSite"):
+        # picked from the resumes saved on the site: only its name is known. The match on the record is the base
+        # resume's, and calling it "the resume that was sent" was not true, unless the base resume is what went
+        return not (r.get("matchesBase") or r.get("path") or cap.get("resumeText"))
+    return bool(r.get("name") and not r.get("path") and not cap.get("resumeText")
                 and not (cap.get("match") or {}).get("base")
                 and str(r.get("sha256") or "")[:12] != str(((prof or {}).get("baseResume") or {}).get("sha256") or "")[:12]
                 and "base resume" not in str(cap.get("resumeSource") or ""))
@@ -4048,6 +4052,8 @@ def handle(h, method, srv):
         if p == "/api/p/staff/capture-meta" and method == "POST":
             b = _body(h)
             rec, err = srv.edit_capture_meta(str(b.get("captureId", "")), b.get("title"), b.get("company"), who["sub"])
+            if not err:
+                srv.remake_receipt_later(str(b.get("captureId", "")))
             h._json({"error": err} if err else {"ok": True}, 400 if err else 200)
             return True
         if p == "/api/p/staff/confirm-capture" and method == "POST":
@@ -4055,6 +4061,7 @@ def handle(h, method, srv):
             rec, err = srv.staff_confirm_capture(str(b.get("captureId", "")), b.get("evidence"), who["sub"])
             if not err:
                 _audit(srv, who["sub"], "confirmed an unconfirmed capture", str(b.get("captureId", "")), str(b.get("evidence", ""))[:200])
+                srv.remake_receipt_later(str(b.get("captureId", "")))
             h._json({"error": err} if err else {"ok": True}, 400 if err else 200)
             return True
         if p == "/api/p/staff/receipt-audit" and method == "GET":

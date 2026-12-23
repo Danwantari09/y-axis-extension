@@ -1299,6 +1299,31 @@ def edit_capture_meta(cap_id, title, company, by):
     return {"ok": True}, None
 
 
+_REMAKE_LOCK = threading.Lock()
+
+
+def remake_receipt_later(cap_id):
+    """The receipt says what the record said when it was made: after staff confirm it or correct the role, the old one
+    still read "Submit clicked, unconfirmed" with the old role. Made again with the same number, in the background (the
+    PDF can take a while), one at a time so the last change is the one on file."""
+    def work():
+        with _REMAKE_LOCK:
+            try:
+                make_receipt(cap_id)
+            except Exception as e:
+                print("  receipt not re-made for %s: %s" % (cap_id, e))
+    t = threading.Thread(target=work, daemon=True)
+    t.start()
+    return t
+
+
+def clean_resume_name(name):
+    """LinkedIn's hint and badge had been read into the file's name ("DOC, DOCX, or PDF format that is less than 2MB
+    PDF 1-Name.pdf"); only the name is kept."""
+    n = str(name or "")
+    return re.sub(r"^.*?\bless than \d+\s*MB\s+(?:(?:PDF|DOCX?|RTF)\s+)?(?=\S)", "", n).strip() or n
+
+
 def staff_confirm_capture(cap_id, evidence, by):
     """Staff confirm a submit the extension saved as unconfirmed, on evidence they name (the site's own words, its
     email). The record keeps who, when and the evidence, so the confirmation is never mistaken for the page's own."""
@@ -3043,10 +3068,10 @@ def render_receipt_html(rec, cap, prof):
         hit = rec.get("matched", [])
         miss = rec.get("gaps", [])
         match = ('<div class="bar"><i style="width:%d%%"></i></div>' % rec["pct"]
-                 + '<p style="margin:0 0 8px;font-size:13px;">The captured job page held %d checkable terms. The resume sent covers <b>%d (%d%%)</b>.</p>'
+                 + '<p style="margin:0 0 8px;font-size:13px;">The captured job page held %d checkable terms. The base resume on file covers <b>%d (%d%%)</b>.</p>'
                  % (len(hit) + len(miss), len(hit), rec["pct"])
                  + '<div class="chips ok">' + "".join("<span>%s</span>" % e(k) for k in hit) + "</div>"
-                 + ('<p class="kicker" style="margin:10px 0 6px;">Asked for, not shown in the resume</p><div class="chips warn">'
+                 + ('<p class="kicker" style="margin:10px 0 6px;">Asked for, not shown in the base resume</p><div class="chips warn">'
                     + "".join("<span>%s</span>" % e(k) for k in miss) + "</div>" if miss else "")
                  + '<p class="note">Plain keyword rule, not a judgement of the person. A missing keyword may be missing wording; only the client can say.</p>')
     live = rec.get("mode") == "live"
@@ -3247,6 +3272,10 @@ def repair_reads(now=None):
             if meta is not None and str(meta.get("site") or "").lstrip().startswith(("{", "[")):
                 meta.pop("site", None)
                 what.append("site")
+            for r_ in (c.get("resume"), c.get("siteResume")):
+                if isinstance(r_, dict) and clean_resume_name(r_.get("name")) != str(r_.get("name") or ""):
+                    r_["name"] = clean_resume_name(r_.get("name"))
+                    what.append("resume name")
             d = c.get("duplicateOf")
             if d:
                 other = next((x for x in caps if x.get("id") == d), None)
