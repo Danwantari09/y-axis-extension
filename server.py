@@ -3381,10 +3381,10 @@ def build_extension_zip():
                 if rel in ("test.js", "selftest.js", "selftest.html") or rel.startswith("test/"):
                     continue        # the test harness is not part of what a consultant installs
                 data = open(full, "rb").read()
-                if PUBLIC_URL and f in ("background.js", "options.js", "popup.js", "selftest.js"):
+                if PUBLIC_URL and f in ("background.js", "options.js", "popup.js", "popup.html", "selftest.js"):
                     # every built-in address becomes this server's: the old site's address is the code's default, and a
                     # zip downloaded from a second server sent its captures to the old one
-                    for old in (b"http://localhost:8000", b"https://yaxis-status.onrender.com"):
+                    for old in (b"http://localhost:8000", b"https://yaxis-status-4c7y.onrender.com"):
                         data = data.replace(old, PUBLIC_URL.encode())
                 z.writestr("y-axis-capture/" + rel, data)
     return buf.getvalue()

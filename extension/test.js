@@ -172,6 +172,17 @@ function load(file) {
   ok('jobContext: unknown form whose text is a job ad IS', makeCtx({ href: 'https://apply.someco.com/f/abc', pathname: '/f/abc', hostname: 'apply.someco.com' }, 'Form', [], 'Responsibilities: build things. Apply below.')() === true);
   ok('jobContext: plain newsletter form is NOT', makeCtx({ href: 'https://www.someco.com/newsletter', pathname: '/newsletter', hostname: 'www.someco.com' }, 'Newsletter', [], 'Email address Submit')() === false);
 
+  {
+    const { ctx: cx, chrome: ch } = load('background.js');
+    const old = 'https://yaxis-status' + '.onrender.com';
+    await ch.storage.local.set({ backendUrl: old });
+    await cx.dropOldAddress();
+    ok('old site: a signed-out extension forgets the old address', !(await ch.storage.local.get('backendUrl')).backendUrl);
+    await ch.storage.local.set({ backendUrl: old, acct: { token: 'x' } });
+    await cx.dropOldAddress();
+    ok('old site: a signed-in extension is left alone', (await ch.storage.local.get('backendUrl')).backendUrl === old);
+    ok('the alarm can file a submit the timer missed', typeof cx.fileUnconfirmed === 'function');
+  }
   // ---------- a form in steps, and the next job started while the last one is still being saved ----------
   {
     const { ctx: cx, chrome: ch } = load('background.js');
@@ -541,7 +552,7 @@ async function more3() {
   const man = JSON.parse(fs.readFileSync(DIR + 'manifest.json', 'utf8'));
   const mainCs = (man.content_scripts || []).find((c) => c.world === 'MAIN');
   ok('manifest: net.js runs in the page world before the page scripts', !!mainCs && (mainCs.js || []).indexOf('net.js') !== -1 && mainCs.run_at === 'document_start');
-  ok('manifest: version is 0.24.57', man.version === '0.24.57', man.version);
+  ok('manifest: version is 0.24.58', man.version === '0.24.58', man.version);
   ok('content.js: listens for the network report', /__yaxNet/.test(cs3));
   ok('content.js: records which signal confirmed the application', /confirmedBy\s*=/.test(cs3));
 
@@ -794,7 +805,7 @@ async function more4() {
   {
     const { chrome } = load('background.js');
     const onMsg = MSG[MSG.length - 1];
-    const origin = 'https://yaxis-status.onrender.com';
+    const origin = 'https://yaxis-status-4c7y.onrender.com';
     const r1 = await new Promise(res => onMsg({ type: 'siteSignIn', token: 'client-tok', origin: origin, name: 'whatever' }, { tab: { id: 51 } }, res));
     const a1 = (await chrome.storage.local.get('acct')).acct || {};
     ok('site sign-in: a client token is a client session, never a consultant (item 10)', r1 && r1.ok && a1.consultant === false && a1.id === 'c2' && a1.clientId === 'c2', JSON.stringify(a1));

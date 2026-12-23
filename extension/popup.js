@@ -1,4 +1,4 @@
-let API = "https://yaxis-status.onrender.com", TOKEN = "";
+let API = "https://yaxis-status-4c7y.onrender.com", TOKEN = "";
 const sel = document.getElementById("client"), msg = document.getElementById("msg"), watch = document.getElementById("watch");
 /* The hosted server sleeps when idle and takes up to ~50 s to wake. Wake it as soon as the popup
    opens and give the first call a second chance, instead of showing "cannot reach the server". */
@@ -42,7 +42,7 @@ async function authUi(st) {
     const b = await chrome.storage.local.get(["backendUrl"]);
     const u = document.getElementById("so-url");
     /* the server is filled in already, so nobody has to type an address to sign back in */
-    u.value = b.backendUrl || (API.indexOf("localhost") === -1 ? API : "https://yaxis-status.onrender.com");
+    u.value = b.backendUrl || (API.indexOf("localhost") === -1 ? API : "https://yaxis-status-4c7y.onrender.com");
   }
 }
 async function doSignOut(focusForm) {

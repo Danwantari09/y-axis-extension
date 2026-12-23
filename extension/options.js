@@ -1,7 +1,7 @@
 const $ = (i) => document.getElementById(i);
 const msg = $("msg");
 const DEFAULT_BLOCKED = ["127.0.0.1"];
-const DEFAULT_URL = "https://yaxis-status.onrender.com";
+const DEFAULT_URL = "https://yaxis-status-4c7y.onrender.com";
 function say(t, bad) { msg.textContent = t; msg.style.color = bad ? "#b3362a" : "#5c7264"; }
 function clean(u) { u = (u || "").trim().replace(/\/+$/, ""); if (u && !/^https?:\/\//.test(u)) u = "https://" + u; return u; }
 async function paint() {

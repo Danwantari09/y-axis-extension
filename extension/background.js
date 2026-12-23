@@ -1,4 +1,4 @@
-const DEFAULT_API = "https://yaxis-status.onrender.com";   // the downloaded zip from a hosted server has its own address here
+const DEFAULT_API = "https://yaxis-status-4c7y.onrender.com";   // the downloaded zip from a hosted server has its own address here
 /* Hosts where a company does not allow automatic capture. Auto capture is skipped there and the consultant is asked
    to capture the confirmation by hand. The list is EMPTY: no site is known to block capture, so that path does not
    fire anywhere today. Add a host here when one is found, rather than leaving a stand-in in a shipped build. */
@@ -427,6 +427,17 @@ async function updateBadge() {
 }
 chrome.runtime.onStartup.addListener(function () { checkAuth(true).then(function () { flushQueue(); }); });
 chrome.runtime.onInstalled.addListener(function () { checkAuth(true).then(function () { flushQueue(); }); });
+/* An address kept from an install made for the old site sent the username and password there, and the answer was
+   "Those credentials do not match an account". A signed-out extension forgets it and uses its own address. The old
+   host is written in two parts so the download's address rewrite leaves it alone. */
+const OLD_SITE = "https://yaxis-status" + ".onrender.com";
+async function dropOldAddress() {
+  const o = await L.get(["backendUrl", "acct"]);
+  if (String(o.backendUrl || "").replace(/\/+$/, "") !== OLD_SITE || DEFAULT_API === OLD_SITE) return;
+  if (o.acct && o.acct.token) return;
+  await L.remove("backendUrl");
+}
+dropOldAddress().catch(() => {});
 chrome.storage.onChanged.addListener(function (changes, area) {
   if (area !== "local") return;
   if (changes.clientId) updateBadge();
@@ -1303,9 +1314,9 @@ async function pendingSet(list) { await L.set({ [PENDING_UNCONFIRMED]: (list || 
 async function pendingAdd(rec) { const l = await pendingList(); l.push(rec); await pendingSet(l); }
 async function pendingDrop(tid, stamp) { const l = await pendingList(); await pendingSet(l.filter((x) => !(x.tid === tid && x.stamp === stamp))); }
 
-function scheduleUnconfirmed(tid, stamp) {
-  pendingAdd({ tid: tid, stamp: stamp, dueAt: Date.now() + UNCONFIRMED_AFTER_MS }).catch(() => {});
-  setTimeout(async () => {
+/* called by the timer, and by the one-minute alarm when the worker slept through it: the alarm called this by name
+   while it lived only inside the timer, so those submits were dropped with nothing filed */
+async function fileUnconfirmed(tid, stamp) {
     const owner = await intentSnap(tid);
     if (!owner || owner.s.intentAt !== stamp) { await pendingDrop(tid, stamp); return; }
     const sn = owner.s;
@@ -1324,7 +1335,10 @@ function scheduleUnconfirmed(tid, stamp) {
     if (!role) { await elog("info", "unconfirmed capture refused: no role on the page", page.url); return; }
     await elog("info", "submit without confirmation", page.url);
     await capture(t, "auto", page, { unconfirmed: true });
-  }, UNCONFIRMED_AFTER_MS);
+}
+function scheduleUnconfirmed(tid, stamp) {
+  pendingAdd({ tid: tid, stamp: stamp, dueAt: Date.now() + UNCONFIRMED_AFTER_MS }).catch(() => {});
+  setTimeout(() => { fileUnconfirmed(tid, stamp).catch(() => {}); }, UNCONFIRMED_AFTER_MS);
 }
 
 chrome.runtime.onMessage.addListener((m, sender, reply) => {
