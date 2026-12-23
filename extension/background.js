@@ -584,6 +584,10 @@ async function tokenRole(baseUrl, token) {
     return { ok: false, error: "the server did not say whose sign-in this is" };
   } catch (e) { return { ok: false, error: "could not reach the server to check this sign-in" }; }
 }
+function otherJob(job, pageMeta) {
+  const a = String(((job && job.meta) || {}).jobId || ""), b = String((pageMeta || {}).jobId || "");
+  return !!(a && b && a !== b);
+}
 async function capture(tab, trigger, page, opts) {
   opts = opts || {};
   const tid = tab.id;
@@ -652,6 +656,9 @@ async function capture(tab, trigger, page, opts) {
     const siteOf = (u) => { try { return new URL(u).hostname.split(".").slice(-2).join("."); } catch (e) { return ""; } };
     if (lj && siteOf(lj.url) === siteOf(page.url || tab.url) && lj.at && Date.now() - lj.at < 2 * 3600 * 1000) job = lj;
   }
+  /* two job ids that differ are two jobs: the one seen earlier in this tab gives nothing to this application, not its
+     role and not its ad */
+  if (otherJob(job, page.meta)) job = null;
   const jm = (job && job.meta) || {}, pm = page.meta || {};
   const meta = {
     jobTitle: jm.jobTitle || pm.jobTitle || "", company: jm.company || pm.company || "",

@@ -508,12 +508,22 @@ async function more3() {
   const man = JSON.parse(fs.readFileSync(DIR + 'manifest.json', 'utf8'));
   const mainCs = (man.content_scripts || []).find((c) => c.world === 'MAIN');
   ok('manifest: net.js runs in the page world before the page scripts', !!mainCs && (mainCs.js || []).indexOf('net.js') !== -1 && mainCs.run_at === 'document_start');
-  ok('manifest: version is 0.24.56', man.version === '0.24.56', man.version);
+  ok('manifest: version is 0.24.57', man.version === '0.24.57', man.version);
   ok('content.js: listens for the network report', /__yaxNet/.test(cs3));
   ok('content.js: records which signal confirmed the application', /confirmedBy\s*=/.test(cs3));
 
   // popup-tab apply: the parent job has to travel with the click
   const bgSrc = fs.readFileSync(DIR + 'background.js', 'utf8');
+  {
+    const cut = (src, from, to) => src.slice(src.indexOf(from), src.indexOf(to, src.indexOf(from)));
+    const fileNameIn = new Function(cut(cs3, '  function fileNameIn(', '  function siteResumeName(') + '; return fileNameIn;')();
+    ok('resume name: the hint and the badge stay out of it', fileNameIn('Select a resume in DOC, DOCX, or PDF format that is less than 2MB\nPDF\n1-Sample_Resume.pdf\n12/14/2026') === '1-Sample_Resume.pdf');
+    ok('resume name: a badge on the same line is dropped', fileNameIn('PDF 1-Sample_Resume.pdf') === '1-Sample_Resume.pdf');
+    ok('resume name: spaces inside a name are kept', fileNameIn('My Sample CV.docx') === 'My Sample CV.docx');
+    const otherJob = new Function(cut(bgSrc, 'function otherJob(', 'async function capture(') + '; return otherJob;')();
+    ok('earlier job in the tab: another job id is not this application', otherJob({ meta: { jobId: '1' } }, { jobId: '2' }) === true);
+    ok('earlier job in the tab: the same id, or none, is kept', !otherJob({ meta: { jobId: '1' } }, { jobId: '1' }) && !otherJob({ meta: {} }, { jobId: '1' }) && !otherJob(null, { jobId: '1' }));
+  }
   ok('background.js: remembers which job an apply click belongs to', /m\.type === "applyClicked"/.test(bgSrc) && /pjob:/.test(bgSrc));
   ok('background.js: hands the parent job to the tab the click opened', /m\.type === "parentJob"/.test(bgSrc) && /openerTabId/.test(bgSrc));
   ok('content.js: sends the job with the apply click', /type: "applyClicked"/.test(cs3));

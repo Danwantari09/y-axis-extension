@@ -650,7 +650,9 @@ var CONFIRM = /(application (has been |was )?(received|submitted|sent|complete)|
         if (tparts.length === 2 && !/\bjobs?\b/i.test(tparts[1])) {
           if (!m.titleRole) m.titleRole = tparts[0].slice(0, 120);
           m.company = tparts[1].slice(0, 120);
-          if (!m.jobTitle || m.jobTitle === m.company) m.jobTitle = tparts[0].slice(0, 120);
+          /* the title wins for the role too: a tab left open for a day still held the earlier job's heading, and one
+             AsiaVerify application was filed under the role of the job before it */
+          m.jobTitle = tparts[0].slice(0, 120);
         }
       }
       /* the Easy Apply window names the company ("Apply to Acme"), and the confirmation too ("Your application was sent to Acme") */
@@ -1747,6 +1749,16 @@ function siteName() {
     var t = evTarget(e);
     if (IS_LI && t && t.closest && t.closest(".jobs-easy-apply-modal, [role=dialog]") && !t.closest("[data-ys-ui]")) liResumeWatch(e);
   }, true);
+  /* one line at a time: with the lines run together the name swallowed the hint and the badge before it
+     ("DOC, DOCX, or PDF format that is less than 2MB PDF 1-Name.pdf") */
+  function fileNameIn(raw) {
+    var lines = String(raw || "").split(/[\r\n]+/);
+    for (var i = 0; i < lines.length; i++) {
+      var m = lines[i].replace(/\s+/g, " ").trim().match(/([^\n\/\\<>:"|?*]{1,100}\.(?:pdf|docx?|rtf|odt))(?![a-z])/i);
+      if (m) return m[1].replace(/^(?:PDF|DOCX?|RTF)\s+/, "").trim().slice(0, 120);
+    }
+    return "";
+  }
   function siteResumeName() {
     try {
       var scope = document.querySelector(".jobs-easy-apply-modal, [role=dialog]") || document;
@@ -1755,8 +1767,8 @@ function siteName() {
         var box = picked[i].closest("label, li, [class*='card'], [class*='document']") || picked[i];
         var t = String(box.innerText || "").replace(/\s+/g, " ");
         if (t.length > 500) continue;
-        var m = t.match(FILE_NAME);
-        if (m) return { name: m[1].trim().slice(0, 120), how: "selected in the form" };
+        var m = fileNameIn(box.innerText);
+        if (m) return { name: m, how: "selected in the form" };
         var card = liResumeCard(box);
         if (card) return card;
       }
@@ -1768,9 +1780,9 @@ function siteName() {
         if (!/^(resume|cv|curriculum vitae)$/i.test(ht)) continue;
         var sec = heads[h].parentElement;
         for (var up = 0; up < 2 && sec && String(sec.innerText || "").length < 120; up++) sec = sec.parentElement;
-        var st = sec ? String(sec.innerText || "").replace(ht, " ").replace(/\s+/g, " ").slice(0, 600) : "";
-        var mm = st.match(FILE_NAME);
-        if (mm) names[mm[1].trim()] = 1;
+        var st = sec ? String(sec.innerText || "").replace(ht, " ").slice(0, 600) : "";
+        var mm = fileNameIn(st);
+        if (mm) names[mm] = 1;
       }
       var list = Object.keys(names);
       if (list.length === 1) return { name: list[0].slice(0, 120), how: "shown on the review step" };
@@ -2468,9 +2480,13 @@ function siteName() {
     }, 3000);
   }
 
+  var liConfirmedAt = 0;
   function confirmVia(how, text) {
     if (done) return;
     done = true;
+    /* this submit is answered: LinkedIn's address change right after clears "done", and the same submit must not
+       confirm a second time */
+    if (IS_LI) { lastFinalSubmit = 0; recentIntent = false; liConfirmedAt = Date.now(); }
     /* give the site a moment to finish drawing the confirmation, then wait out anything that would ruin the
        frame: a loading scrim, or a promo over the middle. Bounded at 14 s; after that the capture is still
        filed, but the proof is marked doubtful instead of being called proof. */
@@ -2655,19 +2671,9 @@ function siteName() {
     if (!IS_TOP && !jobContext() && !recentIntent) return;
     /* measured from the click that submitted, not from the last thing touched: an apply window left open on a review
        step confirmed on wording that was already there before anyone clicked */
-    if (IS_LI) {
-      /* the current LinkedIn closes the window and writes "Application status - Application submitted now" on the job
-         panel; read only within 3 minutes of a submit clicked in this page */
-      if (lastFinalSubmit && Date.now() - lastFinalSubmit < 180000) {
-        var ls = deepAll("section,div,li,p,span").filter(function (e) {
-          if (!e.offsetParent || inChat(e) || ownUi(e)) return false;
-          var tx = String(e.innerText || "").replace(/\s+/g, " ").trim();
-          return tx.length <= 160 && /\bapplication submitted\b/i.test(tx);
-        });
-        if (ls.length) { var lsEl = ls[ls.length - 1]; confirmHint = tightConfirmEl(lsEl); return confirmVia("LinkedIn application status", "Application submitted"); }
-      }
-    }
-    if (IS_LI && applyClick && Date.now() - applyClick.t < 180000) {
+    /* either click opens this check. LinkedIn changes the address a second after Submit, and that wipes applyClick:
+       the window said "Your application was sent" with nobody reading it. The submit is not wiped. */
+    if (IS_LI && ((applyClick && Date.now() - applyClick.t < 180000) || (lastFinalSubmit && Date.now() - lastFinalSubmit < 180000))) {
       /* the apply window itself says "Your application was sent to X" before any toast appears */
       var boxes = applyBoxes();
       for (var bi = 0; bi < boxes.length; bi++) {
@@ -2676,6 +2682,19 @@ function siteName() {
       }
       var lt = liDialogText(); if (CONFIRM.test(lt)) { confirmHint = tightConfirmEl(applyBoxes()[0] || document.body); return confirmVia("LinkedIn confirmation", (lt.match(CONFIRM) || [""])[0]); }
     }
+    if (IS_LI) {
+      /* the current LinkedIn closes the window and writes "Application status - Application submitted now" on the job
+         panel; read only within 3 minutes of a submit clicked in this page */
+      /* the window's own "Your application was sent to X" makes the better picture, so it gets 2.5 s to be drawn */
+      if (lastFinalSubmit && Date.now() - lastFinalSubmit > 2500 && Date.now() - lastFinalSubmit < 180000) {
+        var ls = deepAll("section,div,li,p,span").filter(function (e) {
+          if (!e.offsetParent || inChat(e) || ownUi(e)) return false;
+          var tx = String(e.innerText || "").replace(/\s+/g, " ").trim();
+          return tx.length <= 160 && /\bapplication submitted\b/i.test(tx);
+        });
+        if (ls.length) { var lsEl = ls[ls.length - 1]; confirmHint = tightConfirmEl(lsEl); return confirmVia("LinkedIn application status", "Application submitted"); }
+      }
+    }
     if (CONFIRM.test(headlineText()) && visibleControls() <= 3) return confirmVia("confirmation page");
     if (CONFIRM_PATH.test(location.pathname) && (CONFIRM.test(headlineText()) || CONFIRM.test(pageText().slice(0, 3000)))) return confirmVia("confirmation address", (headlineText().match(CONFIRM) || pageText().match(CONFIRM) || [""])[0]);
     var st = statusText();
@@ -2683,7 +2702,7 @@ function siteName() {
     /* a button that now reads "Applied" is not proof on its own: a filter chip with that word appeared in the
        20-second window and filed a confirmed application. The site's own success wording, a confirmation address
        or a status message are the signals; the button alone is not. */
-    if (recentIntent) {
+    if (recentIntent && !(IS_LI && lastFinalSubmit && Date.now() - lastFinalSubmit < 2500)) {
       /* we just came from a submit/apply in this tab: the confirmation may sit in plain text, not a heading */
       var blocks = document.querySelectorAll("p,div,span,li,section");
       for (var i = 0; i < blocks.length; i++) {
@@ -2836,7 +2855,10 @@ function siteName() {
     if (document.title !== lastTitle) { lastTitle = document.title; trace("title changed", document.title); }
     if (location.href === lastUrl) return;
     trace("address changed", location.origin + location.pathname);
-    lastUrl = location.href; done = false; pillFor = null; applyClick = null; chatAnswers = []; chatSnap = [];
+    lastUrl = location.href;
+    /* LinkedIn's address change right after a confirmed submit is the same application; the next Apply click starts a new one */
+    if (!(liConfirmedAt && Date.now() - liConfirmedAt < 5000)) done = false;
+    pillFor = null; applyClick = null; chatAnswers = []; chatSnap = [];
     var old = document.getElementById("jss-pill"); if (old) old.remove();
     checkJob(); checkConfirm();
   }, 1000);
