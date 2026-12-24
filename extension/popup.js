@@ -159,7 +159,9 @@ document.getElementById("ra-file").addEventListener("change", function (ev) {
   fr.onload = function () {
     crypto.subtle.digest("SHA-256", new Uint8Array(fr.result)).then(function (d) {
       const hex = Array.prototype.map.call(new Uint8Array(d), function (b) { return ("0" + b.toString(16)).slice(-2); }).join("");
-      resumeChoice("upload", { name: f.name, sha256: hex, stored: false });
+      const by = new Uint8Array(fr.result); let bin = "";
+      for (let i = 0; i < by.length; i += 32768) bin += String.fromCharCode.apply(null, by.subarray(i, i + 32768));
+      resumeChoice("upload", { name: f.name, sha256: hex, stored: false, dataB64: by.length <= 5 * 1024 * 1024 ? btoa(bin) : "" });
     });
   };
   fr.readAsArrayBuffer(f);

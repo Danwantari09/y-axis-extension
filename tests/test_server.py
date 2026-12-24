@@ -523,9 +523,9 @@ class HostedServerTests(unittest.TestCase):
         pid, _, _ = self._client("Saved Resume Person")
         li = dict(url="https://www.linkedin.com/jobs/view/987654/", job={"url": "https://www.linkedin.com/jobs/view/987654/", "title": "PM", "pageText": ""},
                   evidence="Your application was sent")
-        # LinkedIn's saved resume, name not shown: not asked, and the record says what is known
+        # a site that keeps resumes and showed no name: asked, and the record says what is known
         j = self._post_capture(pid, **li)
-        self.assertFalse(j.get("resumeGap"), j)
+        self.assertIn("LinkedIn did not show which resume", (j.get("resumeGap") or {}).get("ask", ""))
         c = self._caps()[j["id"]]
         self.assertTrue(c.get("resumeUnknown"))
         self.assertIn("saved on LinkedIn", c.get("resumeSource", ""))
@@ -541,6 +541,48 @@ class HostedServerTests(unittest.TestCase):
                                **dict(li, url="https://www.linkedin.com/jobs/view/222/", job={"url": "https://www.linkedin.com/jobs/view/222/", "title": "PM", "pageText": ""}))
         self.assertTrue(j.get("resumeGap"), j)
         self.assertIn("Priya_PM_tailored.pdf", j["resumeGap"]["ask"])
+
+    def test_resume_is_asked_on_every_site_that_keeps_one(self):
+        import base64
+        pid, _, _ = self._client("Every Site Person")
+        def cap(host, n, **kw):
+            u = "https://%s/jobs/view-%s" % (host, n)
+            return self._post_capture(pid, **dict(dict(url=u, job={"url": u, "title": "Commis Chef", "pageText": "", "jdText": "Requirements: food safety, baking, HACCP, inventory management and menu planning experience."},
+                                                       evidence="Your application has been submitted"), **kw))
+        for i, (h, name) in enumerate((("smartapply.indeed.com", "Indeed"), ("www.naukri.com", "Naukri"), ("www.naukrigulf.com", "Naukri Gulf"), ("www.instahyre.com", "Instahyre"), ("www.bayt.com", "bayt.com"))):
+            g = cap(h, 700 + i).get("resumeGap") or {}
+            self.assertIn(name + " did not show", g.get("ask", ""), h)
+        # an employer's own form: asked only when the form spoke of a resume
+        self.assertFalse(cap("careers.acme-test.org", 801).get("resumeGap"))
+        self.assertTrue(cap("careers.beta-test.org", 802, resumeWanted=True).get("resumeGap"))
+        # the answer, with its file, is read, measured and remembered for the whole of Indeed
+        j = cap("smartapply.indeed.com", 900)
+        body = {"captureId": j["id"], "mode": "upload", "resume": {"name": "Chef.txt", "dataB64": base64.b64encode(b"Commis chef. Food safety, baking and HACCP.").decode()}}
+        st, d, _ = self.s.req("POST", "/api/p/capture-resume", body, token=self._consultant())
+        self.assertEqual(st, 200, d)
+        c = self._caps()[j["id"]]
+        self.assertFalse(c.get("resumeGap") or c.get("resumeUnknown"))
+        self.assertIn("haccp", [x.lower() for x in c["match"]["matched"]])
+        nxt = cap("in.indeed.com", 901)
+        self.assertFalse(nxt.get("resumeGap"), "one site, one answer")
+
+    def test_confirmations_in_the_portal_languages(self):
+        import server
+        for t in ("Vielen Dank für Ihre Bewerbung", "Ihre Bewerbung wurde erfolgreich gesendet", "Je sollicitatie is verzonden", "Tack för din ansökan",
+                  "Hakemuksesi on lähetetty", "Votre candidature a bien été envoyée", "Candidatura inviata", "応募が完了しました"):
+            self.assertTrue(server.confirmation_on_page({"pageText": t}), t)
+        for t in ("Jetzt bewerben", "Bewerbung schreiben: Tipps", "Solliciteer nu", "Postuler", "応募する"):
+            self.assertFalse(server.confirmation_on_page({"pageText": t}), t)
+        import resume_memory as rm
+        for h in ("de.indeed.com", "glassdoor.co.uk", "seek.com.au", "jobs.ch", "xing.com"):
+            self.assertTrue(rm.keeps_resumes(h), h)
+        self.assertFalse(rm.keeps_resumes("careers.acme-test.org"))
+
+    def test_indeed_jobs_keep_their_own_address(self):
+        import server
+        self.assertEqual(server.clean_url("https://in.indeed.com/viewjob?jk=0123456789abcdef&from=x&tk=secret"), "https://in.indeed.com/viewjob?jk=0123456789abcdef")
+        self.assertEqual(server.clean_url("https://evil.test/viewjob?jk=0123456789abcdef"), "https://evil.test/viewjob")
+        self.assertEqual(server.clean_url("https://www.naukri.com/job-1?tk=secret"), "https://www.naukri.com/job-1")
 
     def test_a_site_resume_never_borrows_the_base_score(self):
         import cap_portal

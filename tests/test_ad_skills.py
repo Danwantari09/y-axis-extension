@@ -53,6 +53,34 @@ class AdSkills(unittest.TestCase):
         self.assertEqual(A.match("HACCP, table service, upselling.", "none")["pct"], 0)
 
 
+class WhatRealPagesLookLike(unittest.TestCase):
+    def test_the_words_after_the_ad_are_not_the_ad(self):
+        import server as S
+        ad = ("About the job\nWe are seeking Waiters to join our cafe venues. Take accurate food and beverage orders and serve food and beverages. "
+              "Explain menu items. Follow all food safety, hygiene, and health and safety standards.\nAbility to work in a team.\n")
+        for tail in ("Set alert for similar jobs\nSee how you compare\nexpand the salesforce", "Similar jobs\nJava Backend Developer - CRM\nSAP Owner",
+                     "Disclaimer: Naukrigulf.com is only a platform\nHousekeeping Jobs", "People Looking for Jobs also searched\nWarehouse Jobs in UAE"):
+            rec = {"kind": "confirmation", "sf": {"jobDescription": ad + tail}}
+            self.assertEqual(S.ad_text(rec), ad.strip())
+            self.assertEqual(S.jd_match(S.ad_text(rec), "")["terms"], ["food and beverage", "table service", "menu knowledge", "food safety", "health and safety"])
+
+    def test_requirements_after_a_salary_section_are_read(self):
+        import server as S
+        ad = ("Salary & Benefits:\nFree accommodation.\nRequirements:\nAbility to manage daily restaurant operations.\nGood customer service and team management skills.\n"
+              "Keywords\nRestaurant SupervisorCatering ManagerInventory Control\n")
+        self.assertEqual(S.jd_match(ad, "")["terms"], ["restaurant operations", "guest service", "team supervision", "banquets", "inventory management"])
+
+    def test_a_joined_keyword_list_is_split_and_names_are_kept(self):
+        self.assertEqual(A.terms("Key Skills\nPharma AnalyticsSQLPython\nEasy Apply"), ["analytics", "sql", "python"])
+        self.assertEqual(A.terms("Key Skills\nJavaScriptPostgreSQLPowerPoint"), ["javascript", "sql", "powerpoint"])
+
+    def test_holding_the_job_shows_the_skill(self):
+        self.assertEqual(A.match("Product management, SQL and Jira.", "Product Manager, 4 years. SQL.")["matched"], ["product management", "sql"])
+
+    def test_a_link_is_not_an_ask(self):
+        self.assertEqual(A.terms("Apply: https://amgen.wd1.myworkdayjobs.com/workday/payroll"), [])
+
+
 class EveryStoredRecordScoredAgain(unittest.TestCase):
     def test_old_scores_are_measured_again_with_the_same_resume(self):
         import server as S

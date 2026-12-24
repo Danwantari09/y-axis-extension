@@ -543,12 +543,18 @@ function dupLoad() {
   }).catch(() => {});
   return dupLoaded;
 }
+/* the site an address belongs to. Endings with two parts count as one: with "co.uk" taken as the site, a job read on
+   one British portal was handed to an application on another */
+function siteOfHost(h) {
+  const p = String(h || "").toLowerCase().split(".");
+  return p.slice(/^(co|com|ac|gov|org|net|go|or|ne|edu)$/.test(p[p.length - 2] || "") && (p[p.length - 1] || "").length === 2 ? -3 : -2).join(".");
+}
 function postingKey(url, meta) {
   meta = meta || {};
   let host = "", path = "";
   try { const x = new URL(url); host = x.hostname.replace(/^www\./i, "").toLowerCase(); path = x.pathname.replace(/\/+$/, "").toLowerCase(); }
   catch (e) { path = String(url || "").split(/[?#]/)[0].toLowerCase(); }
-  const site = host.split(".").slice(-2).join(".");
+  const site = siteOfHost(host);
   const jid = String(meta.jobId || "").trim().toLowerCase();
   if (jid) return "job:" + site + ":" + jid;
   return "url:" + host + path + "|role:" + String(meta.jobTitle || "").replace(/\s+/g, " ").trim().toLowerCase();
@@ -699,7 +705,7 @@ async function capture(tab, trigger, page, opts) {
   let job = await sget("job:" + tid, null);
   if (!job) {
     const lj = await lget("lastJob", null);
-    const siteOf = (u) => { try { return new URL(u).hostname.split(".").slice(-2).join("."); } catch (e) { return ""; } };
+    const siteOf = (u) => { try { return siteOfHost(new URL(u).hostname); } catch (e) { return ""; } };
     if (lj && siteOf(lj.url) === siteOf(page.url || tab.url) && lj.at && Date.now() - lj.at < 2 * 3600 * 1000) job = lj;
   }
   /* two job ids that differ are two jobs: the one seen earlier in this tab gives nothing to this application, not its
@@ -867,7 +873,7 @@ async function capture(tab, trigger, page, opts) {
     clientId: cid, kind: "confirmation", trigger, url: page.url, title: page.title || tab.title, time: page.time || new Date().toISOString(),
     attribution: (eff && eff.overrodePick) ? { by: "form details", overrodePick: eff.overrodePick, why: eff.why || "" } : undefined,
     fields, resumeFile, resume, resumeBuiltOnSite: !!(page.resumeBuiltOnSite || snapE.builtOnSite),
-    siteResume: snapE.siteResume || null, resumeUploadMissed: (resume && resume.sha256) ? null : (snapE.uploadMissed || null), pageText: String(page.pageText || "").slice(0, 6000), job: job ? { url: job.url, title: job.title, pageText: job.pageText, jdText: job.jdText || "" } : null, screenshot: shot,
+    resumeWanted: !!snapE.resumeWanted, siteResume: snapE.siteResume || null, resumeUploadMissed: (resume && resume.sha256) ? null : (snapE.uploadMissed || null), pageText: String(page.pageText || "").slice(0, 6000), job: job ? { url: job.url, title: job.title, pageText: job.pageText, jdText: job.jdText || "" } : null, screenshot: shot,
     fullScreenshot: fullShot && fullShot !== shot ? fullShot : "", meta: metaEv,
     shotStrategy,
     evidence: opts.unconfirmed
@@ -935,7 +941,9 @@ async function capture(tab, trigger, page, opts) {
       await note({ id: j.id, client: ci.name || ci.id, time: body.time, title: body.title, trigger: trigger,
                    status: "filed - which resume went?", resumeGap: j.resumeGap });
       try { chrome.action.setBadgeText({ text: "?", tabId: tid }); chrome.action.setBadgeBackgroundColor({ color: "#e0a21b", tabId: tid }); } catch (e) {}
-      ui(tid, "info", "Filed. The resume uploaded for this job could not be kept" + (j.resumeGap.missed ? "" : " or named") + ": open the extension to add the same file, or say it was the base resume.");
+      /* asked on the page itself; the popup keeps the question when no page can show it */
+      if (opts.closed || opts.unconfirmed || !(await tell(tid, { type: "resumeGapAsk", captureId: keepId, gap: j.resumeGap })))
+        ui(tid, "info", "Filed, but which resume went is not known: open the extension to add the same file, or say it was the base resume.");
     }
     if (j.reapplyOf) ui(tid, "info", "Filed as a re-apply: this client applied to this job before. Both applications are kept and linked to each other.");
     if (opts.closed) {
@@ -1570,10 +1578,46 @@ chrome.runtime.onMessage.addListener((m, sender, reply) => {
     }
     if (m.type === "applyClicked") {
       const tid0 = tab ? tab.id : 0;
-      if (tid0 && m.job) await S.set({ ["pjob:" + tid0]: { job: m.job, at: Date.now() } });
+      if (tid0 && m.job) await S.set({ ["pjob:" + tid0]: { job: m.job, at: Date.now(), watch: !!m.watchForm } });
       if (tid0 && m.job && m.watchForm) await S.set({ ["applyOpen:" + tid0]: { at: Date.now(), url: m.job.url, role: m.job.role, company: m.job.company } });
       if (tid0 && m.watchForm && !(await lget("watch", true))) await askMiss({ kind: "off", tid: tid0 });
       reply({ ok: true });
+      return;
+    }
+    if (m.type === "applyStill") {
+      /* is an application still open for this tab? Its form may be on another address of the site or in a new tab */
+      const tid2 = tab ? tab.id : 0, opn = (tab && tab.openerTabId) || 0;
+      const site = (u) => { try { return siteOfHost(new URL(u).hostname); } catch (e) { return ""; } };
+      const here = site(tab && tab.url);
+      let o = await sget("applyOpen:" + tid2, null);
+      if (!o && opn && !(await sget("applyTook:" + tid2, 0))) {
+        const up = await sget("pjob:" + opn, null);
+        if (up && up.watch && Date.now() - up.at < 120000 && (site(up.job.url) === here || m.flow)) {
+          o = { at: up.at, url: up.job.url, role: up.job.role, company: up.job.company };
+          await S.set({ ["applyOpen:" + tid2]: o, ["applyTook:" + tid2]: 1, ["pjob:" + tid2]: up });
+          await S.remove("applyOpen:" + opn);
+        }
+      }
+      if (o && Date.now() - o.at < 1800000 && (site(o.url) === here || m.flow)) reply({ at: o.at, role: o.role, company: o.company });
+      else reply({});
+      return;
+    }
+    if (m.type === "resumePicked") {
+      /* is the file just put in a form the client's base resume? */
+      const b0 = await baseResumeFor();
+      const base = b0.ok ? (b0.sha256 === m.sha256 ? "same" : "different") : "";
+      if (m.frame && tab) await tell(tab.id, { type: "uploadAsk", name: String(m.name || "").slice(0, 120), base: base });
+      reply({ base: base });
+      return;
+    }
+    if (m.type === "siteFilePut") {
+      /* one file, the last one chosen for a resume saved on a site, so the next application there is not asked again */
+      try { await S.set({ siteFile: { key: String(m.key || ""), name: String(m.name || "").slice(0, 120), b64: String(m.b64 || "").slice(0, 1500000) } }); } catch (e) {}
+      return;
+    }
+    if (m.type === "siteFileGet") {
+      const sfl = await sget("siteFile", null);
+      reply(sfl && sfl.key === m.key ? { name: sfl.name, b64: sfl.b64 } : {});
       return;
     }
     if (m.type === "forgetResume") {
@@ -1876,11 +1920,27 @@ chrome.runtime.onMessage.addListener((m, sender, reply) => {
         const st = await L.get(["recent"]);
         const recent = (st.recent || []).map((x) => (x.id === m.captureId ? Object.assign({}, x, { resumeGap: null, resumeSource: d.resumeSource }) : x));
         await L.set({ recent: recent });
+        if (tab) try { chrome.action.setBadgeText({ text: "", tabId: tab.id }); } catch (e) {}
         reply({ ok: true, resumeSource: d.resumeSource });
       } catch (e) { reply({ ok: false, error: String((e && e.message) || e) }); }
       return;
     }
     if (m.type === "jobSeen") {
+      /* a form's own address, reached from an Apply click: the ad read on the job page stays. The form's text (its
+         questions, its menus) used to replace it, and the new address wiped the answers typed so far */
+      if (m.applyForm) {
+        const siteN = (u) => { try { return siteOfHost(new URL(u).hostname); } catch (e) { return ""; } };
+        const by = (await sget("pjob:" + tab.id, null)) || (tab.openerTabId ? await sget("pjob:" + tab.openerTabId, null) : null);
+        const last = await lget("lastJob", null);
+        const own = await sget("job:" + tab.id, null);
+        const from = own || (tab.openerTabId ? await sget("job:" + tab.openerTabId, null) : null) || (last && siteN(last.url) === siteN(m.url) && Date.now() - last.at < 7200000 ? last : null);
+        const formOnly = /(^|\/\/)smartapply\.indeed\.com\//i.test(m.url);
+        if (from && ((by && Date.now() - by.at < 1800000) || (formOnly && siteN(from.url) === siteN(m.url)))) {
+          if (!own) await S.set({ ["job:" + tab.id]: from });
+          reply({ ok: true });
+          return;
+        }
+      }
       const key = jobKeyOf({ url: m.url, meta: m.meta || {} });
       const prevKey = jobKeyOf(await sget("job:" + tab.id, null));
       /* a different job in this tab: the previous application's answers and identity must not follow it */
@@ -1933,7 +1993,8 @@ chrome.runtime.onMessage.addListener((m, sender, reply) => {
       const snapNow = { fields: merge(prev.fields, m.fields), files: (m.files && m.files.length) ? m.files : prev.files, intent: isIntent ? m.why : prev.intent, intentFields, resume: prev.resume,
         builtOnSite: (m.resumeBuiltOnSite === true) || prev.builtOnSite === true,
         siteResume: (isIntent && m.siteResume) || prev.siteResume || null,
-        uploadMissed: (isIntent && m.resumeUploadMissed) || prev.uploadMissed || null,
+        uploadMissed: isIntent && m.appLike ? (m.resumeUploadMissed || null) : ((isIntent && m.resumeUploadMissed) || prev.uploadMissed || null),
+        resumeWanted: (isIntent && m.resumeWanted === true) || prev.resumeWanted === true,
         firstFieldAt: m.firstFieldAt || prev.firstFieldAt || "", pageSeenAt: m.pageSeenAt || prev.pageSeenAt || "", siteName: m.siteName || prev.siteName || "",
         intentAt: stamp, intentTime: isIntent ? now : prev.intentTime, canConfirm: armed ? !!m.canConfirm : prev.canConfirm, intentUrl: armed ? m.url : prev.intentUrl, intentTitle: armed ? m.title : prev.intentTitle, intentMeta: armed ? (m.meta || {}) : prev.intentMeta };
       await S.set({ [fkey]: snapNow });

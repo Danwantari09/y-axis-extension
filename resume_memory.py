@@ -9,6 +9,7 @@ Nothing here invents a resume: if no file is known for that client and site, the
 person is asked once. The memory is a fact about what they already told us, not a guess.
 """
 import hashlib
+import re
 import time
 from urllib.parse import urlsplit
 
@@ -23,7 +24,34 @@ def host_of(url):
         h = (urlsplit(u).hostname or "").lower()
     except ValueError:
         return ""
+    for site in ("linkedin.com", "naukri.com", "naukrigulf.com", "indeed.com"):
+        if h == site or h.endswith("." + site):
+            return site             # in.indeed.com and smartapply.indeed.com are one site with one saved resume
     return h[4:] if h.startswith("www.") else h
+
+
+# sites that keep a person's resume and send it by themselves: an application there always sends one
+KEEPS_RESUMES = ("linkedin.com", "naukri.com", "naukrigulf.com", "indeed.com", "instahyre.com", "wellfound.com",
+                 "foundit.in", "founditgulf.com", "monsterindia.com", "bayt.com", "gulftalent.com", "shine.com",
+                 "timesjobs.com", "iimjobs.com", "hirist.com", "hirist.tech", "glassdoor.com", "glassdoor.co.in",
+                 "seek.com.au", "reed.co.uk", "totaljobs.com", "ziprecruiter.com", "stepstone.de", "careerbuilder.com",
+                 "dice.com", "jobstreet.com", "dubizzle.com")
+
+
+# the portals that run one site per country (de.indeed.com, glassdoor.co.uk, seek.com.au ...)
+_PER_COUNTRY = re.compile(r"(?:^|\.)(?:indeed|glassdoor|monster|seek|jobstreet|stepstone|experteer|careerjet|foundit)\.[a-z]{2,3}(?:\.[a-z]{2})?$")
+_PORTALS = ("careercross.com", "daijob.com", "gaijinpot.com", "jobsinjapan.com", "arbeitsagentur.de", "jobvector.com",
+            "jobvector.de", "jobware.de", "xing.com", "jobs.ac.uk", "findajob.dwp.gov.uk", "jobs.theguardian.com",
+            "jobagent.ch", "jobs.ch", "jobup.ch", "togetherabroad.nl", "iamexpat.nl", "snagajob.com", "hiredly.com",
+            "moovijob.com", "jobfinder.lu", "akhtaboot.com", "careerbeacon.com", "duunitori.fi", "tyomarkkinatori.fi",
+            "valtiolle.fi", "thehub.io", "jobsdb.com", "jobsireland.ie", "snaphunt.com", "careerone.com.au",
+            "myjobspace.co.nz", "jobbsafari.se", "jobleads.com", "jora.com", "apsjobs.gov.au")
+
+
+def keeps_resumes(host):
+    if _PER_COUNTRY.search(host) or any(host == s or host.endswith("." + s) for s in _PORTALS):
+        return True
+    return any(host == s or host.endswith("." + s) for s in KEEPS_RESUMES)
 
 
 def label_for(host):
@@ -134,9 +162,13 @@ def apply_to_capture(srv, rec):
         rec["resumeSource"] = "using the resume you gave for " + label_for(host)
         rec["resumeFromMemory"] = host
         return rec
-    # no file went through the extension and the page did not name one: the site used the resume it already holds
-    # (LinkedIn's saved resume). Not asked: nothing was changed for this job, and the record says what is known.
+    # no file went through the extension and the page did not name one: the site used the resume it already holds.
+    # Asked on every site that keeps resumes, and wherever the form itself spoke of one; the answer is remembered for
+    # this client on this site. A form that never mentions a resume is not asked about.
     rec["resumeUnknown"] = True
+    if rec.get("kind") != "job" and (keeps_resumes(host) or rec.get("resumeWanted")):
+        rec["resumeGap"] = {"host": host, "site": site,
+                            "ask": "Filed. " + site + " did not show which resume was sent. Choose the same file, or say it was the base resume."}
     rec["resumeSource"] = ("the resume saved on " + site + "; the page did not show its name")
     return rec
 

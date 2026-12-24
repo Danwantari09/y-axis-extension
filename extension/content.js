@@ -25,7 +25,10 @@
     setInterval(sendHint, 2500);
   }
 } catch (e) {}
-var CONFIRM = /(application (has been |was )?(received|submitted|sent|complete)|thank you for (applying|your application|submitting)|successfully (submitted|applied)|we(?:'ve| have) received your application|already reviewing your|application has been submitted successfully|thanks for applying|your application was sent|(?:your |the )?submission (?:has been |was )?(?:received|sent|submitted)|thank you for your submission|thanks for (?:your submission|submitting)|we(?:'ve| have) received your (?:details|submission|resume|cv)|received your (?:application|submission)|you(?:'ve| have) (?:successfully )?applied|applied successfully|application sent|your application has been sent|application (?:was )?successful|appl(?:y|ication) confirmation|applied to \d+ jobs?|applied to ["“])/i;
+var CONFIRM = /(application (has been |was )?(received|submitted|sent|complete)|thank you for (applying|your application|submitting)|successfully (submitted|applied)|we(?:'ve| have) received your application|already reviewing your|application has been submitted successfully|thanks for applying|your application was sent|(?:your |the )?submission (?:has been |was )?(?:received|sent|submitted)|thank you for your submission|thanks for (?:your submission|submitting)|we(?:'ve| have) received your (?:details|submission|resume|cv)|received your (?:application|submission)|you(?:'ve| have) (?:successfully )?applied|applied successfully|application sent|your application has been sent|application (?:was )?successful|appl(?:y|ication) confirmation|applied to \d+ jobs?|applied to ["“]|(?:ihre|deine) bewerbung (?:wurde|ist) (?:erfolgreich |bei uns )?(?:gesendet|versendet|versandt|\u00fcbermittelt|eingegangen|abgeschickt|verschickt)|bewerbung (?:erfolgreich )?(?:gesendet|versendet|abgeschickt|\u00fcbermittelt)|erfolgreich beworben|(?:vielen dank|danke) f\u00fcr (?:ihre|deine) bewerbung|(?:je|uw|jouw) sollicitatie is (?:succesvol )?(?:verzonden|verstuurd|ontvangen)|sollicitatie (?:succesvol )?(?:verzonden|verstuurd|ontvangen)|bedankt voor (?:je|uw|jouw) sollicitatie|ans\u00f6kan (?:\u00e4r |har )?(?:skickad|skickats|mottagen|mottagits|tagits emot)|tack f\u00f6r din ans\u00f6kan|hakemu(?:s|ksesi) on (?:l\u00e4hetetty|vastaanotettu)|hakemus (?:l\u00e4hetetty|vastaanotettu)|kiitos hakemuksesta|candidature (?:a (?:bien )?\u00e9t\u00e9 )?(?:envoy\u00e9e|transmise|re\u00e7ue|enregistr\u00e9e)|merci (?:pour|de) votre candidature|bien re\u00e7u votre candidature|candidatura (?:\u00e8 stata )?(?:inviata|ricevuta)|grazie per (?:la tua |la sua )?candidatura|\u5fdc\u52df(?:\u304c|\u3092)?\u5b8c\u4e86|\u5fdc\u52df\u3092\u53d7\u3051\u4ed8\u3051|\u5fdc\u52df(?:\u3044\u305f\u3060\u304d)?\u3042\u308a\u304c\u3068\u3046)/i;
+  /* a resume, in the languages of the portals the clients use: English, German, French, Italian, Finnish, Swedish, Japanese */
+  var RESUME_W = /\b(?:resume|résumé|cv|curriculum(?: vitae)?|lebenslauf)\b|ansioluettelo|meritförteckning|履歴書|職務経歴書|レジュメ/i;
+
   /* confirmation addresses: Naukri /myapply/saveApply, generic thank-you / apply-success pages */
   var CONFIRM_PATH = /(save_?apply|apply[-_]?(confirmation|success|complete|done|thank)|application[-_]?(confirmation|submitted|success|complete|received)|thank[-_]?you)/i;
 
@@ -54,7 +57,7 @@ var CONFIRM = /(application (has been |was )?(received|submitted|sent|complete)|
 
   /* Known job and ATS hosts. On these the extension treats a job-looking path as a job page even when
      the wording heuristic misses it (LinkedIn, Greenhouse, Lever, Workday, Ashby, and the rest). */
-  var KNOWN_JOB_HOST = /(^|\.)(linkedin\.com|greenhouse\.io|lever\.co|myworkdayjobs\.com|ashbyhq\.com|smartrecruiters\.(com|de)|workable\.com|keka\.com|zohorecruit\.(com|in)|indeed\.com|naukri\.com|instahyre\.com|wellfound\.com|rippling\.com|successfactors\.(com|eu)|icims\.com|taleo\.net)$/i;
+  var KNOWN_JOB_HOST = /(^|\.)(linkedin\.com|greenhouse\.io|lever\.co|myworkdayjobs\.com|ashbyhq\.com|smartrecruiters\.(com|de)|workable\.com|keka\.com|zohorecruit\.(com|in)|indeed\.com|naukri\.com|instahyre\.com|wellfound\.com|rippling\.com|successfactors\.(com|eu)|icims\.com|taleo\.net|naukrigulf\.com|(?:indeed|glassdoor|careerjet|adzuna|monster|simplyhired|seek|jobstreet|stepstone|jobleads|experteer)\.[a-z]{2,3}(?:\.[a-z]{2})?|jobrapido\.com|jooble\.org|talent\.com|jora\.com|jobsdb\.com|careercross\.com|daijob\.com|gaijinpot\.com|jobsinjapan\.com|jrecin\.jst\.go\.jp|arbeitsagentur\.de|jobs\.de|jobvector\.(?:com|de)|jobware\.de|kimeta\.de|xing\.com|jobs\.ac\.uk|findajob\.dwp\.gov\.uk|jobs\.theguardian\.com|reed\.co\.uk|workcircle\.co\.uk|jobagent\.ch|jobeo\.ch|jobs\.ch|jobup\.ch|iamexpat\.nl|jobbsquare\.nl|jobinamsterdam\.com|togetherabroad\.nl|angel\.co|dice\.com|jobing\.com|snagajob\.com|recruit\.net|hiredly\.com|moovijob\.com|jobfinder\.lu|jobsinluxembourg\.eu|akhtaboot\.com|gulftalent\.com|bayt\.com|revijobs\.ae|sercanto\.ae|careerbeacon\.com|workbc\.ca|ziprecruiter\.com|duunitori\.fi|eworkgroup\.com|jobsinhelsinki\.com|jobsinstockholm\.com|tyomarkkinatori\.fi|valtiolle\.fi|thehub\.io|jobscentral\.com\.sg|jobalert\.ie|jobsireland\.ie|snaphunt\.com|cpl\.com|apsjobs\.gov\.au|careerone\.com\.au|myjobspace\.co\.nz|jobbsafari\.se|foundit\.[a-z]{2}|shine\.com|timesjobs\.com|iimjobs\.com|hirist\.(?:com|tech)|teamtailor\.com|recruitee\.com|personio\.(?:de|com)|bamboohr\.com)$/i;
   function knownJobHost() { return KNOWN_JOB_HOST.test(location.hostname); }
 
   var IS_LI = /(^|\.)linkedin\.com$/.test(location.hostname);
@@ -98,8 +101,24 @@ var CONFIRM = /(application (has been |was )?(received|submitted|sent|complete)|
     return boxes;
   }
   /* an apply window, or the apply route, is in front of the person right now */
+  /* addresses that are only ever an application form. Indeed's form lives on its own address
+     (smartapply.indeed.com/beta/indeedapply/...), which none of the plain "/apply" rules matched, so the whole form
+     was read as a job page: its questions replaced the ad and its Submit was not noticed */
+  function applyFlowUrl() {
+    return !IS_LI && (/^smartapply\.indeed\.com$/i.test(location.hostname) ||
+      /(?:^|\/)(?:(?:easy-?|indeed)?apply|oneclick-ui|applymanually|autofillwithresume|usemylastapplication|application(?:-?form)?)(?:\/|$)/i.test(location.pathname));
+  }
+  /* the address of this page without its query, which can hold tokens; on Indeed the job's own number is kept,
+     because without it every Indeed job has the same address */
+  function pageUrl() {
+    var u = location.origin + location.pathname;
+    if (/(^|\.)indeed\.[a-z.]+$/i.test(location.hostname) && !applyFlowUrl()) {
+      try { var q = new URLSearchParams(location.search), jk = q.get("vjk") || q.get("jk"); if (/^[a-f0-9]{8,20}$/i.test(jk || "")) return location.origin + "/viewjob?jk=" + jk; } catch (e) {}
+    }
+    return u;
+  }
   function applyContext() {
-    if (applyBoxes().length) return true;
+    if (applyBoxes().length || applyFlowUrl()) return true;
     /* LinkedIn's apply route marks itself in the query (applicantTrackingSystemName=...), and some
        sites put it in the path (/apply, /easy-apply) */
     return /applicanttrackingsystem|(?:^|[\/?#&=])(?:easy-?)?apply(?:[\/?#&=]|$)/i.test(location.pathname + location.search);
@@ -436,6 +455,7 @@ var CONFIRM = /(application (has been |was )?(received|submitted|sent|complete)|
       var sels = ["#job-details", ".jobs-description__content", ".jobs-box__html-content",             // LinkedIn
                   "section[class*='job-desc']", "[class*='JDC'] ", "[class*='job-desc-container']",   // Naukri
                   "[class*='styles_job-desc']", "[class*='dang-inner-html']",
+                  ".job__description",                                                               // Greenhouse
                   "[itemprop=description]", "[class*='job-description']", "[class*='jobDescription']",
                   "[id*='job-description']", "[id*='jobDescription']", "[data-automation-id='jobPostingDescription']"];
       var best = "";
@@ -461,6 +481,27 @@ var CONFIRM = /(application (has been |was )?(received|submitted|sent|complete)|
               if (dt.length > best.length) best = dt;
             }
           }
+        }
+      }
+      if (best.length < 200) {
+        /* a career page of the employer's own making: the smallest block that reads like an ad and holds no form */
+        var AD_WORDS = [/responsibilit|what you.ll do|your role|the role|duties|aufgaben|taken|wat ga je doen|arbetsuppgifter|teht\u00e4v|missions|\u4ed5\u4e8b\u5185\u5bb9|\u8077\u52d9\u5185\u5bb9/i, /requirement|qualification|what you.ll bring|you have|experience|anforderungen|profil|functie-?eisen|kvalifikation|vaatimu|edellyt|requisiti|\u5fdc\u52df\u8cc7\u683c/i, /about (us|the|you)|who (you|we) are|benefits|skills|\u00fcber uns|wir bieten|wij bieden|vi erbjuder|om oss|tarjoamme|nous offrons|offriamo|\u5f85\u9047|\u798f\u5229\u539a\u751f/i];
+        var blocks = document.querySelectorAll("article,section,main,div"), pick = "";
+        for (var bq = 0; bq < blocks.length && bq < 4000; bq++) {
+          var bx0 = blocks[bq];
+          if ((bx0.textContent || "").length < 600 || bx0.querySelector("input:not([type=hidden]),textarea,select") || bx0.closest("nav,footer,header,[data-ys-ui],[role=dialog]")) continue;
+          var bt0 = String(bx0.innerText || "").trim();
+          if (bt0.length < 600 || bt0.length > 20000 || AD_WORDS.filter(function (w) { return w.test(bt0); }).length < 3) continue;
+          if (!pick || bt0.length < pick.length) pick = bt0;
+        }
+        if (pick) best = pick;
+      }
+      if (best.length < 200) {
+        /* an ad that shares its box with a search form: from its own "Job description" heading */
+        var dh = [].slice.call(document.querySelectorAll("h2,h3")).filter(function (h) { return h.offsetParent && /^(full )?(job description|description|stellenbeschreibung|functieomschrijving|arbetsbeskrivning|description du poste)$/i.test(String(h.innerText || "").trim()); })[0];
+        for (var du = 0, db = dh && dh.parentElement; db && du < 4; du++, db = db.parentElement) {
+          var dx = String(db.innerText || "").trim();
+          if (dx.length > 300) { if (dx.length < 20000) best = dx; break; }
         }
       }
       return best.length >= 200 ? best.slice(0, 12000) : "";
@@ -505,12 +546,12 @@ var CONFIRM = /(application (has been |was )?(received|submitted|sent|complete)|
     var v = false;
     try {
       if (knownJobHost() && /(jobs?|careers?|posting|viewjob|apply|easy-apply|application)/i.test(location.pathname)) v = true;
-      if (!v && /(career|job|apply|application|position|vacanc|recruit|hiring)/i.test(location.pathname + " " + document.title)) v = true;
+      if (!v && /(career|job|apply|application|position|vacanc|recruit|hiring|stellen|bewerb|vacature|sollicit|ans[\u00f6o]k|ty\u00f6paik|tyopaik|hakemu|emploi|candidat|postul|\u6c42\u4eba|\u5fdc\u52df)/i.test(location.pathname + " " + document.title)) v = true;
       if (!v) {
         var fs = document.querySelectorAll("input[type=file]");
         for (var i = 0; i < fs.length && !v; i++) {
           var f = fs[i];
-          if (/resume|cv|attach/i.test((f.name || "") + " " + (f.id || "") + " " + (f.getAttribute("accept") || "") + " " + labelFor(f))) v = true;
+          if (/resume|cv|attach|lebenslauf/i.test((f.name || "") + " " + (f.id || "") + " " + (f.getAttribute("accept") || "") + " " + labelFor(f))) v = true;
         }
       }
       if (!v) {
@@ -644,6 +685,16 @@ var CONFIRM = /(application (has been |was )?(received|submitted|sent|complete)|
         });
       });
     } catch (e) {}
+    /* the same facts written into the page's own tags (SmartRecruiters and others) */
+    try {
+      var mj = document.querySelector('[itemtype*="schema.org/JobPosting"]');
+      if (mj) {
+        var mv = function (s) { var e = mj.querySelector(s); return e ? clean1(e.getAttribute("content") || e.textContent, 120) : ""; };
+        if (!m.jobTitle) m.jobTitle = mv('[itemprop=title]');
+        if (!m.company) m.company = mv('[itemprop=hiringOrganization] [itemprop=name]');
+        if (!m.location) m.location = placeParts([mv('[itemprop=addressLocality]'), mv('[itemprop=addressRegion]'), mv('[itemprop=addressCountry]')]).slice(0, 120);
+      }
+    } catch (e) {}
     function mt(n) { var e = document.querySelector('meta[property="' + n + '"],meta[name="' + n + '"]'); return e && e.content ? e.content : ""; }
     /* og:site_name is deliberately not used for the employer: it names the website ("Ennismore Careers"), which is
        how the site's own name ended up on a Hoxton job. It is read only as evidence, in the console line. */
@@ -712,13 +763,19 @@ var CONFIRM = /(application (has been |was )?(received|submitted|sent|complete)|
        the query string itself is never stored. */
     try {
       var qp = new URLSearchParams(location.search);
-      var qid = qp.get("currentJobId") || qp.get("jk") || qp.get("jobId") || qp.get("job_id") || qp.get("gh_jid");
+      var qid = qp.get("currentJobId") || qp.get("vjk") || qp.get("jk") || qp.get("jobId") || qp.get("job_id") || qp.get("gh_jid");
       if (qid && !m.jobId && /^[A-Za-z0-9_-]{1,40}$/.test(qid)) m.jobId = qid;
     } catch (e) {}
     /* Naukri's confirmation names the job: Applied to "Business Analyst - CEO's Office" */
     var at = pageText().match(/applied to\s*["“]([^"”]{3,120})["”]/i);
     if (at && !m.jobTitle) m.jobTitle = at[1].trim();
-    var h1 = document.querySelector("h1");
+    var h1 = [].slice.call(document.querySelectorAll("h1")).filter(function (h) { return h.offsetParent && !NOT_A_JOB_TITLE.test(h.innerText || ""); })[0] || document.querySelector("h1");
+    /* no h1 at all: the heading the page's own title starts with ("Role - Employer") is the job */
+    if (!m.jobTitle && !(h1 && h1.offsetParent)) {
+      var dt0 = String(document.title || "").replace(/\s+/g, " ").trim();
+      var h2t = [].slice.call(document.querySelectorAll("h2")).filter(function (h) { var x = String(h.innerText || "").replace(/\s+/g, " ").trim(); return h.offsetParent && x.length > 5 && dt0.indexOf(x) === 0; })[0];
+      if (h2t) { m.jobTitle = clean1(h2t.innerText, 120); m.jobTitleSource = "the heading the page is titled with"; }
+    }
     if (!m.jobTitle && h1 && !CONFIRM.test(h1.innerText || "")) m.jobTitle = (h1.innerText || "").replace(/\s+/g, " ").trim().slice(0, 120);
     /* LinkedIn's Easy Apply modal covers the job page but does not replace it: the posting's own heading is still
        in the document while the modal is open, and it is the only place the ROLE appears - the modal's confirmation
@@ -764,6 +821,15 @@ var CONFIRM = /(application (has been |was )?(received|submitted|sent|complete)|
       if (!m.location) m.location = right.slice(0, 120);
       if (m.company && m.location) break;
     }
+    /* SimplyHired: "Role - Employer | Place"; JobsIreland: the employer is the heading right under the role */
+    if (!m.company && m.jobTitle && /(^|\.)simplyhired\./i.test(location.hostname)) {
+      var shT = String(document.title || "").replace(/\s+/g, " ");
+      if (shT.indexOf(m.jobTitle + " - ") === 0) m.company = shT.slice(m.jobTitle.length + 3).split(" | ")[0].trim().slice(0, 120);
+    }
+    if (!m.company && /(^|\.)jobsireland\.ie$/i.test(location.hostname) && h1) {
+      var jiE = [].slice.call(document.querySelectorAll("h2")).filter(function (h) { return h.offsetParent && (h1.compareDocumentPosition(h) & 4); })[0];
+      if (jiE) m.company = clean1(jiE.innerText, 120);
+    }
     /* An ATS page usually says who is hiring in its own title: "Job Application for <role> at <company>". */
     if (!m.company) {
       var tm = (document.title || "").match(/\bat\s+([A-Z][^|\u2013\-]{1,60})$/);
@@ -799,6 +865,11 @@ var CONFIRM = /(application (has been |was )?(received|submitted|sent|complete)|
       var who = NK ? nkIdentity() : (IS_LI ? liIdentity() : null);
       if (who && who.name) { m.account = (NK ? "Naukri account: " : "LinkedIn account: ") + who.name; m.accountName = String(who.name).slice(0, 80); }
     } catch (e) {}
+    if (m.company && /myworkdayjobs\.com$/i.test(location.hostname)) m.company = m.company.replace(/^\d{3,6}\s+(?=[A-Za-z])/, "");      // Workday puts its own number before the employer
+    /* a site's menu line, or the board an aggregator copied the ad from, is not the employer: left blank instead */
+    if (m.company && (/\b(log ?in|sign (in|up)|register)\b/i.test(m.company) ||
+        (/(^|\.)(jora|jooble|talent|jobrapido|recruit)\.[a-z]+$|careerjet\.|adzuna\.|jobsdb\./i.test(location.hostname) && /^(linkedin|indeed|seek|glassdoor|monster|jobstreet|ziprecruiter)$/i.test(m.company)))) { m.company = ""; m.companySource = ""; }
+    if (m.company && APPLY_BTN.test(m.company)) { m.company = ""; m.companySource = ""; }      // a button is not an employer
     if (m.jobTitle && NOT_A_JOB_TITLE.test(m.jobTitle)) { m.jobTitleRejected = m.jobTitle; m.jobTitle = ""; }
     return m;
   }
@@ -1133,7 +1204,7 @@ var CONFIRM = /(application (has been |was )?(received|submitted|sent|complete)|
          or a header brand that contains the site's name - is refused rather than passed off as the employer. When
          none of the four yields a name the employer stays blank: an honest gap beats a plausible wrong name that
          nobody will ever correct. */
-      var siteWord = (String(location.hostname || "").split(".").slice(-2)[0] || "").toLowerCase();
+      var siteWord = (String(location.hostname || "").replace(/\.(?:co|com|ac|gov|org|net)\.[a-z]{2}$/i, ".x").split(".").slice(-2)[0] || "").toLowerCase();
       var siteName = (function () {
         var s = document.querySelector('meta[property="og:site_name"]');
         return s ? String(s.getAttribute("content") || "").trim().toLowerCase() : "";
@@ -1165,7 +1236,7 @@ var CONFIRM = /(application (has been |was )?(received|submitted|sent|complete)|
         var cl = document.querySelector('a[href*="/company/"] .topcard__org-name-link, a[href*="/company/"], .topcard__org-name-link, [data-testid="jobsearch-JobInfoHeader-companyName"]');
         if (cl) {
           var ct = String(cl.innerText || cl.textContent || "").replace(/\s+/g, " ").trim();
-          if (ct && !siteBrandish(ct)) { co = ct; coFrom = "the posting's company link"; }
+          if (ct && !siteBrandish(ct) && !APPLY_BTN.test(ct)) { co = ct; coFrom = "the posting's company link"; }
         }
       }
       /* 4. "Role at Employer" in the title */
@@ -1279,11 +1350,16 @@ var CONFIRM = /(application (has been |was )?(received|submitted|sent|complete)|
   function base() {
     var m = extractMeta();
     if (inheritedJob) {
+      /* a form's own heading ("Please review your application") is not the job */
+      if (applyFlowUrl()) {
+        if (inheritedJob.role) { m.jobTitle = inheritedJob.role; m.jobTitleSource = "the job page the form was opened from"; }
+        if (inheritedJob.company) { m.company = inheritedJob.company; m.companySource = "the job page the form was opened from"; }
+      }
       if (!m.jobTitle && inheritedJob.role) { m.jobTitle = inheritedJob.role; m.jobTitleSource = "the job page that opened this tab"; }
       if (!m.company && inheritedJob.company) { m.company = inheritedJob.company; m.companySource = "the job page that opened this tab"; }
       m.openedFrom = inheritedJob.url || "";
     }
-    return { url: location.origin + location.pathname, title: document.title, time: new Date().toISOString(), meta: m, pageSeenAt: PAGE_SEEN_AT, firstFieldAt: firstFieldAt || "" };
+    return { url: pageUrl(), title: document.title, time: new Date().toISOString(), meta: m, pageSeenAt: PAGE_SEEN_AT, firstFieldAt: firstFieldAt || "" };
   }
 
   /* 1. a job page */
@@ -1611,8 +1687,8 @@ var CONFIRM = /(application (has been |was )?(received|submitted|sent|complete)|
     if (!IS_TOP) return;
     var t = pageText();
     if (CONFIRM.test(headlineText())) return;
-    var wording = /responsibilit|requirements|qualifications|what you.ll do|about the role|about the job/i.test(t) && /\bapply\b|easy apply/i.test(t);
-    var known = knownJobHost() && /(jobs?|careers?|posting|viewjob|apply|easy-apply)/i.test(location.pathname) && /\bapply\b|easy apply/i.test(t);
+    var wording = /responsibilit|requirements|qualifications|what you.ll do|about the role|about the job|aufgaben|anforderungen|(?:ihr|dein) profil|qualifikationen|functieomschrijving|functie-?eisen|wat ga je doen|arbetsuppgifter|kvalifikationer|om (?:jobbet|tj\u00e4nsten)|ty\u00f6teht\u00e4v\u00e4|edellyt\u00e4mme|vaatimukset|missions|votre profil|profil recherch\u00e9|responsabilit|requisiti|\u4ed5\u4e8b\u5185\u5bb9|\u5fdc\u52df\u8cc7\u683c|\u8077\u52d9\u5185\u5bb9/i.test(t) && /\bappl(y|ication)\b|bewerb|sollicit|ans\u00f6k|hakemu|hae paikkaa|postul|candidat|\u5fdc\u52df/i.test(t);
+    var known = knownJobHost() && /(jobs?|careers?|posting|viewjob|apply|easy-apply|stelle|vacature|jobb|tyopaik|emploi|offre|recruit|kyujin)/i.test(location.pathname) && /\bappl(y|ication)\b|bewerb|sollicit|ans\u00f6k|hakemu|hae paikkaa|postul|candidat|\u5fdc\u52df/i.test(t);
     if (wording || known) {
       noteJobHost();
       /* a board is not a role, and the page can see that itself: a listing page's title says "jobs | openings |
@@ -1621,7 +1697,7 @@ var CONFIRM = /(application (has been |was )?(received|submitted|sent|complete)|
       var board = looksLikeBoard();
       if (board) sayNotAJob(board);
       else {
-        var b = base(); b.type = "jobSeen"; b.pageText = t.slice(0, 6000); b.jdText = jdText(); b.logoUrl = companyLogoUrl(b.meta.company);
+        var b = base(); b.type = "jobSeen"; b.applyForm = applyFlowUrl(); b.pageText = t.slice(0, 6000); b.jdText = jdText(); b.logoUrl = companyLogoUrl(b.meta.company);
         try {
           chrome.runtime.sendMessage(b, function (r) {
             if (chrome.runtime.lastError) return;
@@ -1755,6 +1831,35 @@ function siteName() {
      different resume is picked, and again on the review step for one that was already selected, so an application
      does not go out without the question. A file chosen once is used again for the same resume in this tab. */
   var liAsked = null, liPicked = null, liFiles = {};
+  /* Other sites load a new page for each step, so what was picked, asked and answered is kept for this tab and tied to
+     the Apply click it belongs to. */
+  var RS_KEY = "jssResume", rsFor = 0, rsSite = null, rsUp = "", rsSkip = false, rsWanted = false;
+  function rsClear() { liAsked = null; liPicked = null; uploadMissed = null; rsSite = null; rsUp = ""; rsSkip = false; rsWanted = false; try { sessionStorage.removeItem(RS_KEY); } catch (e) {} }
+  function rsPlain(r) { return r ? { name: r.name, how: r.how, uploadedOn: r.uploadedOn || "" } : null; }
+  function rsKeep() {
+    if (IS_LI || !IS_TOP || done || seenSent || !(liAsked || rsSite || rsUp || uploadMissed || rsWanted)) return;
+    try { sessionStorage.setItem(RS_KEY, JSON.stringify({ at: Date.now(), job: rsFor, asked: rsPlain(liAsked), site: rsPlain(rsSite), missed: uploadMissed, up: rsUp, skip: rsSkip, wanted: rsWanted })); } catch (e) {}
+  }
+  function resumeFor(at) { if (IS_LI) return; if (rsFor && rsFor !== at) rsClear(); rsFor = at; }
+  if (!IS_LI && IS_TOP) try {
+    var rs0 = JSON.parse(sessionStorage.getItem(RS_KEY) || "null");
+    if (rs0 && Date.now() - rs0.at < 1800000) { rsFor = rs0.job || 0; liAsked = rs0.asked; rsSite = rs0.site; uploadMissed = rs0.missed; rsUp = rs0.up || ""; rsSkip = !!rs0.skip; rsWanted = !!rs0.wanted; }
+  } catch (e) {}
+  function siteWord() {
+    var h = location.hostname, w = [["linkedin", "LinkedIn"], ["indeed", "Indeed"], ["naukrigulf", "Naukrigulf"], ["naukri", "Naukri"], ["instahyre", "Instahyre"], ["wellfound", "Wellfound"], ["foundit", "foundit"], ["bayt", "Bayt"], ["gulftalent", "GulfTalent"], ["glassdoor", "Glassdoor"], ["seek", "SEEK"]];
+    for (var i = 0; i < w.length; i++) if (new RegExp("(^|\\.)" + w[i][0] + "\\.", "i").test(h)) return w[i][1];
+    return h.replace(/^www\./, "");
+  }
+  /* where the form being filled in is, on sites other than LinkedIn: a form's own address, or the window that opened
+     after Apply. Nowhere else: a profile page also shows a resume, and nothing is being sent there */
+  function flowScope() {
+    if (CONFIRM.test(headlineText())) return null;
+    if (applyFlowUrl()) return document.body;
+    if (!applyAsk) return null;
+    var q = document.querySelectorAll("[role=dialog],dialog[open],[class*=drawer],[class*=modal],[class*=chatbot]");
+    for (var i = 0; i < q.length; i++) if (!ownUi(q[i]) && shown(q[i]) && RESUME_W.test(q[i].innerText || "")) return q[i];
+    return null;
+  }
   /* LinkedIn's apply window: a native <dialog> now, a role=dialog before */
   function liScope() {
     var all = deepAll("dialog, .jobs-easy-apply-modal, [role=dialog]").filter(function (d) {
@@ -1773,32 +1878,44 @@ function siteName() {
     return x === y;
   }
   function liKey(r) { return r.name + "|" + (r.uploadedOn || ""); }
-  function liNewApplication() { liAsked = null; liPicked = null; uploadMissed = null; send({ type: "newApplication" }); }
+  function liNewApplication() { liAsked = null; liPicked = null; uploadMissed = null; rsUp = ""; upAsked = ""; send({ type: "newApplication" }); }
   function liUse(file, r, anchor) {
     uploadMissed = null;
-    resumeKeyNow(function (k) { if (k) liFiles[k + "|" + liKey(r)] = file; });
-    handleResumeFile(file, anchor);
+    resumeKeyNow(function (k) {
+      if (!k) return;
+      liFiles[k + "|" + liKey(r)] = file;
+      if (!IS_LI && file.size <= 1048576) fileB64(file, function (b) { send({ type: "siteFilePut", key: k + "|" + siteWord() + "|" + liKey(r), name: file.name, b64: b }); });
+    });
+    handleResumeFile(file, anchor); rsKeep();
   }
   function liAsk(r, anchor) {
+    if (rsUp && sameResume(rsUp, r.name)) { liAsked = r; return; }
     if (liAsked && (liKey(liAsked) === liKey(r) || ((!liAsked.uploadedOn || !r.uploadedOn) && sameResume(liAsked.name, r.name)))) return;
     /* another resume than the one a file was given for: that file must not be filed with this one */
     if (liAsked) send({ type: "resumeSeen", name: "", sha256: "", size: 0 });
     liAsked = r;
-    uploadMissed = { name: r.name, why: "kept on LinkedIn, not read" };
+    uploadMissed = { name: r.name, why: "kept on " + siteWord() + ", not read" };
+    rsSkip = false; rsKeep();
     resumeKeyNow(function (k) {
       if (liAsked !== r) return;
-      var had = k && liFiles[k + "|" + liKey(r)];
-      if (had) {
-        uploadMissed = null; handleResumeFile(had, anchor);
+      var use = function (had) {
+        uploadMissed = null; handleResumeFile(had, anchor); rsKeep();
         show("<b>Resume noted.</b> Using " + escT(had.name) + ", the file you chose earlier for " + escT(r.name) + ".", 6000, false);
-        return;
-      }
-      liCard(r, anchor);
+      };
+      var had = k && liFiles[k + "|" + liKey(r)];
+      if (had) return use(had);
+      if (IS_LI || !k) return liCard(r, anchor);
+      /* the next application is a new page: the file chosen for this same saved resume is with the background */
+      chrome.runtime.sendMessage({ type: "siteFileGet", key: k + "|" + siteWord() + "|" + liKey(r) }, function (x) {
+        if (liAsked !== r) return;
+        if (chrome.runtime.lastError || !x || !x.b64) return liCard(r, anchor);
+        use(new File([b64ToBytes(x.b64)], x.name));
+      });
     });
   }
   function liCard(r, anchor) {
     resumeNote(anchor, "Which file is this resume?",
-      "LinkedIn keeps <b>" + escT(r.name) + "</b>" + (r.uploadedOn ? " (uploaded " + escT(r.uploadedOn) + ")" : "") +
+      siteWord() + " keeps <b>" + escT(r.name) + "</b>" + (r.uploadedOn ? " (uploaded " + escT(r.uploadedOn) + ")" : "") +
       " on its own server, so Y-Axis can't read it. Choose the same file, the one you edited for this job if you changed it, and it will be compared with the job.", 180000, function (c) {
         var go = document.createElement("button"), bs = document.createElement("button");
         go.textContent = "Choose the file";
@@ -1809,7 +1926,7 @@ function siteName() {
         fi.type = "file"; fi.accept = ".pdf,.doc,.docx,.rtf"; fi.style.display = "none";
         fi.onchange = function () {
           var f = fi.files && fi.files[0]; if (!f) return;
-          rpClose(); liUse(f, r, anchor); trace("LinkedIn resume chosen to match", f.name);
+          rpClose(); liUse(f, r, anchor); trace(siteWord() + " resume chosen to match", f.name);
         };
         go.onclick = function () { fi.click(); };
         bs.onclick = function () {
@@ -1818,12 +1935,55 @@ function siteName() {
             if (chrome.runtime.lastError || !x || !x.ok) {
               bs.textContent = "No base resume on file"; return;
             }
-            uploadMissed = null; rpClose(); trace("LinkedIn resume is the base resume", r.name);
+            uploadMissed = null; rsSkip = false; rsKeep(); rpClose(); trace(siteWord() + " resume is the base resume", r.name);
           });
         };
-        var ok = c.querySelector("#ok"); if (ok) { ok.textContent = "Skip"; c.insertBefore(go, ok); c.insertBefore(bs, ok); } else { c.appendChild(go); c.appendChild(bs); }
+        var ok = c.querySelector("#ok"); if (ok) { ok.textContent = "Skip"; ok.onclick = function () { rsSkip = true; rsKeep(); rpClose(); }; c.insertBefore(go, ok); c.insertBefore(bs, ok); } else { c.appendChild(go); c.appendChild(bs); }
         c.appendChild(fi);
       });
+  }
+  function fileB64(file, cb) { var fr = new FileReader(); fr.onload = function () { cb(String(fr.result).split(",")[1] || ""); }; fr.readAsDataURL(file); }
+  /* The same question on every other site: any saved resume the form names, picked or already selected, is asked about
+     once, while the form is still open. The file uploaded in this form is already read, so it is not asked about. */
+  var rsSeen = "";
+  function siteResumeWatch() {
+    try {
+      var scope = flowScope(); if (!scope) return;
+      if (RESUME_W.test(scope.innerText || "")) rsWanted = true;
+      var r = siteResumeName(), k = r ? liKey(r) : "";
+      if (r && k === rsSeen) {                     /* read the same twice: the page has settled */
+        rsSite = r;
+        if (!(rsUp && sameResume(rsUp, r.name))) liAsk(r, null);
+      }
+      rsSeen = k; rsKeep();
+    } catch (err) {}
+  }
+  if (!IS_LI && IS_TOP) setInterval(siteResumeWatch, 1200);
+  /* Filed, and the site never showed which resume went (Naukri sends the one on the profile): asked now, on the page. */
+  function resumeAfter(m) {
+    if (rsSkip) return;
+    var g = m.gap || {}, x = { name: "" };
+    resumeNote(null, "Which resume went?", escT(g.ask || ("Filed. " + (g.site || "This site") + " did not show which resume was sent.")), 180000, function (c) {
+      var go = document.createElement("button"), bs = document.createElement("button"), fi = document.createElement("input"), p = c.querySelector("p");
+      go.textContent = "Choose the file"; go.style.cssText = "background:#e5232d;color:#fff;border-color:#e5232d;margin:0 8px 8px 0";
+      bs.textContent = "It's the base resume"; bs.style.cssText = "margin:0 8px 8px 0";
+      fi.type = "file"; fi.accept = ".pdf,.doc,.docx,.rtf"; fi.style.display = "none";
+      var tell = function (mode, resume) {
+        go.disabled = bs.disabled = true;
+        chrome.runtime.sendMessage({ type: "captureResume", captureId: m.captureId, mode: mode, resume: resume || null }, function (r) {
+          if (!chrome.runtime.lastError && r && r.ok) { rpClose(); show("<b>Resume saved</b> on this application.", 6000, false); return; }
+          go.disabled = bs.disabled = false; p.textContent = (r && r.error) || "That could not be saved. Try again.";
+        });
+      };
+      fi.onchange = function () {
+        var f = fi.files && fi.files[0]; if (!f) return;
+        if (f.size > RESUME_READ_MAX) { p.textContent = "That file is over 5 MB. Choose a smaller PDF or the Word version."; return; }
+        fileB64(f, function (b) { tell("upload", { name: f.name, dataB64: b }); });
+      };
+      go.onclick = function () { fi.click(); };
+      bs.onclick = function () { tell("base"); };
+      var ok = c.querySelector("#ok"); ok.textContent = "Skip"; c.insertBefore(go, ok); c.insertBefore(bs, ok); c.appendChild(fi);
+    });
   }
   function liResumeWatch(byHand) {
     if (!IS_LI || !IS_TOP) return;
@@ -1851,13 +2011,13 @@ function siteName() {
     var lines = String(raw || "").split(/[\r\n]+/);
     for (var i = 0; i < lines.length; i++) {
       var m = lines[i].replace(/\s+/g, " ").trim().match(/([^\n\/\\<>:"|?*]{1,100}\.(?:pdf|docx?|rtf|odt))(?![a-z])/i);
-      if (m) return m[1].replace(/^(?:PDF|DOCX?|RTF)\s+/, "").replace(/^Download\s+(?=\S)/, "").trim().slice(0, 120);
+      if (m && !/(\s|\(|:|,|\/)\.(pdf|docx?|rtf|odt)$/i.test(m[1]) && !/\b(formats?|file types?|accepted|supported|drag|max(imum)?|less than)\b/i.test(m[1])) return m[1].replace(/^(?:PDF|DOCX?|RTF)\s+/, "").replace(/^Download\s+(?=\S)/, "").trim().slice(0, 120);
     }
     return "";
   }
   function siteResumeName() {
     try {
-      var scope = (IS_LI && liScope()) || document.querySelector(".jobs-easy-apply-modal, [role=dialog]") || document;
+      var scope = (IS_LI ? liScope() : flowScope()) || document.querySelector(".jobs-easy-apply-modal, [role=dialog]") || document;
       if (IS_LI) {
         /* class names on LinkedIn are scrambled: from the selected circle, up to the first box that reads as a
            resume, and never as far as a box that holds a second circle */
@@ -1877,7 +2037,7 @@ function siteName() {
         var t = String(box.innerText || "").replace(/\s+/g, " ");
         if (t.length > 500) continue;
         var m = fileNameIn(box.innerText);
-        if (m) return { name: m, how: "selected in the form" };
+        if (m) return { name: m, how: "selected in the form", el: box };
         var card = liResumeCard(box);
         if (card) return card;
       }
@@ -1886,7 +2046,7 @@ function siteName() {
       var heads = scope.querySelectorAll("h2, h3, h4, legend, [class*='header'], [class*='title']");
       for (var h = 0; h < heads.length; h++) {
         var ht = String(heads[h].innerText || "").trim();
-        if (!/^(resume|cv|curriculum vitae)$/i.test(ht)) continue;
+        if (!/^(your |my |attached )?(resume|r\u00e9sum\u00e9|cv|resume ?\/ ?cv|cv ?\/ ?resume|curriculum vitae|(dein |ihr )?lebenslauf|mon cv|votre cv|ansioluettelo|\u5c65\u6b74\u66f8)$/i.test(ht)) continue;
         var sec = heads[h].parentElement;
         for (var up = 0; up < 2 && sec && String(sec.innerText || "").length < 120; up++) sec = sec.parentElement;
         var st = sec ? String(sec.innerText || "").replace(ht, " ").slice(0, 600) : "";
@@ -1897,13 +2057,76 @@ function siteName() {
       }
       var list = Object.keys(names);
       if (list.length === 1) return { name: list[0].slice(0, 120), how: "shown on the review step", review: true };
+      /* a form that names one document only, whatever its layout, is showing the resume it will send */
+      if (!IS_LI && !list.length && flowScope()) {
+        var one = {};
+        String(flowScope().innerText || "").split(/[\r\n]+/).forEach(function (ln) { var f1 = ln.length < 200 && !/cover.?letter/i.test(ln) && fileNameIn(ln); if (f1) one[f1] = 1; });
+        var only = Object.keys(one);
+        if (only.length === 1) return { name: only[0], how: "shown in the form" };
+      }
     } catch (e) {}
     return null;
   }
-  function onFilePicked(e) {
-    var t = evTarget(e);
-    if (t && t.type === "file" && t.files && t.files[0]) handleResumeFile(t.files[0], t);
+  /* Asked every time a person puts a resume in a form, on every site: is this the one for this job? The box names the
+     file and says whether it is the base resume. A file the extension itself put in was already chosen, so it is not
+     asked about. A form inside a frame (many career pages) asks through the page around it. */
+  var ownPut = false, upAsked = "", upAt = 0;
+  function askUpload(file, inp) {
+    var key = file.name + "|" + file.size + "|" + file.lastModified;
+    if (key === upAsked) return;
+    upAsked = key; upAt = Date.now();
+    file.arrayBuffer().then(function (buf) { return crypto.subtle.digest("SHA-256", buf); }).then(function (h) {
+      if (upAsked !== key) return;
+      chrome.runtime.sendMessage({ type: "resumePicked", name: file.name, sha256: hex(h), frame: !IS_TOP }, function (r) {
+        if (chrome.runtime.lastError || !IS_TOP || uploadMissed) return;
+        uploadCard(file.name, (r && r.base) || "", inp);
+      });
+    }).catch(function () {});
   }
+  function uploadCard(name, base, inp) {
+    var what = base === "same" ? "It is the same file as the base resume. If it was meant to be changed for this job, choose the changed one."
+      : base === "different" ? "It is a different file from the base resume. It will be compared with this job."
+      : "It will be saved with this application.";
+    resumeNote(inp && inp.isConnected ? inp : null, "Is this the resume for this job?", "<b>" + escT(name) + "</b><br>" + what, 120000, function (c) {
+      var ok = c.querySelector("#ok"), other = document.createElement("button");
+      ok.textContent = "Yes, this one";
+      ok.style.cssText = "background:#e5232d;color:#fff;border-color:#e5232d;margin:0 8px 0 0";
+      other.textContent = "Choose another";
+      other.onclick = function () {
+        upAsked = "";
+        /* some sites swap the upload box for a new one once a file is in it */
+        var box = inp && inp.isConnected ? inp : [].slice.call(document.querySelectorAll("input[type=file]")).filter(wantsResume)[0];
+        if (box) { rpClose(); try { box.click(); } catch (e) {} return; }
+        c.querySelector("p").textContent = "Remove the file on the form and upload the right one. It will be asked about again.";
+        other.remove(); ok.textContent = "OK";
+      };
+      c.appendChild(other);
+    });
+  }
+  function onFilePicked(e) {
+    var mine = ownPut;
+    var t = evTarget(e);
+    if (!(t && t.type === "file" && t.files && t.files[0])) return;
+    /* a cover letter, photo or certificate added after the resume was filed as the resume */
+    if (otherPaper(t)) { trace("not the resume", t.files[0].name); return; }
+    rsUp = String(t.files[0].name || ""); rsSkip = false;
+    handleResumeFile(t.files[0], t); rsKeep();
+    if (!mine && jobContext()) askUpload(t.files[0], t);
+  }
+  function otherPaper(inp) {
+    if (/^(image|video|audio)\//.test(inp.files[0].type || "")) return true;
+    if (wantsResume(inp)) { var own = (inp.name || "") + " " + (inp.id || "") + " " + (inp.getAttribute("aria-label") || ""); if (!OTHER_PAPER.test(own.replace(/[_-]+/g, " "))) return false; }
+    var w = [inp.name, inp.id, inp.getAttribute("aria-label")];
+    try { if (inp.labels && inp.labels[0]) w.push(inp.labels[0].innerText); } catch (e) {}
+    for (var b = inp.parentElement, u = 0; b && u < 4; b = b.parentElement, u++) {
+      var bt = String(b.innerText || "").trim();
+      if (b.querySelectorAll("input[type=file]").length > 1 || bt.length > 200) break;
+      if (bt) w.push(bt);
+    }
+    w = w.join(" ").replace(/[_-]+/g, " ");
+    return OTHER_PAPER.test(w) && !RESUME_W.test(w);
+  }
+  var OTHER_PAPER = /cover ?letter|motivation letter|photo|avatar|passport|certificat|transcript|diploma|portfolio|visa copy|id (card|proof)|anschreiben|motivationsschreiben|motivatiebrief|personligt brev|hakemuskirje|lettre de motivation|zeugnis|lettera di presentazione/i;
   document.addEventListener("change", onFilePicked, true);
   /* a custom widget can set the file and fire only input; listening to both means the resume is read either way */
   document.addEventListener("input", onFilePicked, true);
@@ -1924,11 +2147,11 @@ function siteName() {
   function wantsResume(inp) {
     var acc = (inp.getAttribute("accept") || "").toLowerCase();
     var t = (acc + " " + (inp.name || "") + " " + (inp.id || "") + " " + (inp.getAttribute("aria-label") || "")).toLowerCase();
-    if (/resume|cv\b|curriculum/.test(t)) return true;
+    if (/resume|cv\b|curriculum|lebenslauf/.test(t) || RESUME_W.test(t)) return true;
     if (/attach/.test(t) && /pdf|msword|officedocument|docx?|rtf|txt/.test(acc)) return true;   // "Attach" + a document type
     var lab = "";
     try { if (inp.labels && inp.labels[0]) lab = inp.labels[0].innerText || ""; } catch (e) {}
-    return /resume|cv\b|curriculum/i.test(lab);
+    return RESUME_W.test(lab);
   }
   function b64ToBytes(b64) {
     var bin = atob(b64), n = bin.length, out = new Uint8Array(n);
@@ -1940,7 +2163,7 @@ function siteName() {
     var inputs = document.querySelectorAll('input[type=file]');
     for (var i = 0; i < inputs.length; i++) {
       var inp = inputs[i];
-      if (!inp.offsetParent || !wantsResume(inp)) continue;
+      if (!boxShown(inp) || !wantsResume(inp)) continue;
       if (inp.files && inp.files.length) continue;         /* the person already chose one: never overwrite */
       var k = inputKey(inp);
       if (basePut[k]) continue;
@@ -1954,8 +2177,8 @@ function siteName() {
             var dt = new DataTransfer();
             dt.items.add(file);
             inp.files = dt.files;
-            inp.dispatchEvent(new Event("input", { bubbles: true }));
-            inp.dispatchEvent(new Event("change", { bubbles: true }));
+            ownPut = true;
+            try { inp.dispatchEvent(new Event("input", { bubbles: true })); inp.dispatchEvent(new Event("change", { bubbles: true })); } finally { ownPut = false; }
             trace("put the base resume in the form", r.name);
           } catch (e) {
             basePut[k] = 0;
@@ -1992,16 +2215,23 @@ function siteName() {
     if (!RESUME_MEM) return;              /* no client known: nothing to remember it against */
     try { var o = {}; o[RESUME_MEM] = { choice: v, at: Date.now() }; chrome.storage.local.set(o); } catch (e) {}
   }
+  /* the box itself is often hidden behind the site's own Upload button */
+  function boxShown(inp) {
+    for (var e = inp, i = 0; e && i < 4; e = e.parentElement, i++) if (e.offsetParent && e.offsetHeight > 8) return true;
+    return false;
+  }
   function resumeInputsWaiting() {
     var out = [], inputs = document.querySelectorAll('input[type=file]');
     for (var i = 0; i < inputs.length; i++) {
       var inp = inputs[i];
-      if (inp.offsetParent && wantsResume(inp) && !(inp.files && inp.files.length)) out.push(inp);
+      if (boxShown(inp) && wantsResume(inp) && !(inp.files && inp.files.length)) out.push(inp);
     }
     return out;
   }
   function askResumeOnce() {
     if (!IS_TOP || resumePromptUp || !jobContext()) return;
+    if (rsUp && uploadPending()) return;
+    if (!IS_LI && (rsSite || siteResumeName())) return;      // a saved resume is already picked: that one is asked about
     if (rpDismissed && rpDismissed === location.href.split("#")[0]) return;   /* closed for now on this page */
     var waiting = resumeInputsWaiting();
     if (!waiting.length) return;
@@ -2040,6 +2270,9 @@ function siteName() {
   function rpPlace(inp) {
     if (!rpHost) return;
     var W = window.innerWidth || 800, H = window.innerHeight || 600, cw = Math.min(360, W - 24), ch = rpHost.offsetHeight || 190;
+    /* a question about the whole form sits in the top right corner: beside the resume it covered the site's own
+       Continue button */
+    if (!inp) { rpHost.style.left = Math.round(W - cw - 18) + "px"; rpHost.style.top = "18px"; rpHost.style.width = cw + "px"; rpHost.setAttribute("data-side", "corner"); return; }
     var left = 18, top = H - ch - 64, side = "corner";
     try {
       var r = rpAnchor(inp).getBoundingClientRect();
@@ -2068,7 +2301,7 @@ function siteName() {
   /* a short notice beside the upload box: what went wrong with the file just picked, in words, with one button */
   function resumeNote(inp, title, html, keepMs, addButtons) {
     try {
-      if (!IS_TOP || !inp || !inp.isConnected) return;
+      if (!IS_TOP || (inp && !inp.isConnected)) return;
       if (rpHost) rpClose();
       rpInp = inp;
       rpHost = document.createElement("div"); rpHost.setAttribute("data-ys-ui", "1");
@@ -2083,19 +2316,21 @@ function siteName() {
         + 'button{font:700 13px/1 Mulish,system-ui,sans-serif;border-radius:999px;padding:9px 16px;cursor:pointer;border:1px solid #d9dce2;background:#fff;color:#16181d}'
         + '</style><div class="c" role="alert"><div class="k">Y-Axis &middot; Resume</div><div class="ti">' + escT(title) + '</div><p>' + html + '</p><button id="ok">OK</button></div>';
       /* behind a modal window everything outside it is dead to clicks: the card then goes inside it */
-      var modal = null; try { modal = inp.closest("dialog:modal"); } catch (e) {}
+      var modal = null; try { modal = inp && inp.closest("dialog:modal"); } catch (e) {}
       (modal || document.documentElement).appendChild(rpHost);
       rpPlace(inp);
       window.addEventListener("scroll", rpOnMove, true);
       window.addEventListener("resize", rpOnMove, true);
       rpRoot.getElementById("ok").onclick = function () { rpClose(); };
       if (addButtons) addButtons(rpRoot.querySelector(".c"));
-      setTimeout(function () { if (rpInp === inp) rpClose(); }, keepMs || 20000);
+      var mine = rpHost; setTimeout(function () { if (rpHost === mine) rpClose(); }, keepMs || 20000);
       trace("resume note: " + title, location.hostname);
     } catch (e) {}
   }
-  function rpOnMove() { if (rpInp) rpPlace(rpInp); }
+  function rpOnMove() { if (rpHost) rpPlace(rpInp); }
+  function uploadPending() { return !!upAsked && Date.now() - upAt < 600000; }
   function paintResumePrompt(inp) {
+    if ((inp.files && inp.files.length) || (rsUp && uploadPending())) return;
     if (rpHost) rpClose();
     resumePromptUp = true;
     rpInp = inp;
@@ -2157,15 +2392,15 @@ function siteName() {
           var inputs = document.querySelectorAll('input[type=file]');
           for (var i = 0; i < inputs.length; i++) {
             var inp = inputs[i];
-            if (!inp.offsetParent || !wantsResume(inp)) continue;
+            if (!boxShown(inp) || !wantsResume(inp)) continue;
             if (inp.files && inp.files.length) continue;
             try {
               var file = new File([b64ToBytes(r.b64)], r.name, { type: "application/pdf" });
               var dt = new DataTransfer();
               dt.items.add(file);
               inp.files = dt.files;
-              inp.dispatchEvent(new Event("input", { bubbles: true }));
-              inp.dispatchEvent(new Event("change", { bubbles: true }));
+              ownPut = true;
+              try { inp.dispatchEvent(new Event("input", { bubbles: true })); inp.dispatchEvent(new Event("change", { bubbles: true })); } finally { ownPut = false; }
               done = true;
               trace("put the base resume in the form", r.name);
             } catch (e) { trace("could not put the base resume in the form", String(e.message || e)); }
@@ -2180,13 +2415,14 @@ function siteName() {
   /* 3. a submit. Fires before the page navigates, so the answers are saved first. */
   /* appLike: the form carries an applicant identity (email/phone) or a resume, and the button is
      not a step/search button. Only such a submit may later be filed as "Submit clicked, unconfirmed". */
-  var STEP_BTN = /^(next|continue|save|save (and|&) continue|search|find|filter|review|back|discard|cancel|close|dismiss|remove|delete|withdraw|sign in|log ?in|subscribe|upload)\b/i;
+  var STEP_BTN = /^(next|continue|save|save (and|&) continue|search|find|filter|review|back|discard|cancel|close|dismiss|remove|delete|withdraw|sign in|log ?in|subscribe|upload|weiter|zur\u00fcck|speichern|abbrechen|suchen|volgende|vorige|terug|opslaan|annuleren|zoeken|n\u00e4sta|tillbaka|spara|avbryt|seuraava|takaisin|tallenna|suivant|retour|enregistrer|annuler|rechercher|avanti|indietro|salva|annulla)\b/i;
   /* #20: the button that OPENS an application. Never a submit intent, whatever else is on the page. */
-  var APPLY_BTN = /^(easy apply|apply|apply now|quick apply|1-click apply|one click apply|apply for (this )?job|apply on company (site|website))$/i;
+  var APPLY_BTN = /^(easy apply|apply|apply now|quick apply|1-click apply|one[- ]click apply|apply (for|to) (this |the )?(job|position|role)( online)?|apply (with|on) indeed|apply online|i['\u2019]?m interested|apply on company (site|website)|apply (?:here|directly|today|on(?:line| (?:the )?(?:website|site)))|apply (?:for|to) (?:this |the )?(?:job|position|role|vacancy)(?: online| now)?|(?:jetzt |online |direkt |hier |schnell |einfach )?bewerben|schnellbewerbung|expressbewerbung|zur bewerbung|(?:jetzt )?auf (?:diese )?(?:stelle|job) bewerben|(?:direct |nu |online )?solliciteren|solliciteer(?: nu| direct| hier| op deze vacature)?|ans\u00f6k(?: nu| h\u00e4r| direkt)?|ans\u00f6k om jobbet|s\u00f6k (?:jobbet|tj\u00e4nsten)|hae(?: nyt| paikkaa| ty\u00f6paikkaa| t\u00e4h\u00e4n ty\u00f6h\u00f6n)?|j\u00e4t\u00e4 hakemus|t\u00e4yt\u00e4 hakemus|(?:je )?postule[rz]?(?: maintenant| en ligne| ici| \u00e0 cette offre)?|candidature simplifi\u00e9e|candidati(?: ora| subito| qui)?|(?:\u4eca\u3059\u3050|\u3053\u306e\u6c42\u4eba\u306b|\u3053\u306e\u4ed5\u4e8b\u306b)?\u5fdc\u52df(?:\u3059\u308b|\u753b\u9762\u3078(?:\u9032\u3080)?|\u30d5\u30a9\u30fc\u30e0\u3078)?)$/i;
   /* (b) only a final submit-like control counts: Easy Apply's Next / Review / resume upload are steps */
   function isFinalSubmit(t) {
     t = String(t || "").replace(/\s+/g, " ").trim();
     if (!t || t.length > 40 || APPLY_BTN.test(t) || STEP_BTN.test(t)) return false;
+    if (/^(?:(?:jetzt )?(?:bewerbung )?(?:absenden|abschicken|einreichen)|bewerbung (?:senden|versenden)|(?:sollicitatie )?(?:verzenden|versturen)|verstuur(?: (?:je |mijn )?sollicitatie)?|skicka(?: in)?(?: (?:din |min )?ans\u00f6kan)?|l\u00e4het\u00e4(?: hakemus)?|envoyer(?: (?:ma |la |votre )?candidature)?|soumettre(?: (?:ma |la )?candidature)?|invia(?: (?:la )?candidatura)?|(?:\u5fdc\u52df\u3092)?(?:\u9001\u4fe1|\u78ba\u5b9a)(?:\u3059\u308b)?)$/i.test(t)) return true;
     if (/\b(next|continue|review|upload|save|back|cancel|search)\b/i.test(t)) return false;
     return /^(submit\b|send( my| your)? application|finish\b|complete( your| my)? application|confirm and submit)/i.test(t);
   }
@@ -2195,7 +2431,8 @@ function siteName() {
      click used to count only when form boxes were in view, so those submits left no trace, and closing the tab lost
      them. On LinkedIn the button's own words, or the apply address, are enough. */
   function liSubmit(btnText) {
-    return IS_LI && isFinalSubmit(btnText) && (/^submit( my| your)? application\b/i.test(String(btnText || "").trim()) || applyContext());
+    if (!IS_LI) return applyFlowUrl() && isFinalSubmit(btnText);      // Indeed's review step has no boxes to fill in either
+    return isFinalSubmit(btnText) && (/^submit( my| your)? application\b/i.test(String(btnText || "").trim()) || applyContext());
   }
   function intent(why, btnText) {
     /* A submit inside an apply window counts even when the job details could not be read: dropping it
@@ -2208,7 +2445,9 @@ function siteName() {
     b.resumeBuiltOnSite = resumeBuiltOnSite(c);
     b.canConfirm = mayConfirmHere();       // asked now: a tab that is closed next cannot be asked later
     seenSent = false;
-    var sr = siteResumeName();
+    var sr = siteResumeName() || rsSite;
+    if (!IS_LI && sr && rsUp && sameResume(rsUp, sr.name)) sr = null;      // the file uploaded in this form, already read
+    b.resumeWanted = rsWanted || RESUME_W.test(pageText().slice(0, 20000));
     b.siteResume = sr ? { name: sr.name, how: sr.how, uploadedOn: sr.uploadedOn || "" } : null;
     /* LinkedIn showed no name at all: the question is asked after filing instead of never */
     if (IS_LI && inApplyWin && !sr && !liAsked && !uploadMissed && isFinalSubmit(String(btnText || ""))) uploadMissed = { name: "", why: "LinkedIn did not show which one" };
@@ -2243,6 +2482,7 @@ function siteName() {
   function announceSeen(how, text) {
     if (seenSent || !IS_TOP) return;
     seenSent = true;
+    try { sessionStorage.removeItem(RS_KEY); } catch (e) {}      // the next application in this tab starts with no resume picked
     applyAsk = null; missClear("here");
     try {
       var b = base(); b.type = "confirmSeen"; b.how = how; b.logoUrl = companyLogoUrl(b.meta.company);
@@ -2355,7 +2595,7 @@ function siteName() {
     var el = evTarget(e).closest && evTarget(e).closest("button,[role=button],a,input[type=submit],input[type=button]");
     if (!el) return;
     var t = (el.innerText || el.value || "").replace(/\s+/g, " ").trim();
-    if (/apply|submit|send|finish|confirm/i.test(t) && t.length < 60) {
+    if ((/apply|submit|send|finish|confirm/i.test(t) || APPLY_BTN.test(t) || isFinalSubmit(t)) && t.length < 60) {
       traceUntil = Date.now() + 90000; traceN = 0;
       send({ type: "traceStart", until: traceUntil });
       trace("clicked", el.tagName + (el.id ? "#" + el.id : "") + " ." + String(el.className || "").slice(0, 60) + ' "' + t + '"');
@@ -2507,6 +2747,7 @@ function siteName() {
     /* One posting on the page settles it: a title that happens to contain "jobs" ("... | LinkedIn Jobs") is the
        site's name, not a listing. Without this the toast contradicted a panel that had just read the role. */
     try { if (pageCarriesOneJob()) return ""; } catch (e) {}
+    if (/\/description\/?$/i.test(location.pathname) && /[?&]jobid=/i.test(location.search)) return "";      // JobsIreland: one job under a "Search Jobs" title
     var t = String(document.title || "").replace(/\s+/g, " ").trim();
     if (!BOARD_TITLE.test(t)) return "";
     var sep = /[|\u00b7\u2022]|\s[-\u2013\u2014]\s/.test(t);
@@ -2959,6 +3200,7 @@ function siteName() {
   }
   function formShowing() {
     if (IS_LI) return applyContext();
+    if (applyFlowUrl() && !CONFIRM.test(headlineText())) return true;
     if (visibleControls() > 3 || document.querySelector("input[type=password]")) return true;
     var q = document.querySelectorAll("[class*=chatbot],[class*=drawer],[role=dialog],dialog[open]");
     for (var i = 0; i < q.length; i++) if (!ownUi(q[i]) && shown(q[i])) return true;
@@ -2969,6 +3211,22 @@ function siteName() {
       var kept = JSON.parse(sessionStorage.getItem(ASK_KEY) || "null");
       if (kept && Date.now() - kept.at < 300000) { applyAsk = kept; applyAsk.gone = 0; } else sessionStorage.removeItem(ASK_KEY);
     } catch (e) {}
+    /* the background knows which application is still open in this tab. A site's form can live on another address or in
+       a new tab (Indeed's does), where this page's own memory is empty; and an application captured there must not be
+       asked about again when the person comes back here */
+    var applyStill = function (again) {
+      try {
+        chrome.runtime.sendMessage({ type: "applyStill", flow: applyFlowUrl() }, function (r) {
+          if (chrome.runtime.lastError || !r) return;
+          if (r.at) {
+            resumeFor(r.at);
+            if (!applyAsk && !done) applyAsk = { at: r.at, role: r.role || "", company: r.company || "", id: "", opened: false, gone: 0, asked: false };
+          } else if (kept && applyAsk === kept) { applyAsk = null; try { sessionStorage.removeItem(ASK_KEY); } catch (e) {} }
+          else if (again && applyFlowUrl()) setTimeout(function () { applyStill(false); }, 1500);
+        });
+      } catch (e) {}
+    };
+    setTimeout(function () { applyStill(true); }, 0);
     setInterval(function () {
       var a = applyAsk;
       if (!a) return;
@@ -3003,9 +3261,10 @@ function siteName() {
     if (!IS_TOP) return;
     var el = evTarget(e).closest && evTarget(e).closest("button,[role=button],a,input[type=submit]");
     if (!el) return;
-    var t = (el.innerText || el.value || "").replace(/\s+/g, " ").trim();
-    if (!alive() && (isFinalSubmit(t) || /^(easy apply|apply|apply now|quick apply)$/i.test(t))) { paintRefresh(); return; }
-    if (/^(easy apply|apply|apply now|quick apply|1-click apply|one click apply|apply for (this )?job)$/i.test(t)) {
+    var t = (el.innerText || el.value || "").replace(/\s+/g, " ").trim().replace(/\s*\(?opens in (a )?new (tab|window)\)?\.?$/i, "");
+    var opens = APPLY_BTN.test(t) && !/^apply on company/i.test(t);
+    if (!alive() && (isFinalSubmit(t) || opens)) { paintRefresh(); return; }
+    if (opens) {
       /* a new Easy Apply: the last application's Submit and its replies end here. A reply that came while the next
          form was still on its resume step was filed as that job's application, two minutes before its own Submit */
       if (IS_LI && /^easy apply$/i.test(t)) {
@@ -3014,6 +3273,7 @@ function siteName() {
         liNewApplication();
       }
       /* the work on this application starts here: not when the tab was opened an hour ago, nor on the job before it */
+      if (!IS_LI && (done || seenSent)) rsClear();
       firstFieldAt = new Date().toISOString();
       applyClick = { t: Date.now(), applied: appliedButtons() };
       /* the page the person clicked Apply on IS the job page: keep its details now (title, company,
@@ -3027,7 +3287,7 @@ function siteName() {
       var mayAsk = (IS_LI ? /^easy apply$/i.test(t) : (jobContext() && mayConfirmHere()));      // LinkedIn's plain Apply opens the employer's site
       missClear("here");
       if (mayAsk) watchApply(jm.jobTitle || "", jm.company || "");
-      send({ type: "applyClicked", watchForm: mayAsk, job: { url: location.origin + location.pathname, title: document.title, role: jm.jobTitle || "", company: jm.company || "" } });
+      send({ type: "applyClicked", watchForm: mayAsk, job: { url: pageUrl(), title: document.title, role: jm.jobTitle || "", company: jm.company || "" } });
       done = false;   // a new application may start on the same page
       confirmHint = null;
       var k = 0, iv2 = setInterval(function () { checkConfirm(); if (done || ++k > 40) clearInterval(iv2); }, 500);
@@ -3452,6 +3712,8 @@ function siteName() {
   chrome.runtime.onMessage.addListener(function (m, s, reply) {
     if (!IS_TOP) return;
     if (m.type === "collectNow") { var c = collect(); var b = base(); b.fields = c.fields; b.files = c.files; b.pageText = pageText().slice(0, 6000); if (c.fields.length || c.files.length) b.signals = signals(c); reply(b); }
+    if (m.type === "uploadAsk") { rsUp = m.name; uploadCard(m.name, m.base, null); if (reply) reply({ ok: true }); return; }
+    if (m.type === "resumeGapAsk") { resumeAfter(m); if (reply) reply({ ok: true }); return; }
     if (m.type === "missAsk") { missAsk(m); if (reply) reply({ ok: true }); return; }
     if (m.type === "missClear") {
       missClear(m.away ? String(m.key) : "here");

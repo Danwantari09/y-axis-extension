@@ -375,10 +375,17 @@ async function more3() {
   ok('the page reader skips our own boxes', /hasAttribute\("data-ys-ui"\) \? null/.test(cs3));
   // LinkedIn's Review step has nothing left to fill in: its Submit click must still count, and only there
   const lsSrc = cs3.slice(cs3.indexOf('function liSubmit('), cs3.indexOf('function intent(why, btnText)'));
-  const liSub = (li, ctx) => new Function('IS_LI', 'isFinalSubmit', 'applyContext', lsSrc + '; return liSubmit;')(li, t => /submit/i.test(t), () => ctx);
+  const liSub = (li, ctx) => new Function('IS_LI', 'isFinalSubmit', 'applyContext', 'applyFlowUrl', lsSrc + '; return liSubmit;')(li, t => /submit/i.test(t), () => ctx, () => flow);
+  let flow = false;
   ok('LinkedIn: "Submit application" counts with no form boxes in view', liSub(true, false)('Submit application') === true);
   ok('LinkedIn: another "Submit" outside an application does not count', liSub(true, false)('Submit feedback') === false);
   ok('other sites keep their own rule', !liSub(false, true)('Submit application'));
+  flow = true;
+  ok('a form on its own address (Indeed review step): Submit counts with no boxes in view', liSub(false, false)('Submit your application') === true);
+  flow = false;
+  const flowAt = (h, p) => new Function('IS_LI', 'location', cs3.slice(cs3.indexOf('function applyFlowUrl('), cs3.indexOf('/* the address of this page without its query')) + '; return applyFlowUrl();')(false, { hostname: h, pathname: p });
+  ok('form addresses are known: Indeed, Lever, Workday, SmartRecruiters, Ashby', flowAt('smartapply.indeed.com', '/beta/indeedapply/form/x') && flowAt('jobs.lever.co', '/a/b/apply') && flowAt('a.wd3.myworkdayjobs.com', '/C/job/B/apply/applyManually') && flowAt('jobs.smartrecruiters.com', '/oneclick-ui/company/A') && flowAt('jobs.ashbyhq.com', '/a/b/application'));
+  ok('job pages are not form addresses', !flowAt('in.indeed.com', '/viewjob') && !flowAt('www.naukri.com', '/job-listings-apply-manager-1') && !flowAt('jobs.lever.co', '/a/b'));
   // step buttons must not arm the unconfirmed fallback; submit must
   const stepSrc = cs3.match(/var STEP_BTN = (\/.*?\/i);/)[1];
   const STEP = eval(stepSrc);
@@ -567,7 +574,7 @@ async function more3() {
   const man = JSON.parse(fs.readFileSync(DIR + 'manifest.json', 'utf8'));
   const mainCs = (man.content_scripts || []).find((c) => c.world === 'MAIN');
   ok('manifest: net.js runs in the page world before the page scripts', !!mainCs && (mainCs.js || []).indexOf('net.js') !== -1 && mainCs.run_at === 'document_start');
-  ok('manifest: version is 0.24.61', man.version === '0.24.61', man.version);
+  ok('manifest: version is 0.24.62', man.version === '0.24.62', man.version);
   ok('content.js: listens for the network report', /__yaxNet/.test(cs3));
   ok('content.js: records which signal confirmed the application', /confirmedBy\s*=/.test(cs3));
 
@@ -894,6 +901,12 @@ async function more4() {
     const isFinal = new Function(cs.slice(a, b) + '; return isFinalSubmit;')();
     ok('submit: "Submit application" is a final submit', isFinal('Submit application') && isFinal('Submit') && isFinal('Send application') && isFinal('Finish'));
     ok('submit: Easy Apply steps are not (Next, Review, Upload resume, Continue to next step)', !isFinal('Next') && !isFinal('Review') && !isFinal('Upload resume') && !isFinal('Continue to next step') && !isFinal('Review your application'));
+    const AB = new Function(cs.slice(a, b) + '; return APPLY_BTN;')();
+    const applies = ['Jetzt bewerben', 'Bewerben', 'Solliciteer nu', 'Solliciteren', 'Ans\u00f6k nu', 'Ans\u00f6k h\u00e4r', 'Hae paikkaa', 'Postuler', 'Je postule', 'Candidati ora', '\u5fdc\u52df\u3059\u308b', '\u4eca\u3059\u3050\u5fdc\u52df', 'Apply for this vacancy', 'Apply Here'];
+    ok('apply buttons are known in every portal language', applies.every(x => AB.test(x)), applies.filter(x => !AB.test(x)).join(' | '));
+    const sends = ['Bewerbung absenden', 'Sollicitatie versturen', 'Skicka ans\u00f6kan', 'L\u00e4het\u00e4 hakemus', 'Envoyer ma candidature', 'Invia candidatura', '\u5fdc\u52df\u3092\u78ba\u5b9a\u3059\u308b'];
+    ok('submit buttons are known in every portal language', sends.every(isFinal), sends.filter(x => !isFinal(x)).join(' | '));
+    ok('their step buttons are not a submit', !['Weiter', 'Volgende', 'N\u00e4sta', 'Seuraava', 'Suivant', 'Bewerben', 'Postuler', 'Speichern'].some(isFinal));
     ok('submit: "Apply", "Apply now", "Easy Apply" are never a submit (#20)', !isFinal('Apply') && !isFinal('Apply now') && !isFinal('Easy Apply') && !isFinal('Quick apply'));
     ok('content.js: an Apply-type button cannot arm the unconfirmed fallback (#20)', /!APPLY_BTN\.test\(String\(btnText/.test(cs));
     ok('content.js: a network report must carry our nonce (d)', /e\.data\.n !== NET_NONCE/.test(cs) && /data-ys-net/.test(cs));

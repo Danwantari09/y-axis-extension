@@ -828,6 +828,38 @@ def _staff_login(srv, un, pw):
 AUDIT_FILE = "staff_audit.json"
 
 
+def _keep_resume_file(srv, cap, prof, name, data64):
+    """One resume file given for one application after it was filed: fingerprinted, read, and kept when the client
+    allows copies and it is under 2 MB, else only its text. {"entry", "text"}, or {"error"} in words."""
+    import base64 as _b64
+    import hashlib
+    try:
+        blob = _b64.b64decode(data64)
+    except Exception:
+        blob = b""
+    if not blob or len(blob) > 8 * 1024 * 1024:
+        return {"error": "send the file, up to 8 MB"}
+    text = srv.resume_text_from_b64(data64, name)
+    if not text:
+        return {"error": srv.unreadable_why(name)}
+    entry = {"name": name, "sha256": hashlib.sha256(blob).hexdigest(), "size": len(blob), "stored": False}
+    consented = bool(prof.get("resumeConsent", prof.get("consent")))
+    if consented and len(blob) <= 2 * 1024 * 1024:
+        cl = cap.get("clientId") or "unassigned"
+        rdir = os.path.join(srv.ROOT, "data", "resumes", cl)
+        os.makedirs(rdir, exist_ok=True)
+        fn = "%s_att_%s" % (cap.get("id"), re.sub(r"[^A-Za-z0-9_.-]+", "_", name))
+        with open(os.path.join(rdir, fn), "wb") as f:
+            f.write(blob)
+        entry.update({"stored": True, "path": "data/resumes/%s/%s" % (cl, fn)})
+        cap.pop("resumeText", None)
+    else:
+        entry["notStoredWhy"] = ("copy-keeping is off on this client's profile" if not consented else
+                                 "the file was over the 2 MB copy limit") + ", so its text was kept for the comparison and the file was not"
+        cap["resumeText"] = text[:20000]
+    return {"entry": entry, "text": text}
+
+
 def _own_resume_path(client_id, path):
     """A resume path a request may set: only a stored copy under data/resumes/<this client>/, else ""."""
     p = str(path or "").strip().replace("\\", "/")
@@ -2523,7 +2555,6 @@ def handle(h, method, srv):
         """Staff attach the file that went for one application, when the extension could not keep or read it:
         the file is fingerprinted, read, kept when the client allows copies and it is under 2 MB (else its text
         only), and the ad is measured against it and against the base resume - the same comparison as at save."""
-        import hashlib, base64 as _b64
         w = _who(h, srv)
         if not w or str(w.get("role") or "") not in ("consultant", "staff", "admin"):
             h._json({"error": "staff only"}, 403)
@@ -2532,13 +2563,6 @@ def handle(h, method, srv):
         cid = str(b.get("captureId") or "")
         name = re.sub(r"[^\w .()\-]", "_", str(b.get("name") or "resume.pdf"))[:120] or "resume.pdf"
         data64 = str(b.get("dataB64") or "")
-        try:
-            blob = _b64.b64decode(data64)
-        except Exception:
-            blob = b""
-        if not blob or len(blob) > 8 * 1024 * 1024:
-            h._json({"error": "send the file, up to 8 MB"}, 400)
-            return True
         with srv.LOCK:
             caps = srv.jread("captures.json", [])
             cap = next((c for c in caps if c.get("id") == cid), None)
@@ -2546,27 +2570,14 @@ def handle(h, method, srv):
         if not cap:
             h._json({"error": "no such capture"}, 404)
             return True
-        text = srv.resume_text_from_b64(data64, name)
-        if not text:
-            h._json({"ok": False, "unreadable": True, "why": srv.unreadable_why(name)}, 422)
+        e = _keep_resume_file(srv, cap, prof, name, data64)
+        if e.get("error"):
+            big = e["error"].startswith("send the file")
+            h._json({"error": e["error"]} if big else {"ok": False, "unreadable": True, "why": e["error"]}, 400 if big else 422)
             return True
-        sha = hashlib.sha256(blob).hexdigest()
-        entry = {"name": name, "sha256": sha, "size": len(blob), "stored": False, "attachedBy": str(w.get("sub") or ""),
-                 "attachedAt": time.strftime("%Y-%m-%dT%H:%M:%S%z"), "note": "attached by staff after the application"}
-        consented = bool(prof.get("resumeConsent", prof.get("consent")))
-        if consented and len(blob) <= 2 * 1024 * 1024:
-            cl = cap.get("clientId") or "unassigned"
-            rdir = os.path.join(srv.ROOT, "data", "resumes", cl)
-            os.makedirs(rdir, exist_ok=True)
-            fn = "%s_att_%s" % (cid, re.sub(r"[^A-Za-z0-9_.-]+", "_", name))
-            with open(os.path.join(rdir, fn), "wb") as f:
-                f.write(blob)
-            entry.update({"stored": True, "path": "data/resumes/%s/%s" % (cl, fn)})
-            cap.pop("resumeText", None)
-        else:
-            entry["notStoredWhy"] = ("copy-keeping is off on this client's profile" if not consented else
-                                     "the file was over the 2 MB copy limit") + ", so its text was kept for the comparison and the file was not"
-            cap["resumeText"] = text[:20000]
+        entry, text = e["entry"], e["text"]
+        entry.update({"attachedBy": str(w.get("sub") or ""), "attachedAt": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
+                      "note": "attached by staff after the application"})
         cap["resume"] = entry
         cap["resumeSource"] = "attached by staff for this application"
         cap["resumeChanges"] = srv.resume_changes(prof.get("resume", ""), text)
@@ -2622,11 +2633,24 @@ def handle(h, method, srv):
                 return True
             # a path is only accepted when it is a stored copy under this client's own resume folder; anything
             # else (another client's file, "../", an absolute path) is dropped, so it can never be opened later
+            data64 = str(r.get("dataB64") or "")
+            if data64:
+                # the file itself came with the answer: read, kept when the client allows copies, and the ad measured on it
+                name = re.sub(r"[^\w .()\-]", "_", str(r.get("name") or "resume.pdf"))[:120] or "resume.pdf"
+                e = _keep_resume_file(srv, cap, prof, name, data64)
+                if e.get("error"):
+                    h._json({"error": e["error"]}, 422)
+                    return True
+                r = {"name": name, "sha256": e["entry"]["sha256"], "stored": e["entry"]["stored"], "path": e["entry"].get("path") or ""}
             _rp = _own_resume_path(cap.get("clientId") or "", r.get("path"))
             cap["resume"] = {"name": str(r.get("name") or "")[:120], "sha256": str(r.get("sha256") or "")[:64],
                              "stored": bool(r.get("stored")) and bool(_rp), "path": _rp,
                              "note": "uploaded for this capture"}
             cap["resumeSource"] = "uploaded for this capture"
+            if data64:
+                cap["resume"].update({k: v for k, v in e["entry"].items() if k in ("size", "notStoredWhy")})
+                cap["resumeChanges"] = srv.resume_changes(prof.get("resume", ""), e["text"])
+                srv.measure_resume(cap, e["text"], "the resume added for this application after it was sent")
         elif mode == "skip":
             # the decision he asked for: filed without a resume, the site was asked and skipped, and it is
             # honoured per client per site so the next capture there does not ask again
@@ -2643,7 +2667,8 @@ def handle(h, method, srv):
         else:
             h._json({"error": "mode must be base, upload or skip"}, 400)
             return True
-        cap.pop("resumeGap", None)
+        for k in ("resumeGap", "resumeUnknown", "resumeUnreadable"):
+            cap.pop(k, None)
         mem = resume_memory.put(srv, cap.get("clientId") or "", host, cap.get("resume") or {}, cap.get("resumeSource") or "")
         _write_capture(srv, cap)
         h._json({"ok": True, "resume": cap.get("resume"), "resumeSource": cap.get("resumeSource"),

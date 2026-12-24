@@ -860,7 +860,9 @@ CONFIRM_ON_PAGE = re.compile(
     r"(your |the )?application (has been |was |is )?(received|submitted|sent|queued|complete|completed)|"
     r"application (has been )?(received|submitted|queued)|we(?:'ve| have) received your (application|submission|details|resume|cv)|"
     r"successfully (submitted|applied)|applied successfully|application sent|your application was sent|"
-    r"your (application|submission) (is|was) (in|on its way)|submission (has been |was )?(received|sent|submitted))", re.I)
+    r"your (application|submission) (is|was) (in|on its way)|submission (has been |was )?(received|sent|submitted)|"
+    # the same sentence on the German, Dutch, Swedish, Finnish, French, Italian and Japanese portals
+    r"(?:ihre|deine) bewerbung (?:wurde|ist) (?:erfolgreich |bei uns )?(?:gesendet|versendet|versandt|übermittelt|eingegangen|abgeschickt|verschickt)|bewerbung (?:erfolgreich )?(?:gesendet|versendet|abgeschickt|übermittelt)|erfolgreich beworben|(?:vielen dank|danke) für (?:ihre|deine) bewerbung|(?:je|uw|jouw) sollicitatie is (?:succesvol )?(?:verzonden|verstuurd|ontvangen)|sollicitatie (?:succesvol )?(?:verzonden|verstuurd|ontvangen)|bedankt voor (?:je|uw|jouw) sollicitatie|ansökan (?:är |har )?(?:skickad|skickats|mottagen|mottagits|tagits emot)|tack för din ansökan|hakemu(?:s|ksesi) on (?:lähetetty|vastaanotettu)|hakemus (?:lähetetty|vastaanotettu)|kiitos hakemuksesta|candidature (?:a (?:bien )?été )?(?:envoyée|transmise|reçue|enregistrée)|merci (?:pour|de) votre candidature|bien reçu votre candidature|candidatura (?:è stata )?(?:inviata|ricevuta)|grazie per (?:la tua |la sua )?candidatura|応募(?:が|を)?完了|応募を受け付け|応募(?:いただき)?ありがとう)", re.I)
 
 
 def confirmation_on_page(rec):
@@ -1458,7 +1460,7 @@ def capture_verdict(c):
     jhost = host_of((c.get("job") or {}).get("url"))
     # the same-host rule only when a job page was actually recorded: a company's own careers site is
     # not on any list, and refusing those would hide real applications from the client.
-    if jhost and jhost != host and not JOB_HOST.search(host):
+    if jhost and jhost != host and not JOB_HOST.search(host) and not resume_memory.keeps_resumes(host):
         return False, "the confirmation was on %s but the job page was on %s" % (host, jhost)
     return True, ""
 
@@ -1531,7 +1533,11 @@ def _netonly_claim(p):
 def clean_url(u):
     try:
         p = urlparse(u)
-        return "%s://%s%s" % (p.scheme, p.netloc, p.path)  # no query string, no fragment: they can hold tokens
+        # no query string, no fragment: they can hold tokens. Indeed's job number is the one exception, because every
+        # Indeed job has the same address without it: the link opened nothing and two jobs looked like one
+        jk = re.search(r"(?:^|&)jk=([a-fA-F0-9]{8,20})(?:&|$)", p.query or "")
+        own = jk and p.path == "/viewjob" and re.search(r"(^|\.)indeed\.[a-z.]+$", (p.hostname or "").lower())
+        return "%s://%s%s%s" % (p.scheme, p.netloc, p.path, "?jk=" + jk.group(1) if own else "")
     except Exception:
         return ""
 
@@ -2071,6 +2077,7 @@ def save_capture(p, info=None):
            # a resume picked for this application that the extension could not read (too big, unreadable)
            "resumeUploadMissed": ({"name": str((p.get("resumeUploadMissed") or {}).get("name") or "")[:120], "why": str((p.get("resumeUploadMissed") or {}).get("why") or "")[:80]}
                                   if isinstance(p.get("resumeUploadMissed"), dict) else None),
+           "resumeWanted": bool(p.get("resumeWanted")),
            "evidence": str(p.get("evidence", ""))[:300], "meta": clean_meta(p.get("meta")),
            "shotStrategy": str(p.get("shotStrategy") or "")[:160],
            "proofBlocked": str(p.get("proofBlocked") or "")[:160],
@@ -2472,8 +2479,8 @@ def settle_waiting(rec, caps):
     for c in reversed(caps):
         if not c.get("unconfirmed") or c.get("duplicateOf") or c.get("kind") != "confirmation" or c.get("clientId") != rec["clientId"]:
             continue
-        if host_of(c.get("url")) != host_of(rec.get("url")):
-            continue
+        if resume_memory.host_of(c.get("url")) != resume_memory.host_of(rec.get("url")):
+            continue          # Indeed's form and its job pages are two addresses of one site
         if not same(c) and not (_posting_url(rec) and _posting_url(c) == _posting_url(rec)):
             continue
         try:
@@ -2692,10 +2699,7 @@ def jd_for(cap):
     return jd_only(job.get("pageText") or "")
 
 
-SKILLS_CHECK_V = 4   # raise when the skill finder changes, so the startup repair scores stored records again
-_JD_HEADING = re.compile(r"^\s*[#*\-\u2022]*\s*((key|job|the|minimum|basic|our|your|technical|other|role|must[- ]have|"
-                         r"good[- ]to[- ]have|preferred)\s+){0,2}(requirements?|responsibilities|qualifications?|skills?|"
-                         r"what you bring|what we need)\s*:?\s*$", re.I)
+SKILLS_CHECK_V = 5   # raise when the skill finder changes, so the startup repair scores stored records again
 
 
 def _is_thanks_page(own, rec):
@@ -2705,7 +2709,26 @@ def _is_thanks_page(own, rec):
                 and not _JD_START.search(str(own)))
 
 
+# what a board prints after the ad: other jobs, its own footer, its statistics about applicants
+_AD_TAIL = re.compile(r"^\s*(similar jobs|people looking for jobs also searched|set alert for similar jobs|see how you compare|put your best foot forward|"
+                      r"jobs? you (?:might|may) (?:be interested|like)|recommended jobs|people also (?:viewed|applied)|job seekers also viewed|more jobs (?:like this|from)|"
+                      r"other jobs you may|explore more jobs|beware of imposters|report this job|disclaimer: ?naukri\w*|services you might be interested|see more jobs|"
+                      r"applicants for this job|insights from previous hires|you may also be interested in|social links)\b.*$", re.I | re.M)
+
+
+def ad_end(text):
+    """The text up to where the ad ends. A marker near the top belongs to the page's header, not to the ad's end."""
+    t = str(text or "")
+    m = _AD_TAIL.search(t, 200)
+    return t[:m.start()].strip() if m else t.strip()
+
+
 def ad_text(rec):
+    """The job ad a record is measured against, without what the board prints after it."""
+    return ad_end(_ad_text(rec))
+
+
+def _ad_text(rec):
     """The job ad a record is measured against. The description the extension read comes first, then the job page seen
     before the form. The words of a confirmation page are never the ad, unless that page shows the ad as well."""
     own = str((rec.get("sf") or {}).get("jobDescription") or "").strip()
@@ -2724,10 +2747,7 @@ def ad_text(rec):
 def jd_match(jd_text, resume_text, skills=None):
     """Rules only, no AI: which skills the job ad itself names, for any kind of job, and which of those the resume text
     shows. Returns the terms, the matches, the gaps and a percentage (none when the ad names fewer than three)."""
-    # a section heading is not a skill: an ad's "Requirements" line made "requirements" a skill nobody asked for
-    jt = "\n".join(ln for ln in str(jd_text or "").splitlines()
-                   if not _JD_HEADING.match(ln) or ad_skills._LIST_HEAD.match(ln.strip()))
-    return ad_skills.match(jt, resume_text, skills)
+    return ad_skills.match(jd_text, resume_text, skills)
 
 
 def template_receipt(cap, jd, prof):

@@ -27,19 +27,19 @@ bartending | bar service | mixology | cocktails | bar operations
 barista | coffee making | espresso
 upselling | upsell | up-sell | up-selling | cross-selling | suggestive selling
 menu planning | menu development | menu engineering | menu design
-menu knowledge | knowledge of the menu | re:know(?:s|ing)? (?:the |our )?menu
+menu knowledge | knowledge of the menu | re:(?:explain|present|describ)(?:e|ing)? (?:the )?menus?(?: items)? | re:know(?:s|ing)? (?:the |our )?menu
 product knowledge
-food safety | food hygiene | food handling | hygiene standards | food handler | servsafe
+food safety | food hygiene | sanitation | food handling | hygiene standards | food handler | servsafe
 haccp
 food cost | food costing | food cost control | cost of goods
 food preparation | food prep | food production | mise en place | mise-en-place
-cooking | culinary | cookery
+cooking | cookery | culinary skills | culinary arts | culinary techniques | cv:culinary
 baking | pastry | bakery
 kitchen management | kitchen operations | kitchen brigade
-restaurant operations | restaurant management | outlet operations
+restaurant operations | restaurant management | running a restaurant | outlet operations | cv:restaurant manager
 hotel operations | hotel management | hospitality management
 front office | front desk | reception | receptionist | check-in and check-out | guest check-in
-reservations | reservation system | table reservations | bookings
+reservations | reservation system | table reservations | table bookings | room bookings | booking system
 housekeeping | room cleaning | laundry
 revenue management | yield management
 opera pms | opera | property management system
@@ -49,8 +49,8 @@ travel booking | airline ticketing | air ticketing | amadeus | galileo | sabre
 tour planning | itinerary planning
 # running a team or a site
 staff training | training staff | team training | employee training | train staff | re:train(?:ing|ed)? (?:\w+ ){0,3}(?:staff|team|employees|colleagues|members|personnel|associates|waiters|servers)
-rosters | rostering | roster | duty roster | shift planning | staff scheduling | shift scheduling | scheduling staff | re:schedul(?:e|es|ing) (?:\w+ ){0,2}(?:staff|shifts|team|employees)
-team supervision | supervising staff | staff supervision | supervise staff | re:supervis(?:e|es|ed|ing) (?:\w+ ){0,4}(?:staff|team|employees|waiters|servers|crew|workers) | re:(?:led|leads?|leading|manag(?:e|ed|es|ing)) (?:a |the |our )?(?:\w+ ){0,3}(?:team|staff|crew)
+rosters | rostering | rota | rotas | roster | duty roster | shift planning | staff scheduling | shift scheduling | scheduling staff | re:schedul(?:e|es|ing) (?:\w+ ){0,2}(?:staff|shifts|team|employees)
+team supervision | team management | supervisory skills | supervisory experience | supervisory and managerial | supervising staff | staff supervision | supervise staff | re:supervis(?:e|es|ed|ing) (?:\w+ ){0,4}(?:staff|team|employees|waiters|servers|crew|workers) | re:(?:led|leads?|leading|manag(?:e|ed|es|ing)) (?:a |the |our )?(?:\w+ ){0,3}(?:team|staff|crew)
 inventory management | inventory control | inventory | stock control | stock management | stock taking | stocktaking
 cost control | cost management | cost reduction | controlling costs | control costs
 budgeting | budget management | budgets | budget control
@@ -58,7 +58,7 @@ p&l | profit and loss | p & l | profit & loss
 vendor management | supplier management | managing vendors | supplier relations | vendor relations
 procurement | purchasing | sourcing
 sop | sops | standard operating procedures
-health and safety | health & safety | occupational health | ohs | hse | ehs | workplace safety | safety regulations | safety standards
+health and safety | health & safety | safety compliance | occupational health | ohs | hse | ehs | workplace safety | safety regulations | safety standards
 risk assessment | risk management
 quality control | quality assurance | qa/qc | quality checks | quality inspection
 cash handling | re:(?:handl|process|collect|tak)(?:e|ing) (?:\w+ )?payments | cash management | cashiering | cashier | handling cash
@@ -73,7 +73,7 @@ sales targets | sales target | achieving targets | meeting targets | sales goals
 lead generation | generating leads | prospecting
 cold calling | outbound calls | telesales | telemarketing
 business development
-account management | key account | key accounts | client management
+account management | cv:account manager | key account | key accounts | client management
 negotiation | negotiating | negotiations | negotiate
 sales forecasting
 customer retention
@@ -91,7 +91,7 @@ typing
 # accounting and finance
 accounts payable | vendor invoices | invoice processing | ap/ar
 accounts receivable | re:payables? (?:and|&) (?:accounts )?receivables? | debt collection | ap/ar
-general ledger | ledger | journal entries
+general ledger | journal entries
 bank reconciliation | reconciliation | reconciliations | reconcile accounts
 bookkeeping | book keeping
 financial reporting | financial statements | month-end close | month end closing | month end close
@@ -206,7 +206,7 @@ scada
 pcb design | pcb
 embedded systems | embedded c | firmware
 power systems | substation | switchgear | high voltage
-instrumentation | calibration
+instrumentation and control | instrumentation engineering | instrumentation engineer | instrumentation systems | calibration
 lean
 six sigma
 continuous improvement | kaizen | 5s methodology
@@ -217,7 +217,6 @@ oil and gas | oil & gas
 nebosh
 iosh
 osha
-safety compliance
 # stores, delivery, transport
 warehouse operations | warehousing | warehouse management | warehouse
 order picking | picking and packing | pick and pack | picking & packing | packing
@@ -232,7 +231,7 @@ wms | warehouse management system
 # security, cleaning, looks, land
 security operations | access control | patrolling | patrol | sira | security guard
 cctv | surveillance
-cleaning | cleaning services | sanitation | sanitizing
+cleaning | cleaning services | sanitizing
 hairdressing | hair styling | hair cutting | hairstyling
 beauty therapy | facials | waxing | manicure | pedicure
 massage | massage therapy | spa treatments
@@ -274,9 +273,9 @@ user research | usability testing | user interviews | customer discovery | custo
 portfolio
 wordpress
 # product, projects, analysis
-product management
-project management | managing projects | manage projects | project delivery
-program management | programme management
+product management | cv:product manager | cv:product owner
+project management | cv:project manager | managing projects | manage projects | project delivery
+program management | programme management | cv:program manager
 pmp
 prince2
 stakeholder management | stakeholder engagement | managing stakeholders | manage stakeholders | stakeholder communication
@@ -299,7 +298,7 @@ jira
 confluence
 requirements gathering | gathering requirements | gather requirements | requirement gathering | requirements elicitation
 business requirements | brd | brds
-business analysis
+business analysis | cv:business analyst
 process mapping
 process improvement | process improvements | process optimization | process optimisation | improving processes | improve processes
 bpmn
@@ -310,7 +309,7 @@ fintech
 payments
 e-commerce | ecommerce
 saas
-mentoring | coaching
+mentoring | re:coaching(?! (?:fees|class|classes|institute|cent))
 # data and software
 sql | re:\b(?:my|postgre|ms ?)?sql\b
 python
@@ -366,7 +365,7 @@ linux | unix
 devops
 system design | system architecture | solution architecture
 test automation | selenium | automation testing | automated testing | cypress
-manual testing | test cases | functional testing | regression testing
+manual testing | writing test cases | test case design | cv:test cases | functional testing | regression testing
 cybersecurity | cyber security | information security | iso 27001
 network administration | networking protocols | tcp/ip | ccna | routing and switching | firewalls
 it support | technical support | help desk | helpdesk | desktop support
@@ -399,7 +398,7 @@ _AD_ONLY_STRICT = {
                r"\benglish\b[^.\n;]{0,30}(?:fluen\w*|proficien\w*|skills?|speaking|speaker|required|mandatory|must|is a|language|spoken|written|essential)",
     # one everyday word each: only when the ad is asking for the work itself
     "content": r"\bcontent (?:marketing|strateg\w+|creat\w+|writ\w+|management|production|calendar|plan\w*|development|design\w*)\b|\bcopywriting\b|\bcreat\w+ (?:\w+ ){0,2}content\b",
-    "portfolio": r"\b(?:design|online|creative|ux|product) portfolio\b|\bportfolio (?:of (?:your |past |previous )?(?:work|projects|designs)|link|showcas\w+|required)\b(?! of (?:brands|companies|hotels|products|properties|businesses|restaurants))",
+    "portfolio": r"\b(?:design|online|creative|ux) portfolio\b|\bportfolio (?:of (?:your |past |previous )?(?:work|projects|designs)|link|showcas\w+|required)\b(?! of (?:brands|companies|hotels|products|properties|businesses|restaurants))",
     "opera pms": r"\bopera\b(?! (?:house|singer|music))|\bproperty management systems?\b|\b(?:hotel|using|opera|cloud) pms\b|\bpms (?:system|software)",
     "recruitment": r"\b(?:recruitment|talent acquisition|full[- ]cycle recruiting|recruiting (?:and|&|staff|talent|candidates|experience|new))\b(?! (?:process|agency|agencies|team|fraud|scam|consultant will|fee|fees|department|privacy))|"
                    r"\bhiring,? (?:of\b|and training|and onboarding|onboarding|training|staff|new)|\b(?:recruit|hire)(?:,| and) (?:train|onboard|develop)",
@@ -452,7 +451,7 @@ _SOFT = re.compile(r"^(good |strong |excellent |effective |great |verbal |writte
 _ROLE_END = re.compile(r"\b(manager|engineer|executive|developer|analyst|officer|assistant|supervisor|specialist|consultant|associate|lead|head|"
                        r"director|coordinator|chef|waiter|waitress|nurse|teacher|driver|technician|accountant|intern|owner|designer|architect|administrator)s?$", re.I)
 _LIST_HEAD = re.compile(r"^\W*(?:(?:key|required|technical|core|desired|preferred|must[- ]have|professional|hard|job|top|main|relevant)\s+)*"
-                        r"(?:key ?skills?|skills?(?:\s+(?:required|needed|and expertise|& expertise|set))?|competenc(?:y|ies)|tools(?: and technologies)?|technologies)\s*(?::|-|–|$)\s*(.*)$", re.I)
+                        r"(?:key ?skills?|key ?words?|skills?(?:\s+(?:required|needed|and expertise|& expertise|set))?|competenc(?:y|ies)|tools(?: and technologies)?|technologies)\s*(?::|-|–|$)\s*(.*)$", re.I)
 _ANY_HEAD = re.compile(r"^\W*(?:about|job|key|role|the|our|your|minimum|basic)?\s*(?:responsibilit|requirement|qualification|education|experience|benefit|"
                        r"description|location|salary|industry|department|employment type|role category|role\b|company|overview|duties|how to apply|"
                        r"what (?:you|we)|who you|perks|about|similar|report this|you (?:will|have|are|bring)|you.ll|in this role|day[- ]to[- ]day|must[- ]have|nice to have|duties|preferred|position|opportunity|minimum)", re.I)
@@ -514,16 +513,47 @@ def _known(phrase):
     return ""
 
 
+# boards run a keyword list together ("Restaurant SupervisorCatering ManagerInventory Control"): split where one word ends
+# and the next begins, but never inside a name that is written that way
+_JOINED_NAMES = re.compile(r"JavaScript|TypeScript|PostgreSQL|MySQL|NoSQL|MongoDB|GitHub|GitLab|PowerPoint|SolidWorks|AutoCAD|NodeJS|NodeJs|DevOps|PowerBI|HubSpot|"
+                           r"QuickBooks|LinkedIn|GraphQL|BigQuery|WordPress|YouTube|SketchUp|SuccessFactors|ServiceNow|PyTorch|TensorFlow|InDesign|SaaS|PhonePe|MobiKwik")
+
+
+def _unjoin(line):
+    keep = {}
+    def hold(m):
+        k = "\x01%d\x02" % len(keep)
+        keep[k] = m.group(0)
+        return k
+    t = _JOINED_NAMES.sub(hold, line)
+    t = re.sub(r"(?<=[a-z\x02])(?=[A-Z\x01])|(?<=[A-Z]{2})(?=[A-Z][a-z]{2})", ", ", t)
+    for k, v in keep.items():
+        t = t.replace(k, v)
+    return t
+
+
+def _unjoin_lists(text):
+    out, near = [], 0
+    for ln in text.splitlines():
+        m = _LIST_HEAD.match(ln.strip())
+        near = 6 if m else max(0, near - 1)
+        out.append(_unjoin(ln) if near and len(ln) < 400 else ln)
+    return "\n".join(out)
+
+
 def _clean(item):
-    x = re.sub(r"\s+", " ", re.sub(r"^[\W_]+|[\s.,:;\-–*•]+$", "", str(item or ""))).strip().lower()
+    x = re.sub(r"\s+", " ", re.sub(r"^(?:\d+[.)]\s*)?[\W_]*|[\s.,:;\-–*•]+$", "", str(item or ""))).strip().lower()
     return x
+
+
+_BUTTON = re.compile(r"(?:easy |quick )?apply\b|save\b|share\b|follow\w*\b|read more|show more|view all|report\b|sign in|log ?in|skills highlighted", re.I)
 
 
 def _usable(x, words=3):
     ws = x.split()
     if not (2 <= len(x) <= 32 and 1 <= len(ws) <= words):
         return False
-    if _SOFT.match(x) or _ROLE_END.search(x) or re.search(r"\d+\s*\+?\s*(?:years?|yrs?)|https?:|@|\.{2,}|…|[!?]", x):
+    if _BUTTON.match(x) or _SOFT.match(x) or _ROLE_END.search(x) or re.search(r"\d+\s*\+?\s*(?:years?|yrs?)|https?:|@|\.{2,}|…|[!?]", x):
         return False
     if ws[0] in _EMPTY and ws[0] not in ("advanced", "senior") or ws[-1] in _EMPTY - {"systems", "software", "equipment", "techniques", "procedures", "standards"}:
         return False
@@ -577,7 +607,7 @@ def _own_list(text):
         for g in got:
             if re.search(r"[.!?]$", g.strip()) and len(g.split()) > 6:
                 continue        # a sentence is not a list
-            for x in re.split(r"[,;|•·/]|\s{2,}|\band\b", g):
+            for x in re.split(r"[,;|•·]|(?<=\w{4})/(?=\w{4})|\s{2,}|\band\b", g):
                 x = _clean(x)
                 if _usable(x):
                     out.append(x)
@@ -591,7 +621,7 @@ def terms(ad):
 
 @functools.lru_cache(maxsize=512)
 def _terms(ad):
-    text = _asking(ad)
+    text = _unjoin_lists(_asking(re.sub(r"https?://\S+|www\.\S+", " ", ad)))      # a link's words ("myworkdayjobs") are not asked for
     low = text.lower()
     found = []
     for name, rx, _ in SKILLS:
