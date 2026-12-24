@@ -547,7 +547,7 @@ def _capture_pdf(srv, payload):
     """The page as a PDF, printed by the same headless Chromium the receipts already use, from an HTML
     document built out of the same payload the page renders."""
     import html as _html
-    import subprocess, tempfile
+    import tempfile
     c = payload.get("capture") or {}
     m = c.get("meta") or {}
     def e(x):
@@ -672,8 +672,8 @@ a{color:#12261b}.mut{color:#6c6c64}.miss{color:#8a6d1f}.proof{break-before:page;
     pp = os.path.join(d, "capture.pdf")
     chrome = srv.find_chrome() or "chromium"
     try:
-        subprocess.run([chrome, "--headless=new", "--no-sandbox", "--disable-gpu", "--no-pdf-header-footer",
-                        "--virtual-time-budget=8000", "--print-to-pdf=" + pp, "file://" + hp], timeout=90, capture_output=True)
+        srv.run_chrome([chrome, "--headless=new", "--no-sandbox", "--disable-gpu", "--no-pdf-header-footer",
+                        "--virtual-time-budget=8000", "--print-to-pdf=" + pp, "file://" + hp])
     except Exception:
         return None
     if not os.path.exists(pp):
@@ -2848,13 +2848,8 @@ def handle(h, method, srv):
         # readiness goes on the reply, never on the payload the file is named after: a flag added here would rename
         # the cached file and every later request would miss the render it had just done
         ready = bool(_pdf_ready(srv, cap, _payload))
-        # the record is open, so the document is about to be asked for: render it now, off the request
-        if not ready:
-            try:
-                pass  # threading is imported at the top; a local import here made it local to all of handle()
-                threading.Thread(target=_pdf_warm, args=(srv, cap, _payload), daemon=True).start()
-            except Exception:
-                pass
+        # opening a record never renders: each render is a headless Chromium, and a run of opened records took the
+        # 512 MB instance down (24 Dec). /api/p/capture.pdf renders when someone presses Download.
         _reply = dict(_payload)
         _reply["pdfReady"] = ready
         # the page shows staff tasks (the resume question, what the page refused) to staff only, and a client never

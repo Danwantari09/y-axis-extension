@@ -282,40 +282,35 @@ function changedBox(w) {
   return "";
 }
 var ba=document.getElementById("backapp");if(ba)ba.addEventListener("click",function(ev){ev.preventDefault();location.href="/application.html?id="+encodeURIComponent(id);});
-/* The document is rendered once and kept on disk. Until it exists the button is not offered, because a client
-   pressing Download and getting a failure is worse than waiting twenty seconds for a button that works. */
-function showDl(ready) {
+/* The document is rendered when Download is pressed, not when the record is opened, and kept on disk after that.
+   The page says it is being prepared and the download starts by itself. */
+function showDl(ready, note) {
   var a = document.getElementById("dl"), w = document.getElementById("dlwait");
   if (a) a.style.display = ready ? "" : "none";
-  if (w) { w.style.display = ready ? "none" : ""; if (ready) w.textContent = "Preparing the PDF\u2026"; }
+  if (w) { w.style.display = ready && !note ? "none" : ""; w.textContent = note || "Preparing the PDF, about 20 seconds\u2026"; }
 }
 /* Every record downloads. A later step of an application carries the number it was filed under rather than one of
    its own, and its document says so; that is a document worth having, not a reason to withhold the button. */
 function offerDl(d) {
   if (!d) return false;
-  if (d.pdfReady) { showDl(true); } else { showDl(false); waitForPdf(0); }
+  showDl(true);
   return true;
 }
-function waitForPdf(tries) {
+function pdfNow(tries) {
   tries = tries || 0;
-  fetch("/api/p/capture?id=" + encodeURIComponent(id), { cache: "no-store", headers: t ? { Authorization: "Bearer " + t } : {} })
-    .then(function (r) { return r.json(); })
-    .then(function (d) {
-      if (d && d.pdfReady) { showDl(true); return; }
-      if (tries < 12) setTimeout(function () { waitForPdf(tries + 1); }, 5000);
-      else { var w = document.getElementById("dlwait"); if (w) w.textContent = "The PDF is taking longer than usual - reload this page in a minute."; }
-    })
-    .catch(function () { if (tries < 12) setTimeout(function () { waitForPdf(tries + 1); }, 5000); });
-}
-function pdfNow() {
-  fetch("/api/p/capture.pdf?id=" + encodeURIComponent(id), { headers: t ? { Authorization: "Bearer " + t } : {} })
+  showDl(false);
+  fetch("/api/p/capture.pdf?id=" + encodeURIComponent(id), { cache: "no-store", headers: t ? { Authorization: "Bearer " + t } : {} })
     .then(function (r) {
-      if (r.status === 202) { showDl(false); waitForPdf(0); return null; }
-      if (!r.ok) throw new Error("the PDF could not be produced");
+      if (r.status === 202) {
+        if (tries < 36) setTimeout(function () { pdfNow(tries + 1); }, 5000);
+        else showDl(true, "The PDF is taking longer than usual. Press Download again in a minute.");
+        return null;
+      }
+      if (!r.ok) throw new Error("The PDF could not be produced. Press Download to try again.");
       return r.blob();
     })
-    .then(function (b) { if (!b) return; var a = document.createElement("a"); a.href = URL.createObjectURL(b); a.download = (id || "capture") + ".pdf"; a.click(); })
-    .catch(function (e) { var w = document.getElementById("dlwait"); if (w) { w.style.display = ""; w.textContent = String(e.message || e); } });
+    .then(function (b) { if (!b) return; showDl(true); var a = document.createElement("a"); a.href = URL.createObjectURL(b); a.download = (id || "capture") + ".pdf"; a.click(); })
+    .catch(function (e) { showDl(true, String(e.message || e)); });
 }
 document.getElementById("dl").addEventListener("click", function (ev) { ev.preventDefault(); pdfNow(); });
 function sendResume(payload) {

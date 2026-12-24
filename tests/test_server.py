@@ -805,6 +805,35 @@ class HostedServerTests(unittest.TestCase):
 
 
 class UnitTests(unittest.TestCase):
+    def test_opening_a_record_never_starts_a_browser(self):
+        """24 Dec: opening records one after another rendered a PDF each time and the live instance ran out of memory."""
+        src = open(os.path.join(ROOT, "cap_portal.py"), encoding="utf-8").read()
+        opened = src[src.index('if p == "/api/p/capture" and method == "GET":'):]
+        opened = opened[:opened.index("h._json(_reply)")]
+        self.assertNotIn("_pdf_warm", opened)
+        self.assertEqual(src.count("target=_pdf_warm"), 1)
+
+    def test_the_server_runs_one_browser_at_a_time(self):
+        import threading
+        import server
+        now, most, real = [0], [0], server.subprocess.run
+
+        def fake(args, **kw):
+            now[0] += 1
+            most[0] = max(most[0], now[0])
+            time.sleep(0.05)
+            now[0] -= 1
+        server.subprocess.run = fake
+        try:
+            ts = [threading.Thread(target=server.run_chrome, args=(["x"],)) for _ in range(4)]
+            [x.start() for x in ts]
+            [x.join() for x in ts]
+        finally:
+            server.subprocess.run = real
+        self.assertEqual(most[0], 1)
+        for f in ("server.py", "cap_portal.py"):
+            self.assertNotIn("subprocess.run([chrome", open(os.path.join(ROOT, f), encoding="utf-8").read())
+
     def test_private_addresses_are_not_fetchable(self):
         import jobs
         for url in ("http://127.0.0.1/x", "http://localhost:8000/api/health", "http://169.254.169.254/latest/meta-data/",

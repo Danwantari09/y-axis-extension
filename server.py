@@ -1844,10 +1844,10 @@ def tailor_capture(cap_id, cid=None):
     chrome = find_chrome()
     if chrome:
         try:
-            subprocess.run([chrome, "--headless=new", "--no-sandbox", "--disable-gpu",
+            run_chrome([chrome, "--headless=new", "--no-sandbox", "--disable-gpu",
                             "--user-data-dir=/tmp/jss-pdf-prof", "--no-pdf-header-footer",
                             "--virtual-time-budget=8000", "--print-to-pdf=" + os.path.join(d, "enhanced.pdf"),
-                            "file://" + os.path.join(d, "enhanced.html")], timeout=90, capture_output=True)
+                            "file://" + os.path.join(d, "enhanced.html")])
             if os.path.exists(os.path.join(d, "enhanced.pdf")) and os.path.getsize(os.path.join(d, "enhanced.pdf")) > 2000:
                 pdf = rel + "/enhanced.pdf"
         except Exception:
@@ -3329,6 +3329,15 @@ def render_applied_card(rec, cap, prof, proof_url):
     return tpl
 
 
+_CHROME_LOCK = threading.Lock()
+
+
+def run_chrome(args):
+    """The only way this server starts a browser, one at a time: two together do not fit in the instance's 512 MB."""
+    with _CHROME_LOCK:
+        return subprocess.run(args, timeout=90, capture_output=True)
+
+
 def find_chrome():
     """Local Chrome/Chromium/Edge for PDF rendering: PATH first, then the usual Windows and macOS install paths."""
     for n in ("google-chrome", "chromium", "chromium-browser", "chrome", "msedge"):
@@ -3376,10 +3385,10 @@ def build_proof(rec, cap, prof, fast=False):
         if chrome:
             pf = os.path.join(d, "receipt.pdf")
             try:
-                subprocess.run([chrome, "--headless=new", "--no-sandbox", "--disable-gpu",
+                run_chrome([chrome, "--headless=new", "--no-sandbox", "--disable-gpu",
                                 "--user-data-dir=/tmp/jss-pdf-prof", "--no-pdf-header-footer",
                                 "--virtual-time-budget=8000", "--print-to-pdf=" + pf,
-                                "file://" + os.path.join(d, "receipt.html")], timeout=90, capture_output=True)
+                                "file://" + os.path.join(d, "receipt.html")])
                 if os.path.exists(pf) and os.path.getsize(pf) > 2000:
                     pdf = rel + "/receipt.pdf"
             except Exception:
@@ -3392,10 +3401,10 @@ def build_proof(rec, cap, prof, fast=False):
                 f.write(render_applied_card(rec, cap, prof, proof_url))
             cpng = os.path.join(d, "applied.png")
             try:
-                subprocess.run([chrome, "--headless=new", "--no-sandbox", "--disable-gpu",
+                run_chrome([chrome, "--headless=new", "--no-sandbox", "--disable-gpu",
                                 "--user-data-dir=/tmp/jss-pdf-prof", "--hide-scrollbars",
                                 "--virtual-time-budget=8000", "--window-size=1200,630",
-                                "--screenshot=" + cpng, "file://" + ch_path], timeout=90, capture_output=True)
+                                "--screenshot=" + cpng, "file://" + ch_path])
                 if os.path.exists(cpng) and os.path.getsize(cpng) > 2000:
                     card = rel + "/applied.png"
             except Exception:
