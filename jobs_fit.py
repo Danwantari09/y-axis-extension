@@ -27,7 +27,8 @@ def jd_text(row):
 
 def score_key(client_id, row, prof):
     # v2: a cached entry scored against a missing resume must never be served again
-    return "v2|%s|%s" % (client_id, row.get("id"))
+    # v3: the skills are read from the ad itself, for every kind of job
+    return "v3|%s|%s" % (client_id, row.get("id"))
 
 
 def stale(entry, row, prof):

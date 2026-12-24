@@ -216,8 +216,11 @@ def _capture_payload(srv, cap, prof, rc, receipt_from=""):
     # the confirmation landed on is often just the confirmation
     # the job ad's own words only: the whole saved page carries the site's menu, other jobs' cards and the
     # "jobs you might like" panel, and their skills were being reported as this job's
-    jd = srv.jd_for(cap)[:12000]
-    mm = srv.jd_match(jd, used, (prof or {}).get("skills") or []) if used else {"pct": None, "missing": [], "matched": []}
+    jd = srv.ad_text(cap)[:12000]
+    # the same measurement as the card and the receipt: this ad against the text of the resume that went. Skills typed on
+    # the profile are not in that file, so they are not counted as if they were
+    own = cap.get("match") if isinstance(cap.get("match"), dict) and "terms" in cap["match"] else None
+    mm = own or (srv.jd_match(jd, used) if used else {"pct": None, "missing": [], "matched": []})
     return {
         "capture": dict({k: cap.get(k) for k in ("id", "clientId", "kind", "url", "title", "time", "evidence", "trigger",
                                             "shotStrategy", "proofBlocked", "unconfirmed", "meta", "job", "by", "duplicateOf", "resumeBuiltOnSite", "accountMismatch", "accountCleared")},
@@ -257,7 +260,7 @@ def _capture_payload(srv, cap, prof, rc, receipt_from=""):
                 "total": len(mm.get("terms") or []),
                 # the same ad against the base resume, when a different resume went: what the change did, in skills
                 "base": (lambda bt: (lambda b: {"matched": b.get("matched") or [], "count": len(b.get("matched") or [])})(
-                    srv.jd_match(jd, bt, (prof or {}).get("skills") or []))
+                    srv.jd_match(jd, bt))
                     if bt and used and bt.strip() != str(used).strip() else None)(str((prof or {}).get("resume") or "")),
                 "resumeHash": (r.get("sha256") or "")[:16], "basis": mm.get("basis")},
         "whatChanged": jobs_fit.what_changed(used, str((prof or {}).get("resume") or ""), mm.get("pct"), mm.get("missing") or []),
@@ -455,12 +458,11 @@ def _fit_line(fit):
     matched = fit.get("matched") or []
     missing = fit.get("missing") or []
     if pct is None:
-        return "<span class='miss'>not scored: the job text named none of the checked skills</span>"
+        return "<span class='miss'>not scored: the job ad named fewer than three skills</span>"
     if pct == 0:
-        # the same sentence the application page prints for a zero, word for word: it is a fact about the page,
-        # not a verdict on the person, and a bare "0%" in a document that gets forwarded reads as the latter
-        return ("<span class='miss'>The posting named none of the skills the checker recognises, so there was "
-                "nothing to compare. That is a fact about the page, not about you.</span>")
+        # a bare "0%" in a document that gets forwarded reads as a verdict on the person: say what was compared
+        return ("<span class='miss'>The resume sent does not use the words this job ad uses: %s.</span>"
+                % _html_escape(", ".join(str(x) for x in missing)))
     return ("%d%%" % pct) + (" - gaps: " + _html_escape(", ".join(str(x) for x in missing)) if missing else "")
 
 
@@ -703,8 +705,9 @@ def _what_changed_for(srv, cap, prof):
     if not used:
         used = str(prof.get("resume") or "")
     base = str(prof.get("resume") or "")
-    jd = srv.jd_for(cap)[:12000]
-    mm = srv.jd_match(jd, used, prof.get("skills") or []) if used else {"pct": None, "missing": []}
+    jd = srv.ad_text(cap)[:12000]
+    own = cap.get("match") if isinstance(cap.get("match"), dict) and "terms" in cap["match"] else None
+    mm = own or (srv.jd_match(jd, used) if used else {"pct": None, "missing": []})
     return jobs_fit.what_changed(used, base, mm.get("pct"), mm.get("missing") or [])
 
 def _promote_base_resumes(srv, only=None, dry=True):
@@ -1479,7 +1482,7 @@ def _job(srv, c, rc, outs):
         # the cards while a receipt is being remade; the receipt's lists only for a record with no match of its own
         "keywordsMatched": [] if _nc else ((c.get("match") or {}).get("matched") if (c.get("match") or {}).get("terms") else (rc or {}).get("matched")) or [],
         "keywordsMissing": [] if _nc else ((c.get("match") or {}).get("missing") if (c.get("match") or {}).get("terms") else (rc or {}).get("gaps")) or [],
-        "matchPct": None if _nc else ((rc or {}).get("pct") if rc else None),
+        "matchPct": None if _nc else (c.get("match") or {}).get("pct") if (c.get("match") or {}).get("terms") is not None else ((rc or {}).get("pct") if rc else None),
         "matchNote": "rules-based match of the job description's skill terms against the resume (not an AI judgement)" if rc else "no receipt yet",
         # how long this application took, when the capture recorded it. Absent means not recorded, and the
         # client page then says so instead of showing a figure that was never measured.

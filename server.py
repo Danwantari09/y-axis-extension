@@ -302,12 +302,7 @@ os.makedirs(SHOTS, exist_ok=True)
 LOCK = threading.RLock()
 SENSITIVE = re.compile(r"pass|pwd|token|secret|card|cvv|cvc|otp|ssn|pin\b|auth|session|cookie|iban|account.?no", re.I)
 
-SKILLS = ["python", "sql", "excel", "tableau", "power bi", "java", "javascript", "react", "aws", "docker", "kubernetes",
-          "solidworks", "autocad", "catia", "ansys", "fea", "gd&t", "cad", "lean", "six sigma", "kaizen", "sap", "primavera",
-          "estimating", "safety compliance", "site supervision", "project management", "stakeholder management", "agile",
-          "scrum", "jira", "requirements gathering", "business requirements", "process mapping", "bpmn", "roadmap", "seo", "google ads", "meta ads", "analytics",
-          "a/b testing", "roas", "content", "social media", "email marketing", "portfolio", "contracts", "german", "ielts",
-          "statistics", "machine learning", "salesforce", "crm", "mentoring", "thermodynamics", "dfm", "prototyping"]
+import ad_skills
 
 
 _PG = None
@@ -1569,6 +1564,18 @@ def unreadable_why(name):
     return "no text could be read from this file"
 
 
+def resume_text_of(c, src):
+    """The text of the resume a stored match was measured with, or "" when it can no longer be read."""
+    path = str((c.get("resume") or {}).get("path") or "")
+    if src.startswith("the resume uploaded with this capture"):
+        return str(c.get("resumeText") or "")
+    if src == "the resume file filed with this record" or src.startswith("the resume attached by staff"):
+        return (extract_resume_text(os.path.join(ROOT, path)) or "" if path else "") or str(c.get("resumeText") or "")
+    if src == "the resume on the client's profile":
+        return str((profiles().get(c.get("clientId")) or {}).get("resume") or "")
+    return ""
+
+
 def measure_resume(rec, resume_text, src):
     """The ad measured against the resume that went, and against the base resume when they differ. Shared by
     the save path's late fills and the staff attach, so a resume added afterwards is scored the same way."""
@@ -2213,6 +2220,9 @@ def save_capture(p, info=None):
     # the Salesforce fields were filled before the job page was on the record: the ad goes in now
     if isinstance(rec.get("sf"), dict):
         rec["sf"]["jobDescription"] = rec["sf"].get("jobDescription") or ad_text(rec)[:4000]
+        # the extension's own word list is IT and product: for every other job "Skills Required" was left empty
+        if not rec["sf"].get("skills"):
+            rec["sf"]["skills"] = ad_skills.terms(ad_text(rec)[:12000])[:15]
     # the resume used for this application: name + fingerprint always; the file copy only when the
     # client's profile has resumeConsent on (checked again here, not just in the extension)
     res = p.get("resume")
@@ -2682,7 +2692,7 @@ def jd_for(cap):
     return jd_only(job.get("pageText") or "")
 
 
-SKILLS_CHECK_V = 3   # raise when the skill finder changes, so the startup repair checks stored matches again
+SKILLS_CHECK_V = 4   # raise when the skill finder changes, so the startup repair scores stored records again
 _JD_HEADING = re.compile(r"^\s*[#*\-\u2022]*\s*((key|job|the|minimum|basic|our|your|technical|other|role|must[- ]have|"
                          r"good[- ]to[- ]have|preferred)\s+){0,2}(requirements?|responsibilities|qualifications?|skills?|"
                          r"what you bring|what we need)\s*:?\s*$", re.I)
@@ -2712,30 +2722,26 @@ def ad_text(rec):
 
 
 def jd_match(jd_text, resume_text, skills=None):
-    """Rules only, no AI: which skills in the checker list the job description names, and which of those
-    the resume text shows. Returns the terms, the matches, the gaps and a percentage."""
+    """Rules only, no AI: which skills the job ad itself names, for any kind of job, and which of those the resume text
+    shows. Returns the terms, the matches, the gaps and a percentage (none when the ad names fewer than three)."""
     # a section heading is not a skill: an ad's "Requirements" line made "requirements" a skill nobody asked for
-    jt = "\n".join(ln for ln in str(jd_text or "").lower().splitlines()
-                   if not _JD_HEADING.match(ln))
-    rt = (str(resume_text or "") + " " + " ".join(skills or [])).lower()
-    def has(t, hay):
-        return bool(re.search(r"(?<![a-z])" + re.escape(t) + r"(?![a-z])", hay))
-    terms = [t for t in SKILLS if has(t, jt)]
-    hit = [t for t in terms if has(t, rt)]
-    miss = [t for t in terms if t not in hit]
-    return {"terms": terms, "matched": hit, "missing": miss,
-            "pct": (round(100 * len(hit) / len(terms)) if terms else None),
-            "basis": "rules only: the skill list checked against the job description and the resume text, no AI"}
+    jt = "\n".join(ln for ln in str(jd_text or "").splitlines()
+                   if not _JD_HEADING.match(ln) or ad_skills._LIST_HEAD.match(ln.strip()))
+    return ad_skills.match(jt, resume_text, skills)
 
 
 def template_receipt(cap, jd, prof):
-    mm = jd_match(jd_only((jd or {}).get("pageText", "")), prof.get("resume", ""), prof.get("skills", []))
+    # the record's own match - this ad against the resume that went - so the receipt, the card and the record agree
+    own = cap.get("match") if isinstance(cap.get("match"), dict) and "terms" in cap["match"] else None
+    mm = own or jd_match(jd_only((jd or {}).get("pageText", "")), prof.get("resume", ""))
     terms, hit, miss, pct = mm["terms"], mm["matched"], mm["missing"], mm["pct"]
     name = (prof.get("name") or "there").split(" ")[0]
     if jd is None:
         note = "No job description was captured for this application, so no match is shown."
     elif not terms:
-        note = "The captured job page held none of the skills in the checker list, so no match is shown."
+        note = "The captured job page named no skills, so no match is shown."
+    elif pct is None:
+        note = "The job page named only %d skill%s (%s), too few for a match score." % (len(terms), "" if len(terms) == 1 else "s", ", ".join(terms))
     else:
         note = "Job description terms found: %d. In the resume: %d (%s%%)." % (len(terms), len(hit), pct)
     msg = ("Hi %s, proof of your application: submitted on %s at %s (%s). %s We keep the confirmation on file." %
@@ -2880,6 +2886,8 @@ def make_receipt(cap_id):
                         "mode": "live", "model": GEMINI_MODEL})
         except Exception as e:
             rec["warning"] = "Live agent call failed (%s). Showing template output." % e
+    if isinstance(cap.get("match"), dict) and "terms" in cap["match"]:
+        rec.update({"matched": cap["match"].get("matched") or [], "gaps": cap["match"].get("missing") or [], "pct": cap["match"].get("pct")})
     rec.update({"id": new_id("rcp"), "captureId": cap["id"], "clientId": cap["clientId"], "createdAt": time.strftime("%Y-%m-%dT%H:%M:%S%z")})
     with LOCK:
         rs = jread("receipts.json", [])
@@ -3462,10 +3470,7 @@ def repair_reads(now=None):
             sf["jobDescription"] = ad[:4000]
             what, touched = ["job description: the ad, not the thank-you page"], True
             src = str((c.get("match") or {}).get("resumeSource") or "")
-            path = str((c.get("resume") or {}).get("path") or "")
-            text = str(c.get("resumeText") or "") if src.startswith("the resume uploaded with this capture") else \
-                (extract_resume_text(os.path.join(ROOT, path)) or "") if src == "the resume file filed with this record" and path else \
-                str((profiles().get(c.get("clientId")) or {}).get("resume") or "") if src == "the resume on the client's profile" else ""
+            text = resume_text_of(c, src)
             if ad and text and measure_resume(c, text, src):
                 what.append("skills measured against the ad")
                 remake.append(c.get("id"))
@@ -3475,11 +3480,27 @@ def repair_reads(now=None):
         # ad alone, and the receipt built from it is made again with the same receipt number
         for c in caps:
             m = c.get("match")
-            # version 2: section headings ("Requirements") are no longer skills, so records checked once are checked again
+            # version 4: the skills come from the ad itself, for every kind of job, so every stored match is measured
+            # again - against the same resume it was measured with. When that resume can no longer be read, the old
+            # numbers stay, less any word the ad does not name
             if not isinstance(m, dict) or int(c.get("skillsCheckV") or 0) >= SKILLS_CHECK_V:
                 continue
-            jd = jd_for(c)
+            jd = ad_text(c)[:12000]
             if not jd:
+                continue
+            src, text = str(m.get("resumeSource") or ""), ""
+            if src:
+                text = resume_text_of(c, src)
+            if text:
+                was = (m.get("pct"), list(m.get("matched") or []), list(m.get("missing") or []))
+                m = measure_resume(c, text, src)
+                c["jdOnlyAt"] = now or time.strftime("%Y-%m-%dT%H:%M:%S%z")
+                c["skillsCheckV"] = SKILLS_CHECK_V
+                touched = True
+                if (m["pct"], m["matched"], m["missing"]) != was:
+                    c.setdefault("repairs", []).append({"at": c["jdOnlyAt"], "what": ["scored again with the skills this ad names (was %s)" % ("%s%%" % was[0] if was[0] is not None else "not scored")]})
+                    fixed.append((c.get("id"), ["scored again"]))
+                    remake.append(c.get("id"))
                 continue
             terms = set(jd_match(jd, "x")["terms"])
             stray = [k for k in (list(m.get("matched") or []) + list(m.get("missing") or [])) if k not in terms]
@@ -3498,14 +3519,23 @@ def repair_reads(now=None):
                     if "terms" in holder:
                         holder["terms"] = [k for k in (holder.get("terms") or []) if k in terms]
                     n = len(holder["matched"]) + len(holder["missing"])
-                    holder["pct"] = round(100 * len(holder["matched"]) / n) if n else None
+                    holder["pct"] = round(100 * len(holder["matched"]) / n) if n >= ad_skills.MIN_TERMS else None
                 c.setdefault("repairs", []).append({"at": c["jdOnlyAt"], "what": ["skills read from the job ad only: dropped " + ", ".join(stray)]})
                 fixed.append((c.get("id"), ["skills: dropped " + ", ".join(stray)]))
                 remake.append(c.get("id"))
         if touched:
             jwrite("captures.json", caps)
-    for cap_id in dict.fromkeys(remake):
-        threading.Thread(target=make_receipt, args=(cap_id,), daemon=True).start()
+    if remake:
+        def work(ids=tuple(dict.fromkeys(remake))):
+            for cap_id in ids:          # one at a time: a new skill reader can touch every record at once
+                with _REMAKE_LOCK:
+                    try:
+                        make_receipt(cap_id)
+                    except Exception as e:
+                        print("  receipt not re-made for %s: %s" % (cap_id, e), flush=True)
+        t = threading.Thread(target=work, daemon=True)
+        t.start()
+        t.join(0.2)
     for cid, what in fixed:
         print("repaired %s: %s" % (cid, ", ".join(what)), flush=True)
     return fixed
